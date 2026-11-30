@@ -8,6 +8,7 @@ import { LegalFooter, MaintenancePage, PrivacyPage, TermsPage } from './ui/Legal
 import { fetchSiteStatus } from './ai'
 import { useRealm } from './ui/fx'
 import { useRoute } from './ui/route'
+import { todayInfo } from './ui/today'
 import TarotPage from './tarot/TarotPage'
 import DailyPage from './tarot/DailyPage'
 import MeihuaPage from './meihua/ui/MeihuaPage'
@@ -17,10 +18,10 @@ import ComboPage from './ui/ComboPage'
 import AccuracyPage from './ui/AccuracyPage'
 
 const TABS = [
-  { path: '/', label: '首頁', icon: 'M4 11l8-7 8 7M6 10v9h12v-9M10 19v-5h4v5' },
-  { path: '/records', label: '紀錄', icon: 'M7 3h10v18H7zM10 8h4M10 12h4M10 16h2' },
-  { path: '/accuracy', label: '準度', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 11.2a.8.8 0 1 0 0 1.6a.8.8 0 0 0 0-1.6z' },
-  { path: '/me', label: '我的', icon: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM5 20c0-4 3-6 7-6s7 2 7 6' },
+  { path: '/', label: '首頁', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
+  { path: '/records', label: '紀錄', icon: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h4' },
+  { path: '/accuracy', label: '準度', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16zM8.5 12.5l2.5 2.5 4.5-5' },
+  { path: '/me', label: '我的', icon: 'M12 5a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4.5 20c1.5-4 4.3-5.5 7.5-5.5s6 1.5 7.5 5.5' },
 ] as const
 
 // 紫微頁跟「我的」是同一頁，亮「我的」；合併解讀亮「紀錄」；塔羅、梅花亮首頁
@@ -31,9 +32,11 @@ const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua'].includes(
 // 其他網址（含舊的 #/qimen）一律導回首頁
 const KNOWN_PATHS = ['/', '/tarot', '/daily', '/meihua', '/ziwei', '/records', '/combo', '/accuracy', '/me', '/privacy', '/terms']
 
+// 頂部日期：「11 月 30 日・小雪」（節氣只留名稱，不寫第幾天）
 function today() {
   const d = new Date()
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
+  const term = todayInfo(d).term.replace(/第.+天$/, '')
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日・${term}`
 }
 
 export default function MingliApp() {
@@ -108,7 +111,7 @@ export default function MingliApp() {
           <div className="ml-header-end">
             {isMethodPage(route.path)
               ? <a className="ml-homebtn" href="#/">回首頁</a>
-              : <span className="ml-date">{today()}</span>}
+              : <span className="ml-date" data-testid="ml-today">{today()}</span>}
           </div>
         </div>
       </header>
