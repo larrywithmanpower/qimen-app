@@ -5,7 +5,8 @@ import { burstAt, prefersReduced, setRealm } from '../ui/fx'
 import QuestionBar, { NEED_QUESTION } from '../ui/QuestionBar'
 import { session, updateSession } from '../ui/session'
 import { CARDS } from './cards'
-import { BACK_SRC, BACK_SM_SRC, faceSrc } from './cardArt'
+import { backSmSrc, backSrc, faceSrc, useDeck } from './cardArt'
+import { DeckSwitch } from './DeckSwitch'
 import { clipContext, clipQuestion, proxyUrl, tarotFacts } from '../ai'
 import ContextField from '../ui/ContextField'
 import FollowupPanel from '../ziwei/ui/FollowupPanel'
@@ -66,6 +67,8 @@ const initialSeed = (param: string | null, question: string) => validSeed(param)
 export default function TarotPage({ seedParam }: { seedParam: string | null }) {
   const [question, setQuestion] = useState(session.question)
   const [context, setContext] = useState(session.context)
+  // 牌面風格（星空／水墨），跟今日一牌頁共用
+  const art = useDeck()
   const [seed, setSeed] = useState(() => initialSeed(seedParam, question))
   // 第幾回抽（重新抽就加一），讓每次結果的 key 都不同
   const [round, setRound] = useState(0)
@@ -162,7 +165,7 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
     if (!question || cur.length >= 3 || cur.includes(pos) || busy) return
     const slot = cur.length
     // 先預載抽中那張的牌面，翻牌時才不會空白
-    new Image().src = faceSrc(deck[pos].index)
+    new Image().src = faceSrc(deck[pos].index, art)
     const reduce = prefersReduced()
     picksRef.current = [...cur, pos]
     setPicks(picksRef.current)
@@ -174,7 +177,7 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
     const to = well.getBoundingClientRect()
     const fly = document.createElement('div')
     fly.className = 'ml-flyer ml-cb'
-    fly.innerHTML = `<img src="${BACK_SRC}" alt="" draggable="false">`
+    fly.innerHTML = `<img src="${backSrc(art)}" alt="" draggable="false">`
     Object.assign(fly.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` })
     document.body.append(fly)
     const dx = to.left - from.left
@@ -328,10 +331,10 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
                   {slotCard && card && phase !== 'empty' && phase !== 'flying' && (
                     <div className={`ml-tcard${phase === 'flipped' || phase === 'revealed' ? ' ml-flipped' : ''}${phase === 'revealed' ? ' ml-revealed' : ''}`}>
                       <div className="ml-tcard-inner">
-                        <div className="ml-cb"><img src={BACK_SRC} alt="" draggable={false} /></div>
+                        <div className="ml-cb"><img src={backSrc(art)} alt="" draggable={false} /></div>
                         <div className="ml-face">
                           <div className={`ml-face-art${slotCard.reversed ? ' ml-rev' : ''}`}>
-                            <img src={faceSrc(card.index)} alt="" draggable={false} />
+                            <img src={faceSrc(card.index, art)} alt="" draggable={false} />
                             <span className="ml-fc-roman">{card.roman}</span>
                             <span className="ml-fc-text">
                               <span className="ml-fc-zh">{card.zh}</span>
@@ -358,6 +361,7 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
             <button type="button" className="ml-ghost" data-testid="ml-shuffle" disabled={!question} onClick={shuffleDeck}>洗牌</button>
           )}
           <span className="ml-seed" data-testid="ml-seed">牌序 No. {pad(seed)}</span>
+          <DeckSwitch />
         </div>
         {!read && <p className="ml-tarot-hint">{!question ? NEED_QUESTION : lifted !== null ? `再點一次確定抽這張・還要抽 ${3 - picks.length} 張` : picks.length === 0 ? '點牌堆任一張，抽三張' : `再抽 ${3 - picks.length} 張・點牌堆任一張`}</p>}
         <div
@@ -385,7 +389,7 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
                   style={{ '--ml-i': k, visibility: picks.includes(k) ? 'hidden' : 'visible' } as CSSProperties}
                   onClick={(e) => tapCard(k, e.currentTarget)}
                 >
-                  <span className="ml-cb"><img src={BACK_SM_SRC} alt="" draggable={false} /></span>
+                  <span className="ml-cb"><img src={backSmSrc(art)} alt="" draggable={false} /></span>
                 </button>
               ))}
             </div>

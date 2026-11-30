@@ -194,3 +194,13 @@
 @media (min-width: 720px) {
   .ml-tarot-subrow { justify-content: center; gap: var(--ml-space-4); }
 }
+
+/* 牌面風格切換：星空／水墨（塔羅頁放在洗牌那一行，不另佔一行） */
+.ml-deck { display: inline-flex; align-items: center; gap: 0; padding: 0 2px; border-radius: 999px; border: 1px solid var(--ml-line-strong); background: var(--ml-veil); }
+.ml-deck-label { padding: 0 2px 0 var(--ml-space-2); font-size: var(--ml-fs-caption); color: var(--ml-ink-faint); }
+.ml-deck-opt {
+  min-height: 44px; min-width: 44px; padding: 0 var(--ml-space-2); border: 0; border-radius: 999px;
+  background: transparent; color: var(--ml-ink-muted); font: inherit; font-size: var(--ml-fs-caption); cursor: pointer;
+}
+.ml-deck-opt[aria-pressed="true"] { color: var(--ml-paper); font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
+.ml-deck-opt:focus-visible { outline: 2px solid var(--ml-star); outline-offset: -4px; }

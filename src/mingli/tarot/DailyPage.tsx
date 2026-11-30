@@ -7,7 +7,8 @@ import { proxyUrl } from '../ai'
 import type { AiReading } from '../ai'
 import { AiHelpLine, AiLimitLine, AiLoading, AiReadingView, AiRefusalView } from '../ui/AiReadingView'
 import { useAiReading } from '../ui/useAiReading'
-import { BACK_SRC, faceSrc } from './cardArt'
+import { backSrc, faceSrc, useDeck } from './cardArt'
+import { DeckSwitch } from './DeckSwitch'
 import { Astrolabe } from './TarotPage'
 import { DAILY_QUESTION, dailyCard, dailyCardId, dailyFacts, dailyTone, deviceId, taiwanDate } from './daily'
 
@@ -41,6 +42,8 @@ async function loadMeaning(id: string): Promise<string> {
 }
 
 export default function DailyPage() {
+  // 牌面風格（星空／水墨），跟塔羅頁共用
+  const art = useDeck()
   // 開頁那一刻的台灣日期；頁面開著跨過午夜也不換，重新整理才換
   const [date] = useState(() => taiwanDate())
   const [drawn] = useState(() => dailyCard(deviceId(), date))
@@ -80,6 +83,7 @@ export default function DailyPage() {
       <div className="ml-tarot-head ml-daily-head">
         <span className="ml-tarot-sub">Card of the Day・{month}/{day}</span>
         <h1 className="ml-tarot-question">今日一牌</h1>
+        <DeckSwitch className="ml-daily-deck" />
       </div>
       <div className="ml-ritual ml-tritual ml-daily-ritual">
         <div className="ml-decor" aria-hidden="true">
@@ -91,10 +95,10 @@ export default function DailyPage() {
         <div className="ml-well ml-daily-well" data-filled="true">
           <div className={`ml-tcard${flipped ? ' ml-flipped ml-revealed' : ''}`} data-testid="ml-daily-card">
             <div className="ml-tcard-inner ml-daily-inner">
-              <div className="ml-cb"><img src={BACK_SRC} alt="" draggable={false} /></div>
+              <div className="ml-cb"><img src={backSrc(art)} alt="" draggable={false} /></div>
               <div className="ml-face">
                 <div className={`ml-face-art${reversed ? ' ml-rev' : ''}`}>
-                  <img src={faceSrc(card.index)} alt={`${card.zh} ${orientation}`} draggable={false} />
+                  <img src={faceSrc(card.index, art)} alt={`${card.zh} ${orientation}`} draggable={false} />
                   <span className="ml-fc-roman">{card.roman}</span>
                   <span className="ml-fc-text ml-daily-fctext">
                     <span className="ml-fc-zh">{card.zh}</span>
