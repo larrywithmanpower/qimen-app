@@ -187,7 +187,7 @@ export default function Home() {
         ))}
       </div>
       <p className="ml-hm-hint" data-testid={tid(s, 'ml-home-hint')}>
-        {rec ? `推薦用${METHOD_NAME[rec]}，按「幫我挑方法」就開始。` : s === 'ink' ? '程式會依問題推薦梅花、紫微或塔羅，每段解讀都附依據。' : '程式會依問題推薦塔羅或梅花、紫微，每段解讀都附依據。'}
+        {rec ? `推薦用${METHOD_NAME[rec]}，按「幫我挑方法」就開始。` : s === 'ink' ? '點上面的煩惱會推薦合適的方法；直接按就用梅花易數。每段解讀都附依據。' : '點上面的煩惱會推薦合適的方法；直接按就用塔羅。每段解讀都附依據。'}
       </p>
     </section>
   )

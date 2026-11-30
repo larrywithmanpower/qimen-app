@@ -76,12 +76,14 @@ test('問題在兩面共用：墨那面打的字，切到星還在', async ({ pa
   await expect(page.getByTestId('ml-question')).toHaveValue('兩面共用')
 })
 
-test('沒點字卡按「幫我挑方法」：墨那面進梅花、星那面進塔羅', async ({ page }) => {
+test('沒點字卡按「幫我挑方法」：墨那面進梅花、星那面進塔羅，說明文字講的跟實際一樣', async ({ page }) => {
+  await expect(page.getByTestId('ml-home-hint')).toContainText('直接按就用梅花易數')
   await page.getByTestId('ml-question').fill(DEFAULT_QUESTION)
   await page.getByTestId('ml-pick').click()
   await expect(page).toHaveURL(/#\/meihua$/)
   await page.goto(BASE)
   await toStar(page)
+  await expect(page.getByTestId('ml-home-hint')).toContainText('直接按就用塔羅')
   await page.getByTestId('ml-question').fill(DEFAULT_QUESTION)
   await page.getByTestId('ml-pick').click()
   await expect(page).toHaveURL(/#\/tarot$/)
