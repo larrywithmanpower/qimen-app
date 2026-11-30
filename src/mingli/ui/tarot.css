@@ -145,7 +145,7 @@
 
 /* 手機：牌堆往下延伸到分頁列後面，只露出上半截 */
 @media (max-width: 719px) {
-  .ml-tarot { --ml-bar: calc(56px + var(--ml-safe-bottom)); }
+  .ml-tarot { --ml-bar: calc(78px + var(--ml-safe-bottom)); }
   .ml-tarot[data-read="false"] .ml-tarot-board { flex: 1 1 auto; }
   .ml-tarot-board .ml-fan {
     margin-top: auto;

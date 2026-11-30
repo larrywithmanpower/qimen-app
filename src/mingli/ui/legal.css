@@ -16,3 +16,11 @@
 @media (max-width: 719px) {
   main:has([data-testid="ml-tarot"][data-read="false"]) .ml-legal-foot { display: none; }
 }
+
+/* 頁尾緊接在首頁內容後面（不推到畫面最底） */
+main:has([data-testid="ml-home"]) .ml-legal-foot { position: relative; z-index: 1; margin-top: 36px; padding-top: 0; gap: 24px; }
+main:has([data-testid="ml-home"]) .ml-legal-link { color: var(--ml-hm-hint); }
+@media (min-width: 1100px) {
+  main:has([data-testid="ml-home"]) .ml-legal-foot { margin-top: 48px; gap: 28px; }
+  main:has([data-testid="ml-home"]) .ml-legal-link { font-size: 14px; }
+}

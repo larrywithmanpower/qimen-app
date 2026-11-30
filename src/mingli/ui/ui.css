@@ -27,9 +27,9 @@ body:has(.ml-app) {
 /* 按下去的瞬間變暗一點，手機上才感覺得到有按到 */
 .ml-app button:not(:disabled):active, .ml-app a:active { filter: brightness(.88); }
 
-/* 背景層：淺色紙張纖維紋理（2026-11-09 拿掉深色水墨／星空 WebGL 背景） */
-.ml-grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--ml-paper-grain); opacity: .55; }
-[data-ml-realm="home"] .ml-grain { opacity: .25; }
+/* 背景層：紙張纖維紋理（2026-11-30 整站暗色，紋理調淡；首頁另有墨／星背景） */
+.ml-grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--ml-paper-grain); opacity: .14; }
+[data-ml-realm="home"] .ml-grain { display: none; }
 /* 裝飾圖層：只裁切裝飾（羅盤、星盤、八卦），內容區本身不裁切 */
 .ml-decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
 .ml-bagua {
@@ -47,7 +47,7 @@ body:has(.ml-app) {
 /* 頂部列 */
 .ml-header {
   position: relative; z-index: 2;
-  padding: var(--ml-space-2) max(var(--ml-gutter), env(safe-area-inset-right, 0px)) var(--ml-space-2) max(var(--ml-gutter), env(safe-area-inset-left, 0px));
+  padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
 }
 .ml-header-inner {
   max-width: 1200px; margin: 0 auto; min-height: 56px;
@@ -55,11 +55,11 @@ body:has(.ml-app) {
 }
 .ml-brand {
   display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
-  font-family: var(--ml-font-serif); font-weight: 900; font-size: var(--ml-fs-card-title); letter-spacing: .3em;
-  color: var(--ml-accent); transition: color .8s;
+  font-family: var(--ml-font-serif); font-weight: 700; font-size: 22px; letter-spacing: 6px;
+  color: var(--ml-ink); transition: color .8s;
 }
 .ml-header-end { display: flex; align-items: center; justify-content: flex-end; }
-.ml-date { font-size: var(--ml-fs-caption); color: var(--ml-ink-faint); }
+.ml-date { font-size: 13px; color: var(--ml-ink-muted); }
 .ml-homebtn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--ml-space-4);
   border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-line-strong); background: var(--ml-veil);
@@ -71,24 +71,30 @@ body:has(.ml-app) {
 /* 手機底部分頁列 */
 .ml-tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: flex; padding-bottom: var(--ml-safe-bottom);
+  display: flex; padding-bottom: calc(10px + var(--ml-safe-bottom));
   background: var(--ml-nav-glass); backdrop-filter: blur(12px);
   border-top: 1px solid var(--ml-line);
 }
 .ml-tabbar-item {
-  flex: 1 1 0; min-width: 44px; min-height: 56px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--ml-ink-muted); font-size: var(--ml-fs-tab);
+  flex: 1 1 0; min-width: 44px; min-height: 68px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--ml-ink-faint); font-size: var(--ml-fs-tab);
 }
 /* 標籤文字用 CSS 內容畫，內容捲到列底下時不會被當成兩段文字重疊；無障礙名稱由連結的 aria-label 提供 */
-.ml-tabbar-item svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ml-tabbar-item svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ml-tabbar-item[aria-current="page"] { color: var(--ml-accent); font-weight: 700; }
+
+/* 首頁 星那面時底部分頁列跟著變深夜藍 */
+html[data-ml-side] .ml-tabbar { background: var(--ml-hm-tab-ink); border-top-color: var(--ml-hm-tab-line); transition: background .7s; }
+html[data-ml-side="star"] .ml-tabbar { background: var(--ml-hm-tab-star); }
+html[data-ml-side] .ml-tabbar-item { color: var(--ml-hm-placeholder); }
+html[data-ml-side] .ml-tabbar-item[aria-current="page"] { color: var(--ml-hm-gold); }
 
 /* 內容區 */
 .ml-main {
   position: relative; z-index: 1; flex: 1 1 auto; width: 100%; max-width: 1200px; margin: 0 auto;
   display: flex; flex-direction: column;
-  padding: 0 max(var(--ml-gutter), env(safe-area-inset-right, 0px)) calc(var(--ml-space-6) + 56px + var(--ml-safe-bottom)) max(var(--ml-gutter), env(safe-area-inset-left, 0px));
+  padding: 0 max(var(--ml-gutter), env(safe-area-inset-right, 0px)) calc(var(--ml-space-6) + 78px + var(--ml-safe-bottom)) max(var(--ml-gutter), env(safe-area-inset-left, 0px));
 }
 .ml-view { flex: 1 1 auto; display: flex; flex-direction: column; animation: ml-view-in .9s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes ml-view-in { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
@@ -129,9 +135,13 @@ body:has(.ml-app) {
 
 /* 電腦（含平板橫放）：左 brand＋文字分頁、右側日期或回首頁 */
 @media (min-width: 1100px) {
-  .ml-header-inner { grid-template-columns: auto 1fr auto; border-bottom: 1px solid var(--ml-line-soft); }
+  .ml-header-inner { grid-template-columns: auto 1fr auto; gap: 40px; min-height: 64px; border-bottom: 1px solid var(--ml-line-soft); }
+  .ml-brand { font-size: 24px; letter-spacing: 8px; }
+  .ml-date { font-size: 14px; }
   .ml-topnav { justify-self: start; border: 0; background: transparent; backdrop-filter: none; padding: 0; }
-  .ml-tab[aria-current="page"] { background: transparent; border-color: transparent; }
+  .ml-tab { font-size: 15px; padding: 0 14px; }
+  .ml-tab[aria-current="page"] { background: transparent; border-color: transparent; color: var(--ml-accent); }
+  .ml-topnav { gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

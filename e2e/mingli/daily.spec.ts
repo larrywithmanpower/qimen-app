@@ -43,6 +43,7 @@ test.beforeEach(async ({ page }) => {
 
 test('首頁、塔羅頁都點得進今日一牌；牌名、提醒、牌義都有', async ({ page }) => {
   await page.goto(`${BASE}#/`)
+  await page.getByTestId('ml-side-star').click()
   await page.getByTestId('ml-door-daily').click()
   await expect(page).toHaveURL(/#\/daily$/)
   const id = await cardOf(page)

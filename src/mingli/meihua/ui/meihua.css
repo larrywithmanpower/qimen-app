@@ -2,7 +2,7 @@
 .ml-meihua { gap: 22px; padding-top: var(--ml-space-2); }
 .ml-mboard { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .ml-mhead { display: flex; flex-direction: column; gap: 6px; }
-.ml-mh-sub { font-family: var(--ml-font-serif); font-weight: 700; font-size: var(--ml-fs-body-sm); letter-spacing: .08em; color: var(--ml-cinnabar); }
+.ml-mh-sub { font-family: var(--ml-font-serif); font-weight: 700; font-size: var(--ml-fs-body-sm); letter-spacing: .08em; color: var(--ml-cinnabar-text); }
 .ml-mh-question { margin: 0; font-family: var(--ml-font-serif); font-size: var(--ml-fs-heading); font-weight: 700; letter-spacing: .04em; line-height: 1.45; }
 
 /* 起卦儀式區：深色黛藍，八卦羅盤在後面慢轉 */

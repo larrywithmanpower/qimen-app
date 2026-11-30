@@ -1,77 +1,117 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './home.css'
 import { setRealm } from './fx'
 import { goTo } from './route'
-import { SAMPLE_QUESTION, session, updateSession, type Method } from './session'
+import { session, updateSession, type Method } from './session'
 import { NEED_QUESTION } from './QuestionBar'
-import { todayInfo } from './today'
 import { loadRecords } from '../storage/records'
 import { dueList } from '../storage/accuracy'
 import { taiwanDate } from './dateMath'
 
-// 煩惱字卡：點了帶入問題，直接進推薦的算法（2026-11-09 定案的分類）
-const WORRIES: { label: string; method: Method; question: string }[] = [
-  { label: '感情', method: 'tarot', question: '我的感情接下來會怎麼走？' },
-  { label: '工作', method: 'meihua', question: '工作上這件事接下來會怎樣？' },
-  { label: '錢', method: 'meihua', question: '最近的財運要注意什麼？' },
-  { label: '人際', method: 'tarot', question: '我跟身邊的人，關係要怎麼調整？' },
-  { label: '我自己', method: 'ziwei', question: '' },
-  { label: '該不該換工作', method: 'meihua', question: '我該不該換工作？' },
-  { label: '他還喜歡我嗎', method: 'tarot', question: '他現在對我是什麼想法？' },
-  { label: '今年運勢', method: 'ziwei', question: '今年整體運勢如何？' },
-  { label: '不知道問什麼', method: 'tarot', question: '最近我最該注意的是什麼？' },
-]
-
-const TRIGRAMS = '乾兌離震巽坎艮坤'
-// 全形空白（寫成跳脫碼，lint 不准直接出現在模板字串裡）
-const SP = '\u3000'
-
-const GO: { method: Method; label: string }[] = [
-  { method: 'meihua', label: '用梅花問' },
-  { method: 'tarot', label: '用塔羅問' },
-  { method: 'ziwei', label: '看紫微命盤' },
-]
-
-// 東方入口的小羅盤（慢轉）
-function MiniCompass() {
-  return (
-    <svg className="ml-hm-compass" viewBox="0 0 120 120" aria-hidden="true">
-      <g className="ml-hm-spin">
-        <circle cx="60" cy="60" r="56" className="ml-hm-ring" />
-        <circle cx="60" cy="60" r="52" className="ml-hm-ticks" />
-        <circle cx="60" cy="60" r="26" className="ml-hm-ring" />
-        {[...TRIGRAMS].map((c, i) => {
-          const a = (i * Math.PI) / 4
-          return <text key={c} x={60 + 42 * Math.sin(a)} y={60 - 42 * Math.cos(a)} dy=".35em" textAnchor="middle" className="ml-hm-tri">{c}</text>
-        })}
-      </g>
-      <circle cx="60" cy="60" r="4" className="ml-hm-dot" />
-    </svg>
-  )
+// 2026-11-30 首頁 v2：上方「墨・東方／星・西方」切換，墨＝神明主題報告＋梅花紫微，星＝今日一牌＋星座＋塔羅
+type Side = 'ink' | 'star'
+const SIDE_KEY = 'ml-home-side'
+const readSide = (): Side => {
+  try { return localStorage.getItem(SIDE_KEY) === 'star' ? 'star' : 'ink' } catch { return 'ink' }
+}
+const saveSide = (s: Side) => {
+  try { localStorage.setItem(SIDE_KEY, s) } catch { /* 無痕模式存不了就算了 */ }
 }
 
-// 西方入口浮著的一張星星牌（線稿）
-function StarCard() {
+type Worry = { label: string; method: Method; question: string }
+// 煩惱字卡：點了只帶入問題、標推薦方法（墨 6 個、星 4 個，「不知道問什麼」兩邊都有）
+const WORRIES: Record<Side, Worry[]> = {
+  ink: [
+    { label: '工作', method: 'meihua', question: '工作上這件事接下來會怎樣？' },
+    { label: '錢', method: 'meihua', question: '最近的財運要注意什麼？' },
+    { label: '我自己', method: 'ziwei', question: '' },
+    { label: '該不該換工作？', method: 'meihua', question: '我該不該換工作？' },
+    { label: '今年運勢', method: 'ziwei', question: '今年整體運勢如何？' },
+    { label: '不知道問什麼', method: 'tarot', question: '最近我最該注意的是什麼？' },
+  ],
+  star: [
+    { label: '感情', method: 'tarot', question: '我的感情接下來會怎麼走？' },
+    { label: '人際', method: 'tarot', question: '我跟身邊的人，關係要怎麼調整？' },
+    { label: '他還喜歡我嗎？', method: 'tarot', question: '他現在對我是什麼想法？' },
+    { label: '不知道問什麼', method: 'tarot', question: '最近我最該注意的是什麼？' },
+  ],
+}
+
+const METHOD_NAME: Record<Method, string> = { meihua: '梅花易數', ziwei: '紫微斗數', tarot: '塔羅' }
+
+const GODS = [
+  { id: 'yuelao', chip: '月老・感情', title: '今年的感情運', desc: '用你的紫微命盤，看今年會遇到什麼樣的人、感情怎麼走。', cta: '免費看我的感情運', img: '/mingli/home/yuelao.webp', alt: '月老' },
+  { id: 'caishen', chip: '財神・財運', title: '今年的財運', desc: '看你靠什麼賺錢、今年哪幾個月要守住荷包。', cta: '免費看我的財運', img: '/mingli/home/caishen.webp', alt: '財神' },
+]
+const COMING = [
+  { glyph: '文', name: '文昌', sub: '事業與考試' },
+  { glyph: '孟', name: '孟婆', sub: '放下一段過去' },
+  { glyph: '緣', name: '和合二仙', sub: '合不合得來' },
+]
+
+const TAROT_CARDS = [
+  { title: '他還喜歡我嗎？', sub: '三張牌・你、他、你們', question: '他現在對我是什麼想法？', img: '/mingli/home/tarot-night.webp', pos: 'center 25%' },
+  { title: '隨手抽一張', sub: '三張牌・給現在的你', question: '最近我最該注意的是什麼？', img: '/mingli/tarot-star/back.webp', pos: 'center 40%' },
+  { title: '跟身邊的人怎麼相處？', sub: '三張牌・關係', question: '我跟身邊的人，關係要怎麼調整？', img: '/mingli/home/tarot-night.webp', pos: 'right 70%' },
+]
+
+const ZODIAC = ['♈︎牡羊', '♉︎金牛', '♊︎雙子', '♋︎巨蟹', '♌︎獅子', '♍︎處女', '♎︎天秤', '♏︎天蠍', '♐︎射手', '♑︎摩羯', '♒︎水瓶', '♓︎雙魚']
+
+// 星空的星點：固定亂數，每次打開位置一樣
+const STARS = Array.from({ length: 64 }, (_, i) => {
+  const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x) }
+  return { x: r(1) * 100, y: r(2) * 100, s: [1.2, 1.6, 2, 2.6, 3.2][Math.floor(r(3) * 5)], d: 0.25 + r(4) * 0.7, gold: r(5) > 0.7 }
+})
+
+// 背景：墨底上放兩塊墨跡，切到星＝星色墨跡從「星」鈕暈開、星星逐顆亮；切回墨＝墨色墨跡從「墨」鈕暈開蓋掉星空
+function SideSky({ side, origin, still }: { side: Side; origin: { x: number; y: number; big: number }; still: boolean }) {
+  const style = { '--ox': `${origin.x}px`, '--oy': `${origin.y}px`, '--big': origin.big } as CSSProperties
   return (
-    <svg className="ml-hm-card" viewBox="0 0 90 146" aria-hidden="true">
-      <rect x="4" y="4" width="82" height="138" rx="4" className="ml-hm-card-frame" />
-      <text x="45" y="20" textAnchor="middle" className="ml-hm-card-num">XVII</text>
-      <path d="M45 32l4 12h13l-10.5 7.5 4 12L45 56l-10.5 7.5 4-12L28 44h13z" className="ml-hm-card-star" />
-      <path d="M14 100c10-6 20-6 31 0s21 6 31 0M20 110c8-4 17-4 25 0s17 4 25 0M45 70v22M40 86c2 3 8 3 10 0" className="ml-hm-card-line" />
-      <text x="45" y="132" textAnchor="middle" className="ml-hm-card-name">THE STAR</text>
-    </svg>
+    <div className="ml-hm-sky" data-side={side} data-still={still || undefined} style={style} aria-hidden="true">
+      <span className="ml-hm-blot ml-hm-blot-star" />
+      <span className="ml-hm-glow-star" />
+      <span className="ml-hm-stars">
+        {STARS.map((s, i) => (
+          <i key={i} data-gold={s.gold || undefined} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, '--d': `${s.d}s` } as CSSProperties} />
+        ))}
+      </span>
+      <span className="ml-hm-blot ml-hm-blot-ink" />
+      <span className="ml-hm-glow-ink" />
+    </div>
   )
 }
 
 export default function Home() {
-  const today = useMemo(() => todayInfo(), [])
+  const [side, setSide] = useState<Side>(readSide)
+  // 平常只放目前那一面；切換時兩面都放上去、從原本那面滑到新的那面，跑完再拿掉另一面
+  const [pos, setPos] = useState<Side>(side)
+  const [moving, setMoving] = useState(false)
+  const [still, setStill] = useState(true)
+  const [origin, setOrigin] = useState({ x: 0, y: 0, big: 40 })
   const [question, setQuestion] = useState(session.question)
-  // 點字卡後標「推薦」的算法；使用者仍可自己選
   const [rec, setRec] = useState<Method | null>(null)
   const [needQ, setNeedQ] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [soon, setSoon] = useState<string | null>(null)
+  const [dot, setDot] = useState(0)
+  const inputRefs = { ink: useRef<HTMLInputElement>(null), star: useRef<HTMLInputElement>(null) }
+  const btnRefs = { ink: useRef<HTMLButtonElement>(null), star: useRef<HTMLButtonElement>(null) }
+  const timer = useRef(0)
+
   useEffect(() => { setRealm('home') }, [])
-  // 有幾個 AI 預測到期、還沒回來對答案（紀錄只在本機，讀不到就當 0）
+  // 星那面要讓頂部列、底部分頁一起變深夜藍：在 html 標記目前是哪一面，離開首頁就拿掉
+  useEffect(() => {
+    document.documentElement.dataset.mlSide = side
+    return () => { delete document.documentElement.dataset.mlSide }
+  }, [side])
+  // 開頁時把墨跡的起點放在目前那一面的按鈕上
+  useEffect(() => {
+    const el = btnRefs[side].current
+    if (el) setOrigin(originOf(el))
+    return () => window.clearTimeout(timer.current)
+    // 只在第一次開頁時量
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const [due, setDue] = useState(0)
   useEffect(() => {
     let alive = true
@@ -79,106 +119,214 @@ export default function Home() {
     return () => { alive = false }
   }, [])
 
-  // 字卡只幫忙填問題、標推薦，不直接跳頁
-  const fill = (w: (typeof WORRIES)[number]) => {
+  const switchTo = (next: Side) => {
+    if (next === side) return
+    const el = btnRefs[next].current
+    if (el) setOrigin(originOf(el))
+    setStill(false)
+    setMoving(true)
+    setSide(next)
+    saveSide(next)
+    setSoon(null)
+    // 先讓兩面都排好、停在原本那面，下一格才開始滑
+    requestAnimationFrame(() => requestAnimationFrame(() => setPos(next)))
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setMoving(false), 950)
+  }
+
+  const fill = (w: Worry) => {
     setQuestion(w.question)
     setRec(w.method)
     setNeedQ(false)
-    inputRef.current?.focus()
+    inputRefs[side].current?.focus()
   }
 
-  const go = (method: Method) => {
-    const q = question.trim()
+  const go = (method: Method, q = question.trim()) => {
     // 梅花、塔羅一定要有問題；紫微問題可空
     if (!q && method !== 'ziwei') {
       setNeedQ(true)
-      inputRef.current?.focus()
+      inputRefs[side].current?.focus()
       return
     }
     updateSession({ method, question: q })
     goTo(`/${method}`)
   }
+  // 「幫我挑方法」：點過字卡就用推薦的方法，沒點過就用這一面的主方法
+  const pick = () => go(rec ?? (side === 'star' ? 'tarot' : 'meihua'))
 
-  const chips = (dup: boolean) => WORRIES.map((w) => (
-    <button
-      key={`${dup ? 'b' : 'a'}-${w.label}`}
-      type="button"
-      className="ml-hm-chip"
-      data-testid={dup ? undefined : 'ml-worry'}
-      aria-hidden={dup || undefined}
-      tabIndex={dup ? -1 : undefined}
-      onClick={() => fill(w)}
-    >
-      {w.label}
-    </button>
-  ))
+  const pageProps = (s: Side) => ({
+    className: `ml-hm-pg ml-hm-${s}`,
+    'aria-label': s === 'ink' ? '墨・東方' : '星・西方',
+    'aria-hidden': side !== s || undefined,
+    inert: side !== s || undefined,
+    'data-off': (!moving && side !== s) || undefined,
+  })
+  const tid = (s: Side, id: string) => (side === s ? id : undefined)
 
-  return (
-    <section className="ml-view ml-hm" data-testid="ml-home">
-      <p className="ml-hm-today" data-testid="ml-today">
-        {[`${today.year}年`, `${today.month}月`, `${today.day}日`, '·', today.term, '·', today.moon].join(SP)}
-      </p>
-      {due > 0 && (
-        <a className="ml-hm-due" href="#/accuracy" data-testid="ml-home-due">有 {due} 個預測到期了，回來對答案</a>
-      )}
-      <div className="ml-hm-hero">
-        <h1 className="ml-hm-title">有事<br className="ml-hm-br" />放不下，<br /><span className="ml-hm-red">就來問一問。</span></h1>
-        <p className="ml-hm-lead">東方看天時，西方看星辰。點一個你在煩的事，我們幫你挑合適的方法；每段 AI 解讀都附上依據的卦辭、牌義與星曜。</p>
-      </div>
-
-      <div className="ml-hm-ask">
+  const ask = (s: Side) => (
+    <section className="ml-hm-ask" aria-label="問一件事">
+      <h2 className="ml-hm-title">有事放不下，<span>就來問一問。</span></h2>
+      <div className="ml-hm-row">
         <input
-          ref={inputRef}
+          ref={inputRefs[s]}
           className="ml-hm-input"
-          data-testid="ml-question"
+          data-testid={tid(s, 'ml-question')}
           aria-label="你想問的事"
-          placeholder={`寫下你想問的事，例：${SAMPLE_QUESTION}`}
+          placeholder="寫下你想問的事，例：這週的企劃會過嗎？"
           autoComplete="off"
           maxLength={200}
           value={question}
           onChange={(e) => { setQuestion(e.target.value); setNeedQ(false) }}
         />
-        {needQ && <p className="ml-hm-need" data-testid="ml-home-need" role="status">{NEED_QUESTION}</p>}
-        <div className="ml-hm-go">
-          {GO.map((g) => (
-            <button key={g.method} type="button" className="ml-hm-gobtn" data-testid={`ml-go-${g.method}`} data-rec={rec === g.method || undefined} onClick={() => go(g.method)}>
-              {g.label}{rec === g.method && <span className="ml-hm-rec">推薦</span>}
-            </button>
-          ))}
-        </div>
+        <button type="button" className="ml-hm-pick" data-testid={tid(s, 'ml-pick')} onClick={pick}>幫我挑方法</button>
+      </div>
+      {needQ && side === s && <p className="ml-hm-need" data-testid="ml-home-need" role="status">{NEED_QUESTION}</p>}
+      <div className="ml-hm-wor">
+        {WORRIES[s].map((w) => (
+          <button key={w.label} type="button" className="ml-hm-chip" data-testid={tid(s, 'ml-worry')} onClick={() => fill(w)}>{w.label}</button>
+        ))}
+      </div>
+      <p className="ml-hm-hint" data-testid={tid(s, 'ml-home-hint')}>
+        {rec ? `推薦用${METHOD_NAME[rec]}，按「幫我挑方法」就開始。` : s === 'ink' ? '程式會依問題推薦梅花、紫微或塔羅，每段解讀都附依據。' : '程式會依問題推薦塔羅或梅花、紫微，每段解讀都附依據。'}
+      </p>
+    </section>
+  )
+
+  const dueLink = (s: Side) => due > 0 && (
+    <a className="ml-hm-due" href="#/accuracy" data-testid={tid(s, 'ml-home-due')}>
+      <span>有 {due} 個預測到期了，回來對答案</span><em>去對答案 ›</em>
+    </a>
+  )
+
+  const mcard = (s: Side, m: Method, glyph: string, desc: string) => (
+    <button type="button" className="ml-hm-mcard" data-testid={tid(s, `ml-go-${m}`)} data-rec={rec === m || undefined} onClick={() => go(m)}>
+      <span className="ml-hm-glyph" aria-hidden="true">{glyph}</span>
+      <b>{METHOD_NAME[m]}{rec === m && <span className="ml-hm-rec">推薦</span>}</b>
+      <span>{desc}</span>
+    </button>
+  )
+
+  return (
+    <section className="ml-view ml-hm" data-testid="ml-home" data-side={side}>
+      <SideSky side={side} origin={origin} still={still} />
+      <div className="ml-hm-sw" role="radiogroup" aria-label="切換東方或西方">
+        <span className="ml-hm-thumb" aria-hidden="true" />
+        <button ref={btnRefs.ink} type="button" role="radio" aria-checked={side === 'ink'} data-testid="ml-side-ink" onClick={() => switchTo('ink')}>墨・東方</button>
+        <button ref={btnRefs.star} type="button" role="radio" aria-checked={side === 'star'} data-testid="ml-side-star" onClick={() => switchTo('star')}>星・西方</button>
       </div>
 
-      <p className="ml-hm-mqlabel">不知道怎麼問？點一個</p>
-      <div className="ml-hm-marquee" data-ml-marquee aria-label="不知道怎麼問？點一個">
-        <div className="ml-hm-track">{chips(false)}{chips(true)}</div>
-      </div>
+      <div className="ml-hm-vp">
+        <div className="ml-hm-track" data-pos={pos} data-moving={moving || undefined}>
+          <section {...pageProps('ink')}>
+            <span className="ml-hm-kicker">神明主題報告・免費</span>
+            <div className="ml-hm-rail ml-hm-hero" data-ml-marquee onScroll={(e) => {
+              const el = e.currentTarget
+              setDot(Math.min(2, Math.round(el.scrollLeft / Math.max(1, (el.scrollWidth - el.clientWidth) / 2))))
+            }}>
+              {GODS.map((g) => (
+                <button key={g.id} type="button" className="ml-hm-poster" data-testid={tid('ink', `ml-god-${g.id}`)} onClick={() => setSoon(g.id)}>
+                  <img src={g.img} alt={g.alt} />
+                  <span className="ml-hm-shade" aria-hidden="true" />
+                  <span className="ml-hm-ptxt">
+                    <span className="ml-hm-pchip">{g.chip}</span>
+                    <span className="ml-hm-ptitle">{g.title}</span>
+                    <span className="ml-hm-pdesc">{g.desc}</span>
+                    <span className="ml-hm-cta">{g.cta}</span>
+                  </span>
+                </button>
+              ))}
+              <div className="ml-hm-more">
+                <span className="ml-hm-mk">陸續登場</span>
+                {COMING.map((c) => (
+                  <div key={c.name} className="ml-hm-mi">
+                    <span className="ml-hm-glyph" aria-hidden="true">{c.glyph}</span>
+                    <span><b>{c.name}</b>{c.sub}</span>
+                  </div>
+                ))}
+                <span className="ml-hm-mn"><span className="ml-hm-mn-short">更多神明，陸續登場</span><span className="ml-hm-mn-long">更多神明，一位一位上線</span></span>
+              </div>
+            </div>
+            <div className="ml-hm-dots" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} data-on={dot === i || undefined} />)}</div>
+            {soon && (
+              <p className="ml-hm-soon" role="status" data-testid="ml-god-soon">
+                {GODS.find((g) => g.id === soon)!.chip.split('・')[0]}的「{GODS.find((g) => g.id === soon)!.title}」正在準備，很快就上線。
+              </p>
+            )}
+            <div className="ml-hm-lower">
+              <div className="ml-hm-a-due">{dueLink('ink')}</div>
+              <div className="ml-hm-a-ask">{ask('ink')}</div>
+              <section className="ml-hm-a-methods" aria-label="東方的方法">
+                <h2 className="ml-hm-sh">東方的方法</h2>
+                <div className="ml-hm-duo">
+                  {mcard('ink', 'meihua', '梅', '一件事接下來會怎樣，按一下就起卦')}
+                  {mcard('ink', 'ziwei', '紫', '排出命盤，十二宮看人生各面向')}
+                </div>
+              </section>
+            </div>
+          </section>
 
-      <div className="ml-hm-doors">
-        <div className="ml-hm-east" data-testid="ml-door-east">
-          <div className="ml-decor" aria-hidden="true"><MiniCompass /></div>
-          <h2 className="ml-hm-east-title">問天時</h2>
-          <span className="ml-hm-east-sub">東方命理</span>
-          <div className="ml-hm-list">
-            <a href="#/meihua" data-testid="ml-door-meihua">梅花易數<small>一件事接下來會怎樣</small></a>
-            <a href="#/ziwei" data-testid="ml-door-ziwei">紫微斗數<small>十二宮看人生各面向</small></a>
-            <span className="ml-hm-soon">{'奇門遁甲・八字　籌備中'}</span>
-          </div>
-        </div>
-        <div className="ml-hm-west" data-testid="ml-door-west">
-          <div className="ml-decor" aria-hidden="true">
-            <span className="ml-hm-dot1" />
-            <span className="ml-hm-dot2" />
-            <StarCard />
-          </div>
-          <p className="ml-hm-west-title">Stars</p>
-          <p className="ml-hm-west-sub">WESTERN · 問星辰</p>
-          <div className="ml-hm-list">
-            <a href="#/tarot" data-testid="ml-door-tarot">塔羅<small>看清自己現在的心</small></a>
-            <a href="#/daily" data-testid="ml-door-daily">今日一牌<small>每天一張，免費看</small></a>
-            <span className="ml-hm-soon">{'星座運勢　籌備中'}</span>
-          </div>
+          {moving && <div className="ml-hm-seam" aria-hidden="true" />}
+
+          <section {...pageProps('star')}>
+            <span className="ml-hm-kicker">今天的星象</span>
+            <div className="ml-hm-upper">
+              <a className="ml-hm-today" href="#/daily" data-testid={tid('star', 'ml-door-daily')}>
+                <span className="ml-hm-tinfo">
+                  <span className="ml-hm-ttitle">今日一牌</span>
+                  <span className="ml-hm-tdesc">每天一張，看今天該注意什麼。<span className="ml-hm-wide">隔天換一張，紀錄會留在你的裝置。</span></span>
+                  <span className="ml-hm-cta ml-hm-cta-star">翻開今天的牌</span>
+                </span>
+                <img src="/mingli/tarot-star/back.webp" alt="今日一牌的牌背" />
+              </a>
+              <section className="ml-hm-zbox" aria-label="星座運勢">
+                <h2 className="ml-hm-sh">星座運勢<span className="ml-hm-next">下一版</span></h2>
+                <div className="ml-hm-zgrid">
+                  {ZODIAC.map((z) => (
+                    <span key={z} className="ml-hm-z"><i aria-hidden="true">{z.slice(0, 2)}</i>{z.slice(2)}</span>
+                  ))}
+                </div>
+              </section>
+            </div>
+            <section className="ml-hm-tarot" aria-label="塔羅">
+              <h2 className="ml-hm-sh">用塔羅問</h2>
+              <div className="ml-hm-rail ml-hm-tgrid" data-ml-marquee>
+                {TAROT_CARDS.map((c) => (
+                  <button key={c.title} type="button" className="ml-hm-tcard" data-testid={tid('star', 'ml-tarot-theme')} onClick={() => go('tarot', c.question)}>
+                    <img src={c.img} alt="" style={{ objectPosition: c.pos }} />
+                    <span className="ml-hm-shade" aria-hidden="true" />
+                    <span className="ml-hm-ttxt"><b>{c.title}</b><span>{c.sub}</span></span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <div className="ml-hm-lower">
+              <div className="ml-hm-a-due ml-hm-wide-only">{dueLink('star')}</div>
+              <div className="ml-hm-a-ask">{ask('star')}</div>
+              <section className="ml-hm-a-methods ml-hm-wide-only" aria-label="西方的方法">
+                <h2 className="ml-hm-sh">西方的方法</h2>
+                <div className="ml-hm-duo">
+                  {mcard('star', 'tarot', '塔', '看清自己現在的心')}
+                  <div className="ml-hm-mcard" aria-disabled="true">
+                    <span className="ml-hm-glyph" aria-hidden="true">星</span>
+                    <b>星座</b>
+                    <span>每日、每週運勢（下一版）</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
         </div>
       </div>
     </section>
   )
+}
+
+// 按鈕中心點（背景是固定層，用視窗座標）＋墨跡要放大幾倍才蓋滿整個畫面
+function originOf(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  const x = r.left + r.width / 2
+  const y = r.top + r.height / 2
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  // 墨跡圖 200px、圖形本身約占 80%，放大到半徑超過最遠角落
+  return { x, y, big: Math.ceil((far * 2) / 150) + 1 }
 }

@@ -73,7 +73,7 @@ test('到期當天首頁提醒；沒到期、範例解讀、已對過的都不�
     rec({ reading: null }),
     answered('hit', { due: '2026-11-01' }),
   ])
-  await expect(page.getByTestId('ml-home-due')).toHaveText('有 2 個預測到期了，回來對答案')
+  await expect(page.getByTestId('ml-home-due')).toHaveText('有 2 個預測到期了，回來對答案去對答案 ›')
   await page.getByTestId('ml-home-due').click()
   await expect(page).toHaveURL(/#\/accuracy$/)
   await expect(page.getByTestId('ml-acc-due')).toHaveCount(2)

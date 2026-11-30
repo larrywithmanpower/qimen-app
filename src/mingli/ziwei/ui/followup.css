@@ -19,7 +19,7 @@
 }
 /* 輸入列黏在畫面底部（手機在分頁列上方），讀解讀時也找得到 */
 .ml-followup-dock {
-  position: sticky; bottom: calc(56px + var(--ml-safe-bottom) + var(--ml-space-2)); z-index: 4;
+  position: sticky; bottom: calc(78px + var(--ml-safe-bottom) + var(--ml-space-2)); z-index: 4;
   padding: 6px; border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-line); background: var(--ml-nav);
 }
 /* 對話捲到輸入列底下時用底色淡出蓋住，不會字疊字 */

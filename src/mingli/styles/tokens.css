@@ -111,70 +111,86 @@
 
 }
 
-/* ===== 2026-11-09 改版：淺色底分三區，只有儀式區（起卦、抽牌）轉深色 =====
-   做法：同一組變數名稱在各區重設值，元件不用改寫；
-   「--ml-paper」在淺色區代表主要強調色（墨黑），「--ml-on-paper」是蓋在上面的字色 */
-[data-ml-realm="home"], html:has([data-ml-realm="home"]) {
-  --ml-ground: #F7F3EC; --ml-ground-deep: #F7F3EC;
-  --ml-surface: #FFFDF8; --ml-surface-glass: rgba(255, 253, 248, .88); --ml-surface-sunk: #F0EADF; --ml-surface-chart: #FFFDF8;
-  --ml-nav: #F7F3EC; --ml-nav-glass: rgba(247, 243, 236, .9); --ml-veil: rgba(255, 253, 248, .7);
-  --ml-line: rgba(30, 26, 23, .14); --ml-line-strong: rgba(30, 26, 23, .42); --ml-line-soft: rgba(30, 26, 23, .1); --ml-track: #E6DFD2;
-  --ml-ink: #1E1A17; --ml-ink-body: #2E2823; --ml-ink-soft: #453C35; --ml-ink-muted: #5E5248; --ml-ink-faint: #6E6155;
-  --ml-shadow-text: transparent;
-  --ml-paper: #1E1A17; --ml-on-paper: #F7F3EC; --ml-paper-soft: rgba(30, 26, 23, .06); --ml-paper-glow: rgba(30, 26, 23, .18);
-  --ml-cinnabar-text: #A3301F; --ml-jade: #2F6B4E;
-  --ml-accent: #1E1A17; --ml-on-accent: #F7F3EC; --ml-accent-soft: rgba(30, 26, 23, .06);
-  --ml-chip: #FFFDF8;
-  color-scheme: light;
-}
+/* ===== 2026-11-30 改版 v2：整站暗色 =====
+   墨（首頁墨那面、梅花、紫微、紀錄等）＝墨黑底＋暗金；星（首頁星那面、塔羅、今日一牌）＝深夜藍底＋金色星光
+   做法沿用 11-09：同一組變數名稱在各區重設值，元件不用改寫；
+   「--ml-paper」是主要按鈕底色（淺），「--ml-on-paper」是蓋在上面的字色（深） */
+[data-ml-realm="home"], html:has([data-ml-realm="home"]),
 [data-ml-realm="east"], html:has([data-ml-realm="east"]) {
-  --ml-ground: #F4EDE0; --ml-ground-deep: #F4EDE0;
-  --ml-surface: #FBF8F2; --ml-surface-glass: rgba(251, 248, 242, .88); --ml-surface-sunk: #EDE4D3; --ml-surface-chart: #FBF8F2;
-  --ml-nav: #F4EDE0; --ml-nav-glass: rgba(244, 237, 224, .9); --ml-veil: rgba(251, 248, 242, .7);
-  --ml-line: rgba(30, 26, 23, .14); --ml-line-strong: rgba(30, 26, 23, .42); --ml-line-soft: rgba(30, 26, 23, .1); --ml-track: #E3D9C6;
-  --ml-ink: #1E1A17; --ml-ink-body: #2E2823; --ml-ink-soft: #453C35; --ml-ink-muted: #5C4F43; --ml-ink-faint: #6A5C4F;
-  --ml-shadow-text: transparent;
-  --ml-paper: #1E1A17; --ml-on-paper: #F4EDE0; --ml-paper-soft: rgba(30, 26, 23, .06); --ml-paper-glow: rgba(30, 26, 23, .18);
-  --ml-cinnabar-text: #A3301F; --ml-jade: #2F6B4E;
-  --ml-accent: #C23B2E; --ml-on-accent: #F4EDE0; --ml-accent-soft: rgba(194, 59, 46, .08);
-  --ml-gold: #B8935A; --ml-stone-blue: #2D5A7B;
-  --ml-lay-decadal: #3E5BA8; --ml-lay-decadal-soft: rgba(62, 91, 168, .12);
-  --ml-lay-age: #8A6A1E; --ml-lay-age-soft: rgba(138, 106, 30, .12);
-  --ml-lay-yearly: #2F7A55; --ml-lay-yearly-soft: rgba(47, 122, 85, .12);
-  --ml-lay-monthly: #7B4A99; --ml-lay-monthly-soft: rgba(123, 74, 153, .12);
-  --ml-lay-daily: #B4572A; --ml-lay-daily-soft: rgba(180, 87, 42, .12);
-  color-scheme: light;
+  --ml-ground: #0D0C0B; --ml-ground-deep: #0D0C0B;
+  --ml-surface: #1A1511; --ml-surface-glass: rgba(26, 21, 17, .88); --ml-surface-sunk: #120F0C; --ml-surface-chart: #15110E;
+  --ml-nav: #0D0C0B; --ml-nav-glass: rgba(12, 11, 10, .9); --ml-veil: rgba(255, 255, 255, .05);
+  --ml-line: rgba(214, 180, 110, .22); --ml-line-strong: rgba(237, 230, 218, .32); --ml-line-soft: rgba(214, 180, 110, .14); --ml-track: #2A231C;
+  --ml-ink: #EDE6DA; --ml-ink-body: #DDD3C3; --ml-ink-soft: #CFC4B3; --ml-ink-muted: #A99E8E; --ml-ink-faint: #968C7E;
+  --ml-shadow-text: rgba(0, 0, 0, .6);
+  --ml-paper: #EDE6DA; --ml-on-paper: #1A140E; --ml-paper-soft: rgba(237, 230, 218, .06); --ml-paper-glow: rgba(237, 230, 218, .2);
+  --ml-cinnabar-text: #EBA092; --ml-jade: #8FC9A8;
+  --ml-accent: #E8C882; --ml-on-accent: #1A140E; --ml-accent-soft: rgba(232, 200, 130, .1);
+  --ml-chip: rgba(255, 255, 255, .04);
+  --ml-gold: #E8C882; --ml-stone-blue: #8FA7D6;
+  color-scheme: dark;
 }
-[data-ml-realm="west"], html:has([data-ml-realm="west"]) {
-  --ml-ground: #F6F0E6; --ml-ground-deep: #F6F0E6;
-  --ml-surface: #FCF9F3; --ml-surface-glass: rgba(252, 249, 243, .88); --ml-surface-sunk: #ECE6F3; --ml-surface-chart: #FCF9F3;
-  --ml-nav: #F6F0E6; --ml-nav-glass: rgba(246, 240, 230, .9); --ml-veil: rgba(252, 249, 243, .7);
-  --ml-line: rgba(28, 33, 64, .14); --ml-line-strong: rgba(28, 33, 64, .42); --ml-line-soft: rgba(28, 33, 64, .1); --ml-track: #E4DDEC;
-  --ml-ink: #1C2140; --ml-ink-body: #252A4C; --ml-ink-soft: #3A3F62; --ml-ink-muted: #4E5272; --ml-ink-faint: #5B5F7E;
-  --ml-shadow-text: transparent;
-  --ml-paper: #1C2140; --ml-on-paper: #F6F0E6; --ml-paper-soft: rgba(28, 33, 64, .06); --ml-paper-glow: rgba(28, 33, 64, .18);
-  --ml-silver: #1C2140; --ml-silver-soft: rgba(28, 33, 64, .06); --ml-silver-line: rgba(28, 33, 64, .25);
-  --ml-star: #5E4F8C; --ml-star-line: rgba(94, 79, 140, .35);
-  --ml-cinnabar-text: #A3301F; --ml-jade: #2F6B4E;
-  --ml-accent: #1C2140; --ml-on-accent: #F6F0E6; --ml-accent-soft: rgba(28, 33, 64, .06);
-  --ml-gold: #B08A48; --ml-violet: #5E4F8C;
-  color-scheme: light;
+[data-ml-realm="west"], html:has([data-ml-realm="west"]),
+html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"] [data-ml-realm="home"] {
+  --ml-ground: #0A1222; --ml-ground-deep: #0A1222;
+  --ml-surface: #14223F; --ml-surface-glass: rgba(20, 34, 63, .88); --ml-surface-sunk: #0D172C; --ml-surface-chart: #101C35;
+  --ml-nav: #0A1222; --ml-nav-glass: rgba(9, 16, 32, .92); --ml-veil: rgba(255, 255, 255, .05);
+  --ml-line: rgba(217, 195, 138, .25); --ml-line-strong: rgba(200, 210, 230, .32); --ml-line-soft: rgba(217, 195, 138, .14); --ml-track: #1F2C48;
+  --ml-ink: #F3EBDA; --ml-ink-body: #E2DDD0; --ml-ink-soft: #D3D9E6; --ml-ink-muted: #AEB7C8; --ml-ink-faint: #9AA4B8;
+  --ml-shadow-text: rgba(0, 0, 0, .6);
+  --ml-paper: #E9E4D6; --ml-on-paper: #14203A; --ml-paper-soft: rgba(233, 228, 214, .06); --ml-paper-glow: rgba(233, 228, 214, .2);
+  --ml-silver: #D3D9E6; --ml-silver-soft: rgba(211, 217, 230, .08); --ml-silver-line: rgba(211, 217, 230, .25);
+  --ml-star: #E9D49A; --ml-star-line: rgba(233, 212, 154, .35);
+  --ml-cinnabar-text: #F0A898; --ml-jade: #8FC9A8;
+  --ml-accent: #E9D49A; --ml-on-accent: #14203A; --ml-accent-soft: rgba(233, 212, 154, .1);
+  --ml-chip: rgba(255, 255, 255, .04);
+  --ml-gold: #E9D49A; --ml-violet: #B9A8E8;
+  --ml-west-gold: #D9C38A; --ml-on-gold: #14203A;
+  color-scheme: dark;
 }
 
-/* 儀式區：起卦、抽牌那一段改回深色（變數重設成深色值，裡面的元件照舊能用） */
+/* 儀式區：起卦、抽牌那一段比頁面再亮一階 */
 .ml-ritual {
-  --ml-ground: #1F2A3A; --ml-surface: rgba(244, 237, 224, .06); --ml-surface-glass: rgba(31, 42, 58, .8); --ml-surface-sunk: #18212E;
-  --ml-veil: rgba(15, 20, 28, .5); --ml-line: rgba(232, 223, 201, .16); --ml-line-strong: rgba(232, 223, 201, .45); --ml-line-soft: rgba(232, 223, 201, .1);
-  --ml-ink: #F4EDE0; --ml-ink-body: #E9DFC9; --ml-ink-soft: #D9CFBA; --ml-ink-muted: #C2B8A4; --ml-ink-faint: #ADA390;
-  --ml-paper: #F4EDE0; --ml-on-paper: #1F2A3A; --ml-paper-soft: rgba(244, 237, 224, .08); --ml-paper-glow: rgba(244, 237, 224, .25);
-  --ml-cinnabar-text: #F0B3A6; --ml-accent: #C23B2E; --ml-on-accent: #F4EDE0;
+  --ml-ground: #17130F; --ml-surface: rgba(232, 200, 130, .05); --ml-surface-glass: rgba(23, 19, 15, .85); --ml-surface-sunk: #120F0C;
+  --ml-veil: rgba(255, 255, 255, .05); --ml-line: rgba(214, 180, 110, .22); --ml-line-strong: rgba(232, 200, 130, .45); --ml-line-soft: rgba(214, 180, 110, .12);
+  --ml-ink: #F3EBDA; --ml-ink-body: #E6DCC9; --ml-ink-soft: #D8CDB9; --ml-ink-muted: #B9AD99; --ml-ink-faint: #A4988A;
+  --ml-paper: #EDE6DA; --ml-on-paper: #1A140E; --ml-paper-soft: rgba(237, 230, 218, .08); --ml-paper-glow: rgba(237, 230, 218, .25);
+  --ml-cinnabar-text: #F0B3A6; --ml-accent: #E8C882; --ml-on-accent: #1A140E;
   background: var(--ml-ground); color: var(--ml-ink); color-scheme: dark;
 }
 [data-ml-realm="west"] .ml-ritual {
-  --ml-ground: #173649; --ml-surface-glass: rgba(23, 54, 73, .8); --ml-surface-sunk: #122C3C;
+  --ml-ground: #0F1C36; --ml-surface-glass: rgba(15, 28, 54, .85); --ml-surface-sunk: #0B1529;
+  --ml-line: rgba(217, 195, 138, .25); --ml-line-strong: rgba(233, 212, 154, .45);
   --ml-ink: #F6F0E6; --ml-ink-body: #E8E1D3; --ml-ink-muted: #B9C3CB; --ml-ink-faint: #A3B0BA;
-  --ml-paper: #F6F0E6; --ml-on-paper: #173649;
-  --ml-silver: #C9D3E6; --ml-star: #FEEBA9; --ml-accent: #B08A48; --ml-on-accent: #173649;
+  --ml-paper: #E9E4D6; --ml-on-paper: #14203A;
+  --ml-silver: #C9D3E6; --ml-star: #FEEBA9; --ml-accent: #E9D49A; --ml-on-accent: #14203A;
+}
+
+/* 首頁 v2（墨／星切換）專用色 */
+:root {
+  --ml-hm-ink-base: #0D0C0B; --ml-hm-ink-glow: #2A2119;
+  --ml-hm-star-base: #0A1222; --ml-hm-star-glow: #1B2D4F; --ml-hm-seam-star: #13213D;
+  --ml-hm-gold: #E8C882; --ml-hm-gold-dim: #C9A45C; --ml-hm-gold-line: rgba(214, 180, 110, .28); --ml-hm-gold-faint: rgba(214, 180, 110, .2);
+  --ml-hm-gold-a: #D8B26A; --ml-hm-gold-b: #A8803F; --ml-hm-cta-a: #E2BD74; --ml-hm-cta-b: #B38946; --ml-hm-on-gold: #1A140E;
+  --ml-hm-moon-a: #E9D49A; --ml-hm-moon-b: #8FA7D6; --ml-hm-on-moon: #0E1830;
+  --ml-hm-star-gold: #D9C38A; --ml-hm-star-cta-a: #F1DFA8; --ml-hm-star-cta-b: #C9A75E; --ml-hm-on-star: #14203A;
+  --ml-hm-poster-ink: #F5EEE2; --ml-hm-poster-body: #D9CFC0; --ml-hm-poster-shade: rgba(10, 8, 6, .92); --ml-hm-chip-bg: rgba(0, 0, 0, .35); --ml-hm-chip-line: rgba(232, 200, 130, .55);
+  --ml-hm-more-a: #1E1813; --ml-hm-more-b: #120F0C; --ml-hm-more-ink: #BFB3A2;
+  --ml-hm-mcard-a: #1D1712; --ml-hm-mcard-b: #121010; --ml-hm-mcard-star-a: #16264A; --ml-hm-mcard-star-b: #0D172C;
+  --ml-hm-today-a: #1E3560; --ml-hm-today-b: #0F1C36; --ml-hm-today-ink: #F3EBDA; --ml-hm-today-body: #C5CCDA; --ml-hm-today-line: rgba(217, 195, 138, .35);
+  --ml-hm-tcard-shade: rgba(8, 14, 30, .94); --ml-hm-star-body: #D3D9E6; --ml-hm-star-muted: #AEB7C8;
+  --ml-hm-shadow: rgba(0, 0, 0, .45); --ml-hm-dot: rgba(237, 230, 218, .25);
+  --ml-hm-due-line: rgba(214, 180, 110, .35); --ml-hm-due-bg: rgba(214, 180, 110, .07);
+  --ml-hm-field-line: rgba(237, 230, 218, .28); --ml-hm-field-bg: rgba(255, 255, 255, .05); --ml-hm-placeholder: #8F857A;
+  --ml-hm-chip-line-ink: rgba(237, 230, 218, .22); --ml-hm-chip-line-star: rgba(200, 210, 230, .25); --ml-hm-field-line-star: rgba(200, 210, 230, .28);
+  --ml-hm-btn: #EDE6DA; --ml-hm-btn-star: #E9E4D6; --ml-hm-hint: #9C9284; --ml-hm-soft: #C9BFAF; --ml-hm-date: #A99E8E;
+  --ml-hm-mcard-line: rgba(214, 180, 110, .22); --ml-hm-mcard-line-star: rgba(217, 195, 138, .25); --ml-hm-glyph-line: rgba(232, 200, 130, .6); --ml-hm-glyph-line-star: rgba(217, 195, 138, .6);
+  --ml-hm-z-line: rgba(217, 195, 138, .45); --ml-hm-z-bg: rgba(255, 255, 255, .04); --ml-hm-zbox-bg: rgba(255, 255, 255, .03); --ml-hm-tcard-line: rgba(217, 195, 138, .3); --ml-hm-img-line: rgba(217, 195, 138, .5);
+  --ml-hm-sw-bg: rgba(255, 255, 255, .06); --ml-hm-tab-ink: rgba(12, 11, 10, .9); --ml-hm-tab-star: rgba(9, 16, 32, .92); --ml-hm-tab-line: rgba(214, 180, 110, .18);
+  --ml-hm-gold-fade: rgba(232, 200, 130, 0);
+  --ml-hm-twinkle: rgba(255, 255, 255, .85); --ml-hm-twinkle-gold: rgba(255, 233, 176, .85);
+  /* 墨跡遮罩：預先畫好的不規則墨點，切換時只做放大 */
+  --ml-hm-blot: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><path fill='black' d='M101 12c14 0 21 11 33 10s19-8 28 2-2 22 4 33 22 14 21 30-15 17-14 31 13 22 4 34-23 4-33 13-11 27-28 29-20-13-34-15-23 9-34-1 1-24-8-34-26-9-28-25 13-19 11-33-14-21-6-33 23-6 31-15 4-25 17-29 22 3 36 3z'/><circle cx='176' cy='42' r='7'/><circle cx='28' cy='160' r='9'/><circle cx='168' cy='170' r='5'/><circle cx='20' cy='48' r='5'/></svg>");
 }
 
 /* 新字體 */
