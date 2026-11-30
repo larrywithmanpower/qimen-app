@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -6,7 +6,7 @@ import { CARDS } from '../cards'
 import {
   shuffle, drawThree, seedFrom, nextSeed, templateReading, REVERSED_RATE, SEED_RANGE,
 } from '../engine'
-import { cardFile } from '../cardArt'
+import { backSmSrc, backSrc, cardFile, DECK_KEY, faceSrc, getDeck, setDeck } from '../cardArt'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -130,11 +130,34 @@ describe('牌面圖檔', () => {
     }
   })
 
-  it('public/mingli/tarot 下 78 張牌面與兩張牌背都存在', () => {
-    const dir = join(here, '../../../../public/mingli/tarot')
+  it.each(['tarot', 'tarot-star'])('public/mingli/%s 下 78 張牌面與兩張牌背都存在', (folder) => {
+    const dir = join(here, `../../../../public/mingli/${folder}`)
     const names = [...CARDS.map((c) => cardFile(c.index)), 'back', 'back-sm']
     const missing = names.filter((n) => !existsSync(join(dir, `${n}.webp`)))
     expect(missing).toEqual([])
+  })
+})
+
+describe('牌面風格（星空／水墨）', () => {
+  it('星空讀 tarot-star、水墨讀 tarot，沒指定時是星空', () => {
+    expect(faceSrc(0)).toMatch(/mingli\/tarot-star\/major-00\.webp$/)
+    expect(faceSrc(22, 'star')).toMatch(/mingli\/tarot-star\/wands-01\.webp$/)
+    expect(faceSrc(77, 'ink')).toMatch(/mingli\/tarot\/pentacles-14\.webp$/)
+    expect(backSrc('star')).toMatch(/mingli\/tarot-star\/back\.webp$/)
+    expect(backSmSrc('ink')).toMatch(/mingli\/tarot\/back-sm\.webp$/)
+  })
+
+  it('預設星空；切到水墨會存進這台裝置，再切回星空也會存', () => {
+    // 測試跑在 Node，沒有 localStorage，用記憶體版代替
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } })
+    expect(getDeck()).toBe('star')
+    setDeck('ink')
+    expect(getDeck()).toBe('ink')
+    expect(localStorage.getItem(DECK_KEY)).toBe('ink')
+    setDeck('star')
+    expect(localStorage.getItem(DECK_KEY)).toBe('star')
+    vi.unstubAllGlobals()
   })
 })
 

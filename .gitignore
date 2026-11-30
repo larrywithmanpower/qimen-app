@@ -39,3 +39,6 @@ qa-reports/
 
 # Firebase 部署快取
 .firebase/
+
+# 塔羅重畫暫存（審完才換進 public）
+tmp-art/
