@@ -152,12 +152,13 @@ export function natalChart(b: BirthInput): NatalChart {
     }
   }
   // 不知道時間：看當天 00:00 跟 23:59:59.999 兩個時刻
-  // 結束用 23:59 往後加 59.999 秒，不用「隔天 00:00 減 1 毫秒」：台灣夏令時間都在 00:00 切換，隔天 00:00 可能不存在
-  const t0 = localToUtc({ ...b, hh: 0, mm: 0 })
-  const t1 = new Date(localToUtc({ ...b, hh: 23, mm: 59 }).getTime() + 59_999)
-  const moonRange: NatalChart['moonRange'] = timeKnown ? null : [position(planetLon('Moon', t0)), position(planetLon('Moon', t1))]
+  // 結束時刻直接從當天 23:59 往後加，不必去算隔天 00:00（夏令時間開始那天 00:00 不存在，交給 localToUtc 猜比較繞）
+  let moonRange: NatalChart['moonRange'] = null
   const signRange: NatalChart['signRange'] = {}
   if (!timeKnown) {
+    const t0 = localToUtc({ ...b, hh: 0, mm: 0 })
+    const t1 = new Date(localToUtc({ ...b, hh: 23, mm: 59 }).getTime() + 59_999)
+    moonRange = [position(planetLon('Moon', t0)), position(planetLon('Moon', t1))]
     for (const [id, , body] of PLANETS.slice(0, 5)) {
       const r: [Position, Position] = [position(planetLon(body, t0)), position(planetLon(body, t1))]
       if (r[0].sign !== r[1].sign) signRange[id as keyof NatalChart['signRange']] = r

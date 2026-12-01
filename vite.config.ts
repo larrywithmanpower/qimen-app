@@ -15,6 +15,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: null,
         directoryIndex: null,
+        // 注意：打開網頁的請求全由 sw-nav.js 處理、不會再交給 Workbox，這裡加 navigateFallback 或 navigate 的 runtimeCaching 都不會生效
         importScripts: ['sw-nav.js'],
         globIgnores: ['**/sw-nav.js'],
       },

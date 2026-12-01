@@ -143,11 +143,12 @@ function toLon(s: string) {
 }
 
 describe('不知道時間的當天範圍', () => {
-  it('「當天最後一刻」遇到隔天 00:00 跳夏令時間也不會提早一小時', () => {
-    // 1979-07-01 00:00 臺北開始夏令時間；06-30 當天還是 +8，最後一刻 ＝ 15:59:59.999 UT
-    const end = new Date(localToUtc({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, tz: 'Asia/Taipei' }).getTime() + 59_999)
-    expect(end.toISOString()).toBe('1979-06-30T15:59:59.999Z')
+  it('月亮範圍的結束點是當天 23:59:59.999（1979-06-30 臺北，隔天 00:00 開始夏令時間）', () => {
     const c = natalChart({ y: 1979, m: 6, d: 30, hh: 0, mm: 0, lat: 25.05, lon: 121.53, tz: 'Asia/Taipei', timeKnown: false })
-    expect(c.moonRange).not.toBeNull()
+    // 當天還是 +8，最後一刻 ＝ 15:59:59.999 UT；拿那個時刻自己算月亮位置來比
+    const want = natalChart({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, lat: 25.05, lon: 121.53, tz: 'Asia/Taipei' })
+    expect(c.moonRange![1].sign).toBe(want.planets[1].sign)
+    expect(Math.abs(c.moonRange![1].lon - want.planets[1].lon)).toBeLessThan(0.05) // 差 59 秒，月亮只走約 0.01°
+    expect(localToUtc({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, tz: 'Asia/Taipei' }).toISOString()).toBe('1979-06-30T15:59:00.000Z')
   })
 })
