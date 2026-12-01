@@ -165,6 +165,24 @@ test('每日運勢：12 星座都有主題；同一天重開一樣；三天後�
   expect(later).not.toEqual(first)
 })
 
+test('運勢頁：背景人物跟著選的星座換；電腦、平板 6 個一排兩排，手機 4 個一排', async ({ page }) => {
+  await page.goto(`${BASE}#/horoscope?sign=pisces`)
+  await expect(page.getByTestId('ml-horo-figure')).toHaveAttribute('src', '/mingli/zodiac/full/pisces.webp')
+  await page.getByTestId('ml-horo-pick-leo').click()
+  await expect(page.getByTestId('ml-horo-figure')).toHaveAttribute('src', '/mingli/zodiac/full/leo.webp')
+  expect(await page.getByTestId('ml-horo-figure').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+  const rows = async () => new Set(await page.locator('[data-testid^="ml-horo-pick-"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size
+  expect(await rows()).toBe(3)
+  for (const w of [820, 1440]) {
+    await page.setViewportSize({ width: w, height: 960 })
+    expect(await rows(), `${w} 寬`).toBe(2)
+  }
+  // 人物不疊到星座按鈕上
+  const fig = await page.locator('.ml-horo-hero').boundingBox()
+  const btn = await page.getByTestId('ml-horo-pick-aries').boundingBox()
+  expect(fig!.y + fig!.height).toBeLessThanOrEqual(btn!.y + 1)
+})
+
 test('首頁：星座頭像點了到該星座今日運勢、本命星盤卡到星盤頁、不再寫「下一版」', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto(BASE)
