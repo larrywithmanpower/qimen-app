@@ -71,7 +71,7 @@ export default function HoroscopePage({ params }: { params: URLSearchParams }) {
       </div>
       <p className="ml-note">月亮大約兩天半換一個星座，台灣時間每天 00:00 更新。想看專屬於你的，排一張本命星盤。</p>
       <div className="ml-zactions">
-        <a className="ml-zcta ml-astro-cta" href="#/astro" data-testid="ml-horo-natal">排我的本命星盤</a>
+        <a className="ml-zcta ml-astro-cta" href="#/me?v=astro" data-testid="ml-horo-natal">排我的本命星盤</a>
       </div>
     </section>
   )
