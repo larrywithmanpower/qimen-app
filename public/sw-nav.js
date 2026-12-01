@@ -11,7 +11,9 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode !== 'navigate') return
   // 只接網站本身的頁面：網址最後一段有副檔名（.xml、.svg、.webp…）且不是 .html 的，不接手
   // （不能看 Accept：瀏覽器打開任何網址都會說要 text/html）
-  const last = new URL(e.request.url).pathname.split('/').pop() || ''
+  const path = new URL(e.request.url).pathname
+  if (path.startsWith('/__/')) return // Firebase 自己的網址（登入處理等）
+  const last = path.split('/').pop() || ''
   if (/\.[a-z0-9]+$/i.test(last) && !/\.html$/i.test(last)) return
   // 這裡回應了，就不讓後面 Workbox 的預存規則再回應一次（會報錯）
   e.stopImmediatePropagation()
