@@ -84,16 +84,38 @@ const surroundOf = (branch: string): string[] => {
 
 const starText = (s: ZiweiStar) => `${s.name}${s.brightness ?? ''}${s.mutagen ? `化${s.mutagen}` : ''}`
 
+// 開盤動畫：這台裝置第一次排盤完整播（約 1.9 秒），之後縮短（約 0.5 秒）；播放中點一下直接顯示結果
+const INTRO_KEY = 'ml-zw-intro-seen'
+function useChartIntro() {
+  const [mode, setMode] = useState<'full' | 'short' | null>(() => {
+    try { return localStorage.getItem(INTRO_KEY) ? 'short' : 'full' } catch { return 'short' }
+  })
+  useEffect(() => {
+    if (!mode) return
+    try { localStorage.setItem(INTRO_KEY, '1') } catch { /* 無痕模式存不了，下次照樣完整播 */ }
+    const t = setTimeout(() => setMode(null), mode === 'full' ? 2000 : 600)
+    return () => clearTimeout(t)
+  }, [mode])
+  return { mode, skip: () => setMode(null) }
+}
+
 function Chart({ facts, gender, sel, onSel, layer, hs }: {
   facts: ZiweiFacts; gender: Gender; sel: string; onSel: (b: string) => void; layer: LayerChoice; hs: HoroscopeFacts | null
 }) {
   const yin = yangStems.includes(facts.chineseDate[0]) ? '陽' : '陰'
   const L: HoroscopeLayer | null = hs && layer !== 'natal' ? hs[layer] : null
   const around = sel ? surroundOf(sel) : []
+  const intro = useChartIntro()
+  const soulIdx = BRANCHES.indexOf(facts.palaces.find((x) => x.isSoul)!.branch as (typeof BRANCHES)[number])
   return (
-    <div className="ml-chart" data-testid="ml-chart" data-layer={layer} role="group" aria-label="紫微十二宮命盤">
+    <div
+      className="ml-chart" data-testid="ml-chart" data-layer={layer} data-intro={intro.mode ?? undefined}
+      role="group" aria-label="紫微十二宮命盤" onPointerDownCapture={intro.skip}
+    >
       {BRANCH_ORDER.map((branch) => {
         const p = palaceByBranch(facts, branch)
+        // 開盤順序：從命宮起，照兄弟、夫妻…的方向（地支逆行）一宮一宮亮
+        const order = (soulIdx - BRANCHES.indexOf(branch as (typeof BRANCHES)[number]) + 12) % 12
         const [row, col] = CELL[branch]
         const lmuts = L ? L.mutagens.filter((m) => m.branch === branch) : []
         const lstars = L ? L.stars[branch] ?? [] : []
@@ -112,7 +134,7 @@ function Chart({ facts, gender, sel, onSel, layer, hs }: {
             data-surround={around.includes(branch)}
             aria-pressed={sel === branch}
             aria-label={`${p.name} ${branch}宮 ${p.majorStars.length ? p.majorStars.map((s) => s.name).join('、') : '無主星'}${L ? ` ${L.palaceNames[branch]}` : ''}`}
-            style={{ gridRow: row, gridColumn: col } as CSSProperties}
+            style={{ gridRow: row, gridColumn: col, '--i': order } as CSSProperties}
             onClick={() => onSel(branch)}
           >
             {L && <span className="ml-pa-over" data-testid="ml-pa-over" data-layer={layer}>{L.palaceNames[branch]}</span>}

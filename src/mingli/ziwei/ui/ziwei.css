@@ -194,3 +194,23 @@
 .ml-zask-input::placeholder { color: var(--ml-ink-faint); }
 .ml-zask-input:focus-visible { outline: none; border-color: var(--ml-paper); }
 .ml-zask-clear { flex: 0 0 auto; min-width: 44px; padding: 0 var(--ml-space-3); }
+
+/* 開盤動畫（墨暈、筆劃、蓋印同一套，跟梅花易數一致）
+   宮格從命宮起依序淡入；主星像墨字暈開；最後命宮的朱紅框像印章蓋下
+   完整版約 1.9 秒、縮短版約 0.5 秒；減少動態效果只淡入 */
+.ml-chart[data-intro] .ml-palace { animation: ml-zw-cell .45s ease-out calc(var(--i) * 80ms) backwards; }
+.ml-chart[data-intro] .ml-pa-star { animation: ml-zw-ink .55s ease-out calc(var(--i) * 80ms + .12s) backwards; }
+.ml-chart[data-intro] .ml-palace[data-soul="true"]::after {
+  content: ""; position: absolute; inset: -1px; border: 2px solid var(--ml-cinnabar); border-radius: inherit; pointer-events: none;
+  animation: ml-zw-seal .5s cubic-bezier(.3, 1.6, .5, 1) 1.35s backwards;
+}
+.ml-chart[data-intro="short"] .ml-palace, .ml-chart[data-intro="short"] .ml-pa-star { animation-duration: .35s; animation-delay: calc(var(--i) * 10ms); }
+.ml-chart[data-intro="short"] .ml-palace[data-soul="true"]::after { animation-duration: .35s; animation-delay: .1s; }
+@keyframes ml-zw-cell { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ml-zw-ink { from { opacity: 0; filter: blur(5px); transform: scale(1.12); } 60% { filter: blur(.5px); } }
+@keyframes ml-zw-seal { from { opacity: 0; transform: scale(1.35); } to { opacity: 0; transform: scale(1); } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ml-chart[data-intro] .ml-palace, .ml-chart[data-intro] .ml-pa-star { animation: ml-zw-fade .3s ease-out backwards; }
+  .ml-chart[data-intro] .ml-palace[data-soul="true"]::after { animation: none; content: none; }
+}
+@keyframes ml-zw-fade { from { opacity: 0; } }
