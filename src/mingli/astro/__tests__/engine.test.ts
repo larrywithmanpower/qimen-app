@@ -141,3 +141,13 @@ function toLon(s: string) {
   const [d, m] = rest.replace('′', '').split('°').map(Number)
   return SIGNS.indexOf(sign) * 30 + d + m / 60
 }
+
+describe('不知道時間的當天範圍', () => {
+  it('「當天最後一刻」遇到隔天 00:00 跳夏令時間也不會提早一小時', () => {
+    // 1979-07-01 00:00 臺北開始夏令時間；06-30 當天還是 +8，最後一刻 ＝ 15:59:59.999 UT
+    const end = new Date(localToUtc({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, tz: 'Asia/Taipei' }).getTime() + 59_999)
+    expect(end.toISOString()).toBe('1979-06-30T15:59:59.999Z')
+    const c = natalChart({ y: 1979, m: 6, d: 30, hh: 0, mm: 0, lat: 25.05, lon: 121.53, tz: 'Asia/Taipei', timeKnown: false })
+    expect(c.moonRange).not.toBeNull()
+  })
+})

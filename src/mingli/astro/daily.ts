@@ -13,10 +13,16 @@ export interface DailySky {
   planets: PlanetPos[] // 台灣時間今天中午的行星位置
 }
 
+// 台灣日期字串 2026-12-01；運勢頁拿來判斷換日
+export function taipeiDateKey(at: Date = new Date()) {
+  const [y, m, d] = taipeiYmd(at)
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
 export function skyOf(at: Date = new Date()): DailySky {
   const [y, m, d] = taipeiYmd(at)
   const c = natalChart({ y, m, d, hh: 12, mm: 0, tz: 'Asia/Taipei', lat: 25.0375, lon: 121.5637, timeKnown: false })
-  return { date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, planets: c.planets }
+  return { date: taipeiDateKey(at), planets: c.planets }
 }
 
 // 月亮在某星座的「第幾宮」：太陽星座＝第 1 宮

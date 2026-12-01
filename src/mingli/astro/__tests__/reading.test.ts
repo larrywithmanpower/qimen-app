@@ -18,7 +18,8 @@ describe('不知道出生時間的本命盤解說', () => {
   it('不列月亮的相位、月亮依據不寫度數；沒有上升與落宮', () => {
     const asp = r.find((s) => s.key === 'aspects')?.items ?? []
     expect(asp.some((i) => i.title.includes('月亮'))).toBe(false)
-    // 太陽那天換星座，太陽的相位也不列
+    // 太陽那天換星座，太陽的相位也不列（先確認盤面真的有太陽跟個人行星的相位，測試才有意義）
+    expect(c.aspects.some((a) => a.a === 'sun' && ['moon', 'mercury', 'venus', 'mars'].includes(a.b))).toBe(true)
     expect(asp.some((i) => i.title.includes('太陽'))).toBe(false)
     const moon = r.flatMap((s) => s.items).filter((i) => i.key.startsWith('moon'))
     for (const m of moon) expect(m.basis).not.toMatch(/月亮在\S+座 \d+°/)
