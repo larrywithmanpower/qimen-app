@@ -169,7 +169,7 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
 /* 首頁 v2（墨／星切換）專用色 */
 :root {
   --ml-hm-ink-base: #0D0C0B; --ml-hm-ink-glow: #2A2119;
-  --ml-hm-star-base: #0A1222; --ml-hm-star-glow: #1B2D4F; --ml-hm-seam-star: #13213D;
+  --ml-hm-star-base: #0A1222; --ml-hm-star-glow: #1B2D4F; --ml-hm-rim: #2C4C8C; --ml-hm-hover-line: rgba(233, 212, 154, .55); --ml-hm-sheen: rgba(255, 240, 205, .16); --ml-hm-seam-star: #13213D;
   --ml-hm-gold: #E8C882; --ml-hm-gold-dim: #C9A45C; --ml-hm-gold-line: rgba(214, 180, 110, .28); --ml-hm-gold-faint: rgba(214, 180, 110, .2);
   --ml-hm-gold-a: #D8B26A; --ml-hm-gold-b: #A8803F; --ml-hm-cta-a: #E2BD74; --ml-hm-cta-b: #B38946; --ml-hm-on-gold: #1A140E;
   --ml-hm-moon-a: #E9D49A; --ml-hm-moon-b: #8FA7D6; --ml-hm-on-moon: #0E1830;
