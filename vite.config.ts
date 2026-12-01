@@ -48,7 +48,9 @@ export default defineConfig({
       },
       devOptions: {
         enabled: true,
-        type: 'module'
+        type: 'module',
+        // 開發模式沒有打包檔可預存（上面關掉了 navigateFallback），不開這個會讓 dev-sw.js 回 500、主控台報錯；正式打包不受影響
+        suppressWarnings: true,
       }
     }),
     Sitemap({
