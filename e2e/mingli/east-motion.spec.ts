@@ -44,22 +44,41 @@ test('紫微開盤：播放中點一下直接顯示結果；減少動態效果�
   expect(names).toBe('ml-zw-fade')
 })
 
-test('今日黃曆：當天第一次宜忌逐字寫出、再來只淡入；黃道日才蓋「吉」印', async ({ page }) => {
+test('今日黃曆：當天第一次捲到才寫字、再來只淡入；黃道日才蓋「吉」印', async ({ page }) => {
   await prepare(page)
-  await page.addInitScript(() => localStorage.setItem('ml-home-side', 'ink'))
+  // 重新整理時瀏覽器會回到上次捲的位置，這裡要每次都從頂端開始
+  await page.addInitScript(() => { localStorage.setItem('ml-home-side', 'ink'); history.scrollRestoration = 'manual' })
   await page.goto(`${BASE}#/`)
   for (const day of ['2026-12-01', '2026-12-03', '2026-12-08', '2026-12-22']) {
     await page.clock.setFixedTime(new Date(`${day}T12:00:00+08:00`))
     await page.evaluate(() => localStorage.removeItem('ml-alm-seen'))
     await page.reload() // 網址一樣只差 hash 時 goto 不會重新載入
     const alm = page.getByTestId('ml-home-almanac')
+    // 手機上黃曆在第一屏下面：還沒捲到不播、不記成看過
+    await page.waitForTimeout(800)
+    await expect(alm).not.toHaveAttribute('data-intro', /./)
+    expect(await page.evaluate(() => localStorage.getItem('ml-alm-seen'))).toBeNull()
+    await alm.evaluate((e) => e.scrollIntoView({ block: 'center' }))
     await expect(alm).toHaveAttribute('data-intro', 'full')
     const luck = (await alm.locator('.ml-hm-alm-luck').textContent())!
     await expect(page.getByTestId('ml-alm-seal')).toHaveCount(luck.includes('黃道') ? 1 : 0)
     expect(await alm.locator('.ml-hm-alm-yj span:not(.ml-hm-alm-tag)').first().evaluate((e) => getComputedStyle(e).animationName)).toBe('ml-hm-write')
     await page.reload()
+    await alm.evaluate((e) => e.scrollIntoView({ block: 'center' }))
     await expect(alm).toHaveAttribute('data-intro', 'short')
   }
+})
+
+test('今日黃曆：電腦版一打開就整張看得到，直接播（不會留一張空白黃曆）', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await prepare(page)
+  await page.addInitScript(() => localStorage.setItem('ml-home-side', 'ink'))
+  await page.goto(`${BASE}#/`)
+  const alm = page.getByTestId('ml-home-almanac')
+  await expect(alm).toHaveAttribute('data-intro', 'full')
+  await page.waitForTimeout(2000)
+  const op = await alm.locator('.ml-hm-alm-yj span:not(.ml-hm-alm-tag)').first().evaluate((e) => Number(getComputedStyle(e).opacity))
+  expect(op).toBe(1)
 })
 
 test('東方方法卡：滑鼠移上去圖上暈開墨', async ({ page }) => {

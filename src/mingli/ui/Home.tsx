@@ -135,15 +135,25 @@ export default function Home() {
   const [due, setDue] = useState(0)
   const [last, setLast] = useState<ReadingRecord | null>(null)
   const [alm] = useState(() => almanacOf())
-  // 黃曆動畫：每天第一次看到完整播（宜忌逐字寫出、黃道吉日蓋印），同一天再來只淡入
-  const [almIntro] = useState<'full' | 'short'>(() => {
-    try {
-      const k = 'ml-alm-seen', day = alm.lunar
-      if (localStorage.getItem(k) === day) return 'short'
-      localStorage.setItem(k, day)
-    } catch { /* 存不了就照樣完整播 */ }
-    return 'full'
+  // 黃曆動畫：每天第一次「捲到看得見」時完整播（宜忌逐字寫出、黃道吉日蓋印），同一天再來只淡入
+  // 要等真的進畫面才播、才記成看過：手機上黃曆在第一屏下面，一打開就播會在看不到的地方播完
+  const almRef = useRef<HTMLElement>(null)
+  const [almPlan] = useState<'full' | 'short'>(() => {
+    try { return localStorage.getItem('ml-alm-seen') === alm.lunar ? 'short' : 'full' } catch { return 'full' }
   })
+  const [almIntro, setAlmIntro] = useState<'full' | 'short' | null>(null)
+  useEffect(() => {
+    const el = almRef.current
+    if (!el || almIntro) return
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return
+      setAlmIntro(almPlan)
+      try { localStorage.setItem('ml-alm-seen', alm.lunar) } catch { /* 存不了就下次照樣完整播 */ }
+      io.disconnect()
+    }, { threshold: 0.6 }) // 黃曆露出六成以上才播：手機只露頂端一小截不算；電腦一打開就整張看得到，直接播
+    io.observe(el)
+    return () => io.disconnect()
+  }, [almIntro, almPlan, alm.lunar, side])
   useEffect(() => {
     let alive = true
     loadRecords().then((list) => {
@@ -298,7 +308,7 @@ export default function Home() {
                 {GODS.find((g) => g.id === soon)!.chip.split('・')[0]}的「{GODS.find((g) => g.id === soon)!.title}」正在準備，很快就上線。
               </p>
             )}
-            <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')} data-intro={almIntro}>
+            <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')} ref={almRef} data-intro={almIntro ?? undefined} data-wait={almIntro ? undefined : almPlan}>
               {alm.luck === '黃道' && <span className="ml-hm-alm-seal" aria-hidden="true" data-testid={tid('ink', 'ml-alm-seal')}>吉</span>}
               <div className="ml-hm-alm-head">
                 <span className="ml-hm-kicker">今日黃曆</span>
