@@ -40,10 +40,10 @@ export function natalReading(c: NatalChart): ReadingSection[] {
   }
 
   // 四、最明顯的相位：個人行星（日月水金火）之間、或個人行星跟上升，最多 4 個，越精準越前面
-  // 不知道出生時間時，月亮一天走 13°，相位可能根本不存在，所以不列月亮的相位
+  // 不知道出生時間時，月亮一天走 13°，相位可能根本不存在，所以不列月亮的相位；當天換星座的行星也不列（星座都不確定）
   const tight = c.aspects
     .filter((a) => (isPersonal(a.a) || a.a === 'asc') && (isPersonal(a.b) || a.b === 'asc'))
-    .filter((a) => c.timeKnown || (a.a !== 'moon' && a.b !== 'moon'))
+    .filter((a) => c.timeKnown || ![a.a, a.b].some((id) => id === 'moon' || id in c.signRange))
     .sort((x, y) => x.orb - y.orb)
     .slice(0, 4)
   if (tight.length) {
@@ -68,7 +68,7 @@ function signItems(c: NatalChart, by: Record<string, PlanetPos>, id: SignKey): R
       {
         key: id, title: `${p.name}星座要看出生時間`,
         text: `你出生那天，${p.name}從${a.sign}座走進${b.sign}座。不知道出生時間時沒辦法確定是哪一個，兩張都附上，讀起來比較像你的那張，多半就是。`,
-        basis: `${p.name}當天 00:00 在${degText(a)}、23:59 在${degText(b)}`, source: '依當天星曆計算',
+        basis: `${p.name}當天 00:00 在${degText(a)}、當天最後一刻在${degText(b)}`, source: '依當天星曆計算',
       },
       item(`${id}-a`, SIGN_CARDS[id][a.sign], `可能一：${p.name}在${a.sign}座`),
       item(`${id}-b`, SIGN_CARDS[id][b.sign], `可能二：${p.name}在${b.sign}座`),
