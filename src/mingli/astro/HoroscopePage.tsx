@@ -33,11 +33,17 @@ export default function HoroscopePage({ params }: { params: URLSearchParams }) {
   const others = useMemo(() => SIGN_IDS.map((s, i) => ({ s, name: signName(s), dates: SIGN_DATES[i] })), [])
 
   return (
-    <section className="ml-view ml-natal" data-testid="ml-horoscope" data-sign={sign} data-date={sky.date}>
-      <div className="ml-zhead">
-        <span className="ml-tarot-sub">Daily Horoscope・{mo}/{d}</span>
-        <h1 className="ml-tarot-question" data-testid="ml-horo-title">{name}座・今天</h1>
-        <p className="ml-z-hint">{SIGN_DATES[SIGN_IDS.indexOf(sign)]}出生</p>
+    <section className="ml-view ml-natal ml-horo" data-testid="ml-horoscope" data-sign={sign} data-date={sky.date}>
+      {/* 標題橫幅：右邊是選中星座的人物，四周淡進底色；換星座時重新淡入。星座按鈕放在橫幅下面，不跟人物重疊 */}
+      <div className="ml-horo-top">
+        <div className="ml-horo-hero" aria-hidden="true">
+          <img key={sign} src={`/mingli/zodiac/full/${sign}.webp`} alt="" data-testid="ml-horo-figure" />
+        </div>
+        <div className="ml-zhead">
+          <span className="ml-tarot-sub">Daily Horoscope・{mo}/{d}</span>
+          <h1 className="ml-tarot-question" data-testid="ml-horo-title">{name}座・今天</h1>
+          <p className="ml-z-hint">{SIGN_DATES[SIGN_IDS.indexOf(sign)]}出生</p>
+        </div>
       </div>
       <div className="ml-astro-signs" role="group" aria-label="選星座">
         {others.map((o) => (
