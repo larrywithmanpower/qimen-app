@@ -82,7 +82,7 @@ export default function HoroscopePage({ params }: { params: URLSearchParams }) {
           )
         })}
       </div>
-      <p className="ml-note">月亮大約兩天半換一個星座，每走 10° 換一段內容，所以每天都不一樣；台灣時間每天 00:00 更新。想看專屬於你的，排一張本命星盤。</p>
+      <p className="ml-note">月亮大約兩天半換一個星座。傳統只看月亮在哪一宮；本站再把每個星座分成 0～10°、10～20°、20～30° 三段來寫，所以每天內容都不一樣。台灣時間每天 00:00 更新。想看專屬於你的，排一張本命星盤。</p>
       <div className="ml-zactions">
         <a className="ml-zcta ml-astro-cta" href="#/me?v=astro" data-testid="ml-horo-natal">排我的本命星盤</a>
       </div>
