@@ -340,11 +340,11 @@ export default function Home() {
                 </span>
                 <img src="/mingli/tarot-star/back.webp" alt="今日一牌的牌背" />
               </a>
-              <section className="ml-hm-zbox" aria-label="星座運勢">
-                <h2 className="ml-hm-sh">星座運勢<span className="ml-hm-next">下一版</span></h2>
+              <section className="ml-hm-zbox" aria-label="今日星座運勢">
+                <h2 className="ml-hm-sh">今日星座運勢</h2>
                 <div className="ml-hm-zgrid">
                   {ZODIAC.map((z, i) => (
-                    <span key={z[0]} className="ml-hm-z" style={{ '--i': i } as CSSProperties}><img src={`/mingli/zodiac/${z[0]}.webp`} alt="" loading="lazy" />{z[1]}</span>
+                    <a key={z[0]} className="ml-hm-z" href={`#/horoscope?sign=${z[0]}`} data-testid={`ml-home-zodiac-${z[0]}`} style={{ '--i': i } as CSSProperties}><img src={`/mingli/zodiac/${z[0]}.webp`} alt="" loading="lazy" />{z[1]}</a>
                   ))}
                 </div>
               </section>
@@ -368,11 +368,11 @@ export default function Home() {
                 <h2 className="ml-hm-sh">西方的方法</h2>
                 <div className="ml-hm-duo">
                   {mcard('star', 'tarot', '/mingli/west/tarot.webp', '看清自己現在的心')}
-                  <div className="ml-hm-mcard" aria-disabled="true">
+                  <a className="ml-hm-mcard" href="#/astro" data-testid="ml-go-astro">
                     <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/west/zodiac.webp" alt="" loading="lazy" /></span>
-                    <b>星座</b>
-                    <span>每日、每週運勢（下一版）</span>
-                  </div>
+                    <b>本命星盤</b>
+                    <span>照出生那一刻的行星位置排盤</span>
+                  </a>
                 </div>
               </section>
             </div>

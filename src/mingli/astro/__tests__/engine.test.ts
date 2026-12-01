@@ -36,13 +36,13 @@ describe('本命星盤：跟 astro-seek 比對', () => {
 
   it('上升、天頂與 Placidus 宮頭', () => {
     expect(obama.houseSystem).toBe('Placidus')
-    near(obama.asc.lon, toLon('水瓶 18°02′'))
-    near(obama.mc.lon, toLon('天蠍 28°53′'))
+    near(obama.asc!.lon, toLon('水瓶 18°02′'))
+    near(obama.mc!.lon, toLon('天蠍 28°53′'))
     // astro-seek：2 宮雙魚 25°54′、3 宮金牛 0°17′、11 宮射手 23°58′、12 宮摩羯 19°01′
-    near(obama.cusps[1], toLon('雙魚 25°54′'))
-    near(obama.cusps[2], toLon('金牛 0°17′'))
-    near(obama.cusps[10], toLon('射手 23°58′'))
-    near(obama.cusps[11], toLon('摩羯 19°01′'))
+    near(obama.cusps![1], toLon('雙魚 25°54′'))
+    near(obama.cusps![2], toLon('金牛 0°17′'))
+    near(obama.cusps![10], toLon('射手 23°58′'))
+    near(obama.cusps![11], toLon('摩羯 19°01′'))
   })
 
   it('2026-12-01 00:00 UT 星曆：十顆行星跟 astro-seek 星曆表一致', () => {
@@ -68,10 +68,10 @@ describe('台灣夏令時間', () => {
       within1(p.lon, toLon(want[i][0]))
     })
     expect(c.planets.filter((p) => p.retro).map((p) => p.id)).toEqual(['uranus', 'neptune'])
-    within1(c.asc.lon, toLon('處女 25°32′'))
-    within1(c.mc.lon, toLon('雙子 25°29′'))
+    within1(c.asc!.lon, toLon('處女 25°32′'))
+    within1(c.mc!.lon, toLon('雙子 25°29′'))
     // 宮頭：2 天秤 23°56′、3 天蠍 24°23′、5 摩羯 26°29′、6 水瓶 26°51′
-    ;[[1, '天秤 23°56′'], [2, '天蠍 24°23′'], [4, '摩羯 26°29′'], [5, '水瓶 26°51′']].forEach(([i, w]) => within1(c.cusps[i as number], toLon(w as string)))
+    ;[[1, '天秤 23°56′'], [2, '天蠍 24°23′'], [4, '摩羯 26°29′'], [5, '水瓶 26°51′']].forEach(([i, w]) => within1(c.cusps![i as number], toLon(w as string)))
   })
 
   it('1975、1979 夏天出生證明時間要減 1 小時；1980 起不用', () => {
@@ -83,6 +83,45 @@ describe('台灣夏令時間', () => {
   })
 })
 
+describe('南半球與不知道出生時間', () => {
+  // 虛構生日 1990-01-15 08:30 雪梨（當地夏令時間 UTC+11），astro-seek：UT 前一天 21:30
+  const want = [
+    ['摩羯 24°27′', 11], ['處女 9°53′', 7], ['摩羯 11°48′', 11], ['水瓶 1°02′', 12], ['射手 19°28′', 10],
+    ['巨蟹 3°26′', 5], ['摩羯 17°14′', 11], ['摩羯 6°34′', 11], ['摩羯 12°32′', 11], ['天蠍 17°24′', 9],
+  ] as const
+  const input = { y: 1990, m: 1, d: 15, hh: 8, mm: 30, tz: 'Australia/Sydney', lat: -(33 + 52 / 60), lon: 151 + 12 / 60 }
+
+  it('雪梨星盤跟 astro-seek 一致：星座、宮位、逆行（水星金星木星）、上升、天頂、宮頭', () => {
+    const c = natalChart(input)
+    expect(c.utc.toISOString()).toBe('1990-01-14T21:30:00.000Z')
+    c.planets.forEach((p, i) => {
+      expect(p.sign).toBe(want[i][0].split(' ')[0])
+      expect(p.house).toBe(want[i][1])
+      within1(p.lon, toLon(want[i][0]))
+    })
+    expect(c.planets.filter((p) => p.retro).map((p) => p.id)).toEqual(['mercury', 'venus', 'jupiter'])
+    within1(c.asc!.lon, toLon('水瓶 24°37′'))
+    within1(c.mc!.lon, toLon('天蠍 20°13′'))
+    ;[[1, '雙魚 18°51′'], [2, '牡羊 17°36′'], [4, '雙子 23°55′'], [5, '巨蟹 25°45′']].forEach(([i, w]) => within1(c.cusps![i as number], toLon(w as string)))
+  })
+
+  it('不知道出生時間：用中午算行星，不給上升、天頂、宮位，月亮給一天的範圍', () => {
+    const c = natalChart({ ...input, timeKnown: false })
+    expect(c.timeKnown).toBe(false)
+    expect(c.asc).toBeNull()
+    expect(c.mc).toBeNull()
+    expect(c.cusps).toBeNull()
+    expect(c.planets.every((p) => p.house === null)).toBe(true)
+    expect(c.aspects.some((a) => a.a === 'asc' || a.b === 'asc' || a.a === 'mc' || a.b === 'mc')).toBe(false)
+    expect(c.utc.toISOString()).toBe('1990-01-15T01:00:00.000Z')
+    // 太陽一天只走 1°，星座不變
+    expect(c.planets[0].sign).toBe('摩羯')
+    const [a, b] = c.moonRange!
+    expect(((b.lon - a.lon + 360) % 360)).toBeGreaterThan(11)
+    expect(((b.lon - a.lon + 360) % 360)).toBeLessThan(16)
+  })
+})
+
 describe('邊界', () => {
   it('分數捨去：29°59.99′ 仍是牡羊 29°59′', () => {
     expect(fmt(position(29.9999))).toBe('牡羊 29°59′')
@@ -90,7 +129,7 @@ describe('邊界', () => {
   it('高緯度（北緯 70°）改用 Porphyry，宮頭仍有 12 個且行星都有宮位', () => {
     const c = natalChart({ y: 1990, m: 6, d: 21, hh: 12, mm: 0, tz: 'Europe/Oslo', lat: 70, lon: 23.7 })
     expect(c.houseSystem).toBe('Porphyry')
-    expect(c.cusps).toHaveLength(12)
+    expect(c.cusps!).toHaveLength(12)
     for (const p of c.planets) expect(p.house).toBeGreaterThanOrEqual(1)
   })
 })

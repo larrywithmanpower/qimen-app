@@ -16,12 +16,14 @@ const toStar = async (page: import('playwright/test').Page) => {
   await expect(page.getByTestId('ml-home')).toHaveAttribute('data-side', 'star')
 }
 
-test('預設在墨：梅花、紫微方法卡在，星座、奇門都不是按鈕', async ({ page }) => {
+test('預設在墨：梅花、紫微方法卡在，奇門不是按鈕；12 個星座頭像都連到該星座今日運勢', async ({ page }) => {
   await expect(page.getByTestId('ml-side-ink')).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByTestId('ml-go-meihua')).toBeVisible()
   await expect(page.getByTestId('ml-go-ziwei')).toBeVisible()
   await expect(page.locator('button, a[href]').filter({ hasText: '奇門' })).toHaveCount(0)
-  expect(await page.locator('.ml-hm-z').evaluateAll((els) => els.filter((e) => e.matches('button, a, [role]')).length)).toBe(0)
+  const hrefs = await page.locator('a.ml-hm-z').evaluateAll((els) => els.map((e) => e.getAttribute('href')))
+  expect(hrefs).toHaveLength(12)
+  for (const h of hrefs) expect(h).toMatch(/^#\/horoscope\?sign=[a-z]+$/)
 })
 
 test('切到星：今日一牌、塔羅主題卡出現，墨那面不能點；重新整理記得在星、離開首頁不影響其他頁', async ({ page }) => {

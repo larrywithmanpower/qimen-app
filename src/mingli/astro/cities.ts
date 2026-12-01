@@ -1,0 +1,62 @@
+// 出生地清單：台灣 22 縣市（縣市政府所在地）＋常見海外城市。時區用 IANA 名稱，歷年夏令時間由瀏覽器時區資料處理
+export interface City { id: string; name: string; group: '台灣' | '海外'; lat: number; lon: number; tz: string }
+
+const tw = (id: string, name: string, lat: number, lon: number): City => ({ id, name, group: '台灣', lat, lon, tz: 'Asia/Taipei' })
+const os = (id: string, name: string, lat: number, lon: number, tz: string): City => ({ id, name, group: '海外', lat, lon, tz })
+
+export const CITIES: City[] = [
+  // 臺北用 astro-seek 同一組座標（25°03′N 121°32′E），比對時是同一個地點
+  tw('taipei', '臺北市', 25.05, 121 + 32 / 60),
+  tw('newtaipei', '新北市', 25.012, 121.465),
+  tw('keelung', '基隆市', 25.1276, 121.7392),
+  tw('taoyuan', '桃園市', 24.9937, 121.301),
+  tw('hsinchu-city', '新竹市', 24.8138, 120.9675),
+  tw('hsinchu', '新竹縣', 24.8387, 121.0177),
+  tw('miaoli', '苗栗縣', 24.5602, 120.8214),
+  tw('taichung', '臺中市', 24.1477, 120.6736),
+  tw('changhua', '彰化縣', 24.0518, 120.5161),
+  tw('nantou', '南投縣', 23.9157, 120.6869),
+  tw('yunlin', '雲林縣', 23.7092, 120.5433),
+  tw('chiayi-city', '嘉義市', 23.4801, 120.4491),
+  tw('chiayi', '嘉義縣', 23.459, 120.333),
+  tw('tainan', '臺南市', 22.9999, 120.227),
+  tw('kaohsiung', '高雄市', 22.6273, 120.3014),
+  tw('pingtung', '屏東縣', 22.669, 120.488),
+  tw('yilan', '宜蘭縣', 24.757, 121.753),
+  tw('hualien', '花蓮縣', 23.991, 121.611),
+  tw('taitung', '臺東縣', 22.756, 121.144),
+  tw('penghu', '澎湖縣', 23.565, 119.579),
+  tw('kinmen', '金門縣', 24.432, 118.317),
+  tw('lienchiang', '連江縣', 26.16, 119.95),
+  os('hongkong', '香港', 22.3193, 114.1694, 'Asia/Hong_Kong'),
+  os('macau', '澳門', 22.1987, 113.5439, 'Asia/Macau'),
+  os('beijing', '北京', 39.9042, 116.4074, 'Asia/Shanghai'),
+  os('shanghai', '上海', 31.2304, 121.4737, 'Asia/Shanghai'),
+  os('guangzhou', '廣州', 23.1291, 113.2644, 'Asia/Shanghai'),
+  os('xiamen', '廈門', 24.4798, 118.0894, 'Asia/Shanghai'),
+  os('fuzhou', '福州', 26.0745, 119.2965, 'Asia/Shanghai'),
+  os('tokyo', '東京', 35.6762, 139.6503, 'Asia/Tokyo'),
+  os('osaka', '大阪', 34.6937, 135.5023, 'Asia/Tokyo'),
+  os('seoul', '首爾', 37.5665, 126.978, 'Asia/Seoul'),
+  os('singapore', '新加坡', 1.3521, 103.8198, 'Asia/Singapore'),
+  os('kualalumpur', '吉隆坡', 3.139, 101.6869, 'Asia/Kuala_Lumpur'),
+  os('bangkok', '曼谷', 13.7563, 100.5018, 'Asia/Bangkok'),
+  os('hochiminh', '胡志明市', 10.8231, 106.6297, 'Asia/Ho_Chi_Minh'),
+  os('manila', '馬尼拉', 14.5995, 120.9842, 'Asia/Manila'),
+  os('jakarta', '雅加達', -6.2088, 106.8456, 'Asia/Jakarta'),
+  os('sydney', '雪梨', -33.8667, 151.2, 'Australia/Sydney'),
+  os('melbourne', '墨爾本', -37.8136, 144.9631, 'Australia/Melbourne'),
+  os('auckland', '奧克蘭', -36.8485, 174.7633, 'Pacific/Auckland'),
+  os('london', '倫敦', 51.5074, -0.1278, 'Europe/London'),
+  os('paris', '巴黎', 48.8566, 2.3522, 'Europe/Paris'),
+  os('berlin', '柏林', 52.52, 13.405, 'Europe/Berlin'),
+  os('newyork', '紐約', 40.7128, -74.006, 'America/New_York'),
+  os('toronto', '多倫多', 43.6532, -79.3832, 'America/Toronto'),
+  os('vancouver', '溫哥華', 49.2827, -123.1207, 'America/Vancouver'),
+  os('seattle', '西雅圖', 47.6062, -122.3321, 'America/Los_Angeles'),
+  os('sanfrancisco', '舊金山', 37.7749, -122.4194, 'America/Los_Angeles'),
+  os('losangeles', '洛杉磯', 34.0522, -118.2437, 'America/Los_Angeles'),
+  os('honolulu', '檀香山', 21.3069, -157.8583, 'Pacific/Honolulu'),
+]
+
+export const cityById = (id: string) => CITIES.find((c) => c.id === id)

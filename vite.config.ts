@@ -10,6 +10,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'pwa-192x192.svg', 'pwa-512x512.svg'],
+      // 打開網站先上網拿最新的 index.html，部署後第一次打開就是新版，不會出現舊版＋破圖
+      // 3 秒沒回應或離線才用預存的那份（index.html 照樣預存，離線一樣打得開）
+      workbox: {
+        navigateFallback: null,
+        directoryIndex: null,
+        runtimeCaching: [{
+          urlPattern: ({ request }) => request.mode === 'navigate',
+          handler: 'NetworkFirst',
+          options: { cacheName: 'ml-pages', networkTimeoutSeconds: 3, precacheFallback: { fallbackURL: 'index.html' } },
+        }],
+      },
       manifest: {
         name: '星墨命理',
         short_name: '星墨命理',
