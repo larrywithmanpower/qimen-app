@@ -41,12 +41,9 @@ const norm = (x: number) => ((x % 360) + 360) % 360
 export function position(lon: number): Position {
   const l = norm(lon)
   const s = Math.floor(l / 30)
-  const inSign = l - s * 30
-  // 先四捨五入到「分」再拆度分，避免 29°59.99′ 顯示成 29°60′
-  const totalMin = Math.round(inSign * 60)
-  const carry = totalMin >= 1800 ? 1 : 0
-  const t = carry ? 0 : totalMin
-  return { lon: l, sign: SIGNS[(s + carry) % 12], deg: Math.floor(t / 60), min: t % 60 }
+  // 分數直接捨去不四捨五入，跟 astro-seek、astro.com 顯示一致（29°59.99′ 仍是 29°59′，不跳到下一個星座）
+  const totalMin = Math.floor((l - s * 30) * 60 + 1e-9)
+  return { lon: l, sign: SIGNS[s], deg: Math.floor(totalMin / 60), min: totalMin % 60 }
 }
 
 // 當地時間（含夏令時間）→ UTC：先當作 UTC，再用該地當下的時差修正兩次
