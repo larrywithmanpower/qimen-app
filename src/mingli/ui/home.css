@@ -436,19 +436,18 @@
 }
 
 /* 東方動畫：墨暈、筆劃、蓋印同一套（梅花易數、紫微開盤也是）
-   今日黃曆：每天第一次看到時宜忌逐字像墨字寫出，黃道吉日最後蓋一枚「吉」印；同一天再來只淡入 */
+   今日黃曆：每次進首頁、捲到看得見時宜忌逐字像墨字寫出，最後蓋印：黃道朱紅「吉」、黑道墨色「平」 */
 .ml-hm-alm-seal {
   position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px;
   background: var(--ml-cinnabar); color: var(--ml-seal-ink); box-shadow: inset 0 0 0 2px var(--ml-seal-rim);
   font-family: var(--ml-font-serif); font-weight: 900; font-size: 20px; transform: rotate(-6deg); pointer-events: none;
 }
+.ml-hm-alm-seal[data-luck="黑道"] { background: var(--ml-hm-alm-b); color: var(--ml-hm-gold); box-shadow: inset 0 0 0 1px var(--ml-hm-chip-line); }
 @media (prefers-reduced-motion: no-preference) {
   /* 還沒捲到：先把要寫出的字與印藏起來，捲到才寫，不會先閃一下 */
   .ml-hm-alm[data-wait="full"] .ml-hm-alm-yj span:not(.ml-hm-alm-tag), .ml-hm-alm[data-wait="full"] .ml-hm-alm-seal { opacity: 0; }
   .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="full"] .ml-hm-alm-yj span:not(.ml-hm-alm-tag) { animation: ml-hm-write .5s ease-out calc(.35s + var(--i) * 70ms) backwards; }
   .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="full"] .ml-hm-alm-seal { animation: ml-hm-stamp .5s cubic-bezier(.3, 1.6, .5, 1) 1.3s backwards; }
-  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="short"] .ml-hm-alm-yj span:not(.ml-hm-alm-tag),
-  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="short"] .ml-hm-alm-seal { animation: ml-hm-fade .35s ease-out backwards; }
   /* 東方方法卡：滑鼠移上去，圖上暈開一片墨 */
   .ml-hm-ink .ml-hm-mimg::before {
     content: ''; position: absolute; z-index: 1; left: 50%; top: 60%; width: 160%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
@@ -461,4 +460,3 @@
 }
 @keyframes ml-hm-write { from { opacity: 0; filter: blur(4px); transform: scale(1.12); } 60% { filter: blur(.4px); } }
 @keyframes ml-hm-stamp { from { opacity: 0; transform: rotate(-6deg) scale(1.9); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
-@keyframes ml-hm-fade { from { opacity: 0; } }
