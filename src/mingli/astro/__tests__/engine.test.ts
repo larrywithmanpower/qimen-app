@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { natalChart, localToUtc, position } from '../engine'
+import { Body, Ecliptic, GeoVector } from 'astronomy-engine'
 
 const fmt = (p: { sign: string; deg: number; min: number }) => `${p.sign} ${p.deg}°${String(p.min).padStart(2, '0')}′`
 // 允許跟 astro-seek 差 ≤2 分（四捨五入方式不同）
@@ -145,10 +146,10 @@ function toLon(s: string) {
 describe('不知道時間的當天範圍', () => {
   it('月亮範圍的結束點是當天 23:59:59.999（1979-06-30 臺北，隔天 00:00 開始夏令時間）', () => {
     const c = natalChart({ y: 1979, m: 6, d: 30, hh: 0, mm: 0, lat: 25.05, lon: 121.53, tz: 'Asia/Taipei', timeKnown: false })
-    // 當天還是 +8，最後一刻 ＝ 15:59:59.999 UT；拿那個時刻自己算月亮位置來比
-    const want = natalChart({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, lat: 25.05, lon: 121.53, tz: 'Asia/Taipei' })
-    expect(c.moonRange![1].sign).toBe(want.planets[1].sign)
-    expect(Math.abs(c.moonRange![1].lon - want.planets[1].lon)).toBeLessThan(0.05) // 差 59 秒，月亮只走約 0.01°
-    expect(localToUtc({ y: 1979, m: 6, d: 30, hh: 23, mm: 59, tz: 'Asia/Taipei' }).toISOString()).toBe('1979-06-30T15:59:00.000Z')
+    // 當天還是 +8，最後一刻 ＝ 15:59:59.999 UT；拿那個時刻自己算月亮位置，角度差要極小（處理 0°／360° 交界）
+    const end = new Date('1979-06-30T15:59:59.999Z')
+    const want = Ecliptic(GeoVector(Body.Moon, end, true)).elon
+    const diff = Math.min(((c.moonRange![1].lon - want) % 360 + 360) % 360, ((want - c.moonRange![1].lon) % 360 + 360) % 360)
+    expect(diff).toBeLessThan(0.0005) // 少算 59 秒月亮差約 0.009°，這個門檻抓得到
   })
 })
