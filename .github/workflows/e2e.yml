@@ -11,7 +11,7 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40 # 12-01 測試加多後 GitHub 上跑超過 20 分鐘被停掉
 
     steps:
       - name: Checkout
