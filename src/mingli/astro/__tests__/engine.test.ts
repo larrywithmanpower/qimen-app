@@ -3,6 +3,12 @@ import { natalChart, localToUtc, position } from '../engine'
 
 const fmt = (p: { sign: string; deg: number; min: number }) => `${p.sign} ${p.deg}°${String(p.min).padStart(2, '0')}′`
 // 允許跟 astro-seek 差 ≤2 分（四捨五入方式不同）
+// astro-seek 的分數是捨去，真值落在 [顯示值, 顯示值+1′)，再加上星曆差 1′
+const within1 = (lon: number, shown: number) => {
+  const d = ((lon - shown + 540) % 360) - 180
+  expect(d).toBeGreaterThanOrEqual(-1 / 60)
+  expect(d).toBeLessThan(2 / 60)
+}
 const near = (lon: number, expectDeg: number) => expect(Math.abs(((lon - expectDeg + 540) % 360) - 180)).toBeLessThanOrEqual(2 / 60)
 
 describe('本命星盤：跟 astro-seek 比對', () => {
@@ -47,6 +53,27 @@ describe('本命星盤：跟 astro-seek 比對', () => {
 })
 
 describe('台灣夏令時間', () => {
+  // 虛構生日 1975-07-01 12:00 台北（當年夏令時間），astro-seek 排盤：UT 03:00，以下數字照抄（分數捨去）
+  it('夏令時間出生的星盤跟 astro-seek 逐項一致', () => {
+    const c = natalChart({ y: 1975, m: 7, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei', lat: 25 + 3 / 60, lon: 121 + 32 / 60 })
+    expect(c.utc.toISOString()).toBe('1975-07-01T03:00:00.000Z')
+    // 星座、宮位、逆行要完全一樣；度數允許差 1 分（astro-seek 用瑞士星曆，木星差 0.9′）
+    const want = [
+      ['巨蟹 8°40′', 10], ['牡羊 2°27′', 7], ['雙子 17°50′', 9], ['獅子 23°24′', 11], ['牡羊 29°58′', 8],
+      ['牡羊 21°36′', 7], ['巨蟹 20°37′', 10], ['天秤 28°22′', 2], ['射手 9°39′', 3], ['天秤 6°32′', 1],
+    ] as const
+    c.planets.forEach((p, i) => {
+      expect(p.sign).toBe(want[i][0].split(' ')[0])
+      expect(p.house).toBe(want[i][1])
+      within1(p.lon, toLon(want[i][0]))
+    })
+    expect(c.planets.filter((p) => p.retro).map((p) => p.id)).toEqual(['uranus', 'neptune'])
+    within1(c.asc.lon, toLon('處女 25°32′'))
+    within1(c.mc.lon, toLon('雙子 25°29′'))
+    // 宮頭：2 天秤 23°56′、3 天蠍 24°23′、5 摩羯 26°29′、6 水瓶 26°51′
+    ;[[1, '天秤 23°56′'], [2, '天蠍 24°23′'], [4, '摩羯 26°29′'], [5, '水瓶 26°51′']].forEach(([i, w]) => within1(c.cusps[i as number], toLon(w as string)))
+  })
+
   it('1975、1979 夏天出生證明時間要減 1 小時；1980 起不用', () => {
     expect(localToUtc({ y: 1975, m: 7, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1975-07-01T03:00:00.000Z')
     expect(localToUtc({ y: 1979, m: 7, d: 15, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1979-07-15T03:00:00.000Z')
@@ -57,8 +84,8 @@ describe('台灣夏令時間', () => {
 })
 
 describe('邊界', () => {
-  it('29°59.99′ 進位成下一個星座 0°00′', () => {
-    expect(fmt(position(29.9999))).toBe('金牛 0°00′')
+  it('分數捨去：29°59.99′ 仍是牡羊 29°59′', () => {
+    expect(fmt(position(29.9999))).toBe('牡羊 29°59′')
   })
   it('高緯度（北緯 70°）改用 Porphyry，宮頭仍有 12 個且行星都有宮位', () => {
     const c = natalChart({ y: 1990, m: 6, d: 21, hh: 12, mm: 0, tz: 'Europe/Oslo', lat: 70, lon: 23.7 })
