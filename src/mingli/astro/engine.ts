@@ -35,9 +35,9 @@ export interface NatalChart {
   mc: Position | null
   cusps: number[] | null // 1～12 宮宮頭黃經，cusps[0] 是第 1 宮
   houseSystem: 'Placidus' | 'Porphyry' | null
-  // 不知道出生時間時，月亮一天會走約 13°：當天 00:00 與 23:59 的月亮位置
+  // 不知道出生時間時，月亮一天會走約 13°：當天 00:00 與最後一刻的月亮位置
   moonRange: [Position, Position] | null
-  // 不知道出生時間時，當天 00:00 跟 23:59 星座不同的個人行星（換星座那天）；兩個星座都可能
+  // 不知道出生時間時，當天 00:00 跟最後一刻星座不同的個人行星（換星座那天）；兩個星座都可能
   signRange: Partial<Record<'sun' | 'moon' | 'mercury' | 'venus' | 'mars', [Position, Position]>>
   aspects: Aspect[]
 }
@@ -153,11 +153,11 @@ export function natalChart(b: BirthInput): NatalChart {
   }
   const moonRange: NatalChart['moonRange'] = timeKnown
     ? null
-    : [position(planetLon('Moon', localToUtc({ ...b, hh: 0, mm: 0 }))), position(planetLon('Moon', localToUtc({ ...b, hh: 23, mm: 59 })))]
+    : [position(planetLon('Moon', localToUtc({ ...b, hh: 0, mm: 0 }))), position(planetLon('Moon', new Date(localToUtc({ ...b, d: b.d + 1, hh: 0, mm: 0 }).getTime() - 1)))]
   const signRange: NatalChart['signRange'] = {}
   if (!timeKnown) {
     const t0 = localToUtc({ ...b, hh: 0, mm: 0 })
-    const t1 = localToUtc({ ...b, hh: 23, mm: 59 })
+    const t1 = new Date(localToUtc({ ...b, d: b.d + 1, hh: 0, mm: 0 }).getTime() - 1) // 當天最後一刻
     for (const [id, , body] of PLANETS.slice(0, 5)) {
       const r: [Position, Position] = [position(planetLon(body, t0)), position(planetLon(body, t1))]
       if (r[0].sign !== r[1].sign) signRange[id as keyof NatalChart['signRange']] = r

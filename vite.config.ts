@@ -11,16 +11,12 @@ export default defineConfig({
       registerType: 'prompt', // 新版什麼時候換由 src/main.tsx 決定（不在打字時才換）
       includeAssets: ['favicon.ico', 'pwa-192x192.svg', 'pwa-512x512.svg'],
       // 打開網站先上網拿最新的 index.html，部署後第一次打開就是新版，不會出現舊版＋破圖
-      // 離線才用預存的那份（index.html 照樣預存，離線一樣打得開）
+      // 3 秒沒回應或離線才用預存的那份（跟預存的 JS 同一版）；做法寫在 public/sw-nav.js
       workbox: {
         navigateFallback: null,
         directoryIndex: null,
-        runtimeCaching: [{
-          urlPattern: ({ request }) => request.mode === 'navigate',
-          // 只上網拿、不另存一份：離線時用目前快取那一版的 index.html，跟它預存的 JS 一定是同一版
-          handler: 'NetworkOnly',
-          options: { precacheFallback: { fallbackURL: 'index.html' } },
-        }],
+        importScripts: ['sw-nav.js'],
+        globIgnores: ['**/sw-nav.js'],
       },
       manifest: {
         name: '星墨命理',
