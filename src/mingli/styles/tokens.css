@@ -149,6 +149,7 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
   /* 星盤圖相位線：和諧（三分、六分）銀藍、緊張（四分、對分）朱紅 */
   --ml-wheel-asp-soft: rgba(159, 180, 232, .55); --ml-wheel-asp-hard: rgba(240, 140, 120, .6);
   --ml-wheel-face: rgba(10, 18, 36, .6);
+  --ml-mask-solid: #000; /* 遮罩用：只看透明度，顏色不會顯示 */
   color-scheme: dark;
 }
 
