@@ -3,7 +3,9 @@ import { del, get, set } from 'idb-keyval'
 import { natalChart, type NatalChart } from './engine'
 import { cityById } from './cities'
 
-export const NATAL_KEY = 'ml-natal'
+import { NATAL_KEY } from '../storage/prefill'
+
+export { NATAL_KEY }
 export interface NatalBirth { date: string; time: string | null; cityId: string } // date YYYY-MM-DD、time HH:MM、null＝不知道時間
 
 const ok = (v: unknown): v is NatalBirth => {

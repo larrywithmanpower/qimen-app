@@ -10,16 +10,9 @@ import { taiwanDate } from './dateMath'
 import { almanacOf } from './almanac'
 import { taipeiYmd } from './today'
 import type { ReadingRecord } from '../storage/records'
+import { readSide, saveSide, type Side } from './side'
 
 // 2026-11-30 首頁 v2：上方「墨・東方／星・西方」切換，墨＝神明主題報告＋梅花紫微，星＝今日一牌＋星座＋塔羅
-type Side = 'ink' | 'star'
-const SIDE_KEY = 'ml-home-side'
-const readSide = (): Side => {
-  try { return localStorage.getItem(SIDE_KEY) === 'star' ? 'star' : 'ink' } catch { return 'ink' }
-}
-const saveSide = (s: Side) => {
-  try { localStorage.setItem(SIDE_KEY, s) } catch { /* 無痕模式存不了就算了 */ }
-}
 
 type Worry = { label: string; method: Method; question: string }
 // 煩惱字卡：點了只帶入問題、標推薦方法（墨 6 個、星 4 個，「不知道問什麼」兩邊都有）
@@ -368,7 +361,7 @@ export default function Home() {
                 <h2 className="ml-hm-sh">西方的方法</h2>
                 <div className="ml-hm-duo">
                   {mcard('star', 'tarot', '/mingli/west/tarot.webp', '看清自己現在的心')}
-                  <a className="ml-hm-mcard" href="#/astro" data-testid="ml-go-astro">
+                  <a className="ml-hm-mcard" href="#/me?v=astro" data-testid="ml-go-astro">
                     <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/west/zodiac.webp" alt="" loading="lazy" /></span>
                     <b>本命星盤</b>
                     <span>照出生那一刻的行星位置排盤</span>

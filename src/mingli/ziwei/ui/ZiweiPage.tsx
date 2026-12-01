@@ -13,6 +13,7 @@ import { MAX_QUESTION_LEN } from '../../ui/QuestionBar'
 import ContextField from '../../ui/ContextField'
 import DatePicker from '../../ui/DatePicker'
 import { clearBirth, loadBirth, saveBirth } from '../../storage/birth'
+import { TIMES, natalDateTime, timeIndexOf } from '../../storage/prefill'
 import { clearThreadsOf, threadKey } from '../../storage/followup'
 import type { Birth } from '../../storage/birth'
 import { buildChart, candidates, horoscope, sortMinorStars } from '../engine'
@@ -22,11 +23,6 @@ import type { LayerChoice } from './readout'
 
 type Phase = 'loading' | 'form' | 'chart' | 'candidates'
 
-// 時辰 0～12：早子、丑 … 亥、晚子
-const TIMES = [
-  ['早子', '0–1'], ['丑', '1–3'], ['寅', '3–5'], ['卯', '5–7'], ['辰', '7–9'], ['巳', '9–11'], ['午', '11–13'],
-  ['未', '13–15'], ['申', '15–17'], ['酉', '17–19'], ['戌', '19–21'], ['亥', '21–23'], ['晚子', '23–24'],
-] as const
 
 // 宮格 4×4：外圈十二宮的地支位置 [列, 欄]
 const CELL: Record<string, [number, number]> = {
@@ -229,6 +225,8 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
   const [dateStr, setDateStr] = useState('')
   const [timeIdx, setTimeIdx] = useState<number | 'unknown' | null>(null)
   const [gender, setGender] = useState<Gender | null>(null)
+  // 表單是從星盤的出生資料先帶入的（顯示一行提示）
+  const [fromNatal, setFromNatal] = useState(false)
 
   const show = (b: Birth) => {
     setBirth(b)
@@ -249,10 +247,18 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
       // 帶參數時只在畫面上用，不寫進儲存
       show(given)
     } else {
-      loadBirth().then((b) => {
+      loadBirth().then(async (b) => {
         if (!alive) return
-        if (b) show(b)
-        else setPhase('form')
+        if (b) return show(b)
+        // 紫微還沒填過：星盤那邊填過的話，先把生日和時辰帶進來（性別還是要選）
+        const n = await natalDateTime()
+        if (!alive) return
+        if (n) {
+          setDateStr(n.date)
+          setTimeIdx(n.time === null ? 'unknown' : timeIndexOf(n.time))
+          setFromNatal(true)
+        }
+        setPhase('form')
       })
     }
     return () => {
@@ -389,6 +395,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
           <div className="ml-zhead">
             <span className="ml-z-sub">紫微斗數・生辰</span>
             <h1 className="ml-z-title">你的生辰</h1>
+            {fromNatal && <p className="ml-z-hint" data-testid="ml-prefill-note">已帶入你在本命星盤填的生日和時辰，選好性別就能排</p>}
           </div>
           <div className="ml-field">
             <span className="ml-field-k">出生日期（西曆）</span>

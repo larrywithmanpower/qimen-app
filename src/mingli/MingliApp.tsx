@@ -13,6 +13,7 @@ import TarotPage from './tarot/TarotPage'
 import DailyPage from './tarot/DailyPage'
 import MeihuaPage from './meihua/ui/MeihuaPage'
 import ZiweiPage from './ziwei/ui/ZiweiPage'
+import MePage from './ui/MePage'
 import RecordsPage from './ui/RecordsPage'
 import ComboPage from './ui/ComboPage'
 import AccuracyPage from './ui/AccuracyPage'
@@ -27,7 +28,7 @@ const TABS = [
   { path: '/me', label: '我的', icon: 'M12 5a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4.5 20c1.5-4 4.3-5.5 7.5-5.5s6 1.5 7.5 5.5' },
 ] as const
 
-// 紫微頁跟「我的」是同一頁，亮「我的」；合併解讀亮「紀錄」；塔羅、梅花亮首頁
+// 紫微頁跟「我的」是同一頁，亮「我的」（我的裡另有本命星盤）；合併解讀亮「紀錄」；塔羅、梅花亮首頁
 const tabOf = (path: string) => (path === '/ziwei' ? '/me' : path === '/combo' ? '/records' : ['/records', '/accuracy', '/me'].includes(path) ? path : '/')
 // 塔羅、今日一牌、梅花右上角放回首頁鈕；紫微照設計稿放日期
 const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua', '/astro', '/horoscope'].includes(path)
@@ -90,7 +91,7 @@ export default function MingliApp() {
       page = <AccuracyPage />
       break
     case '/me':
-      page = <ZiweiPage params={route.params} testid="ml-me" />
+      page = <MePage params={route.params} />
       break
     case '/privacy':
       page = <PrivacyPage />

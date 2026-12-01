@@ -12,6 +12,8 @@ import { SIGN_IDS } from './daily'
 import { CITIES, cityById } from './cities'
 import { natalReading, degText } from './reading'
 import { chartOf, clearNatal, loadNatal, saveNatal, type NatalBirth } from './storage'
+import { loadBirth } from '../storage/birth'
+import { TIMES } from '../storage/prefill'
 
 const todayIso = () => {
   const d = new Date()
@@ -52,12 +54,22 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
   const [time, setTime] = useState('')
   const [unknown, setUnknown] = useState(false)
   const [cityId, setCityId] = useState('taipei')
+  // 從紫微帶入時，紫微填的時辰（提示用）
+  const [ziweiTime, setZiweiTime] = useState<number | 'unknown' | null>(null)
 
   useEffect(() => { setRealm('west') }, [])
   useEffect(() => {
     if (loaded) return
     let alive = true
-    loadNatal().then((b) => { if (alive) { if (b) setBirth(b); setLoaded(true) } })
+    loadNatal().then(async (b) => {
+      if (!alive) return
+      if (b) { setBirth(b); setLoaded(true); return }
+      // 星盤還沒填過：紫微那邊填過的話，先帶入生日；時辰是兩小時的範圍，只拿來提示，時間要自己填到分
+      const z = await loadBirth()
+      if (!alive) return
+      if (z) { setDate(z.solarDate); setZiweiTime(z.timeIndex === null ? 'unknown' : z.timeIndex); setUnknown(z.timeIndex === null) }
+      setLoaded(true)
+    })
     return () => { alive = false }
   }, [loaded])
 
@@ -97,6 +109,13 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
               <input type="checkbox" data-testid="ml-astro-unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
               不知道出生時間
             </label>
+            {ziweiTime !== null && (
+              <p className="ml-z-hint" data-testid="ml-astro-prefill">
+                {ziweiTime === 'unknown'
+                  ? '已帶入你在紫微填的生日；紫微那邊也是不知道時辰。'
+                  : `已帶入你在紫微填的生日。紫微填的是${TIMES[ziweiTime][0]}時（${TIMES[ziweiTime][1]} 點），星盤要準到幾點幾分。`}
+              </p>
+            )}
             <p className="ml-z-hint">台灣 1945～1979 年間有幾年夏天實施夏令時間，照出生證明填就好，系統會自動換算。</p>
           </div>
           <div className="ml-field">

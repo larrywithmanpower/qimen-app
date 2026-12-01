@@ -1,0 +1,12 @@
+/* 「我的」上方切換：沿用首頁墨／星切換的顏色；紫微＝金、星盤＝月光藍 */
+.ml-me-sw {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(360px, calc(100% - 2 * var(--ml-gutter))); box-sizing: border-box; margin: var(--ml-space-3) auto 0; padding: 3px;
+  border-radius: var(--ml-radius-pill); background: var(--ml-hm-sw-bg); border: 1px solid var(--ml-hm-gold-line);
+}
+.ml-me-sw button {
+  min-height: 44px; border: 0; border-radius: var(--ml-radius-pill); background: none; font: inherit; font-size: 15px;
+  color: var(--ml-hm-soft); cursor: pointer; transition: color .3s, background .3s;
+}
+.ml-me-sw button[aria-checked="true"] { font-weight: 700; color: var(--ml-hm-on-gold); background: var(--ml-hm-gold-a) linear-gradient(135deg, var(--ml-hm-gold-a), var(--ml-hm-gold-b)); }
+.ml-me-sw[data-view="astro"] button[aria-checked="true"] { color: var(--ml-hm-on-moon); background: var(--ml-hm-moon-b) linear-gradient(135deg, var(--ml-hm-moon-a), var(--ml-hm-moon-b)); }
+.ml-me-sw button:focus-visible { outline: 2px solid var(--ml-hm-gold); outline-offset: 2px; }
