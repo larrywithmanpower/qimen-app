@@ -169,7 +169,7 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
 /* 首頁 v2（墨／星切換）專用色 */
 :root {
   --ml-hm-ink-base: #0D0C0B; --ml-hm-ink-glow: #2A2119;
-  --ml-hm-star-base: #0A1222; --ml-hm-star-glow: #1B2D4F; --ml-hm-rim: #2C4C8C; --ml-hm-hover-line: rgba(233, 212, 154, .55); --ml-hm-sheen: rgba(255, 240, 205, .16); --ml-hm-seam-star: #13213D;
+  --ml-hm-star-base: #0A1222; --ml-hm-star-glow: #1B2D4F; --ml-hm-rim: #2C4C8C; --ml-hm-dust: rgba(232, 200, 130, .75); --ml-hm-mist: rgba(120, 96, 64, .16); --ml-hm-alm-a: #1C1712; --ml-hm-alm-b: #120F0C; --ml-hm-hover-line: rgba(233, 212, 154, .55); --ml-hm-sheen: rgba(255, 240, 205, .16); --ml-hm-seam-star: #13213D;
   --ml-hm-gold: #E8C882; --ml-hm-gold-dim: #C9A45C; --ml-hm-gold-line: rgba(214, 180, 110, .28); --ml-hm-gold-faint: rgba(214, 180, 110, .2);
   --ml-hm-gold-a: #D8B26A; --ml-hm-gold-b: #A8803F; --ml-hm-cta-a: #E2BD74; --ml-hm-cta-b: #B38946; --ml-hm-on-gold: #1A140E;
   --ml-hm-moon-a: #E9D49A; --ml-hm-moon-b: #8FA7D6; --ml-hm-on-moon: #0E1830;
@@ -184,7 +184,7 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
   --ml-hm-field-line: rgba(237, 230, 218, .28); --ml-hm-field-bg: rgba(255, 255, 255, .05); --ml-hm-placeholder: #8F857A;
   --ml-hm-chip-line-ink: rgba(237, 230, 218, .22); --ml-hm-chip-line-star: rgba(200, 210, 230, .25); --ml-hm-field-line-star: rgba(200, 210, 230, .28);
   --ml-hm-btn: #EDE6DA; --ml-hm-btn-star: #E9E4D6; --ml-hm-hint: #9C9284; --ml-hm-soft: #C9BFAF; --ml-hm-date: #A99E8E;
-  --ml-hm-mcard-line: rgba(214, 180, 110, .22); --ml-hm-mcard-line-star: rgba(217, 195, 138, .25); --ml-hm-glyph-line: rgba(232, 200, 130, .6); --ml-hm-glyph-line-star: rgba(217, 195, 138, .6);
+  --ml-hm-mcard-line: rgba(214, 180, 110, .22); --ml-hm-mcard-line-star: rgba(217, 195, 138, .25); --ml-hm-glyph-line: rgba(232, 200, 130, .6);
   --ml-hm-z-line: rgba(217, 195, 138, .45); --ml-hm-z-bg: rgba(255, 255, 255, .04); --ml-hm-zbox-bg: rgba(255, 255, 255, .03); --ml-hm-tcard-line: rgba(217, 195, 138, .3); --ml-hm-img-line: rgba(217, 195, 138, .5);
   --ml-hm-sw-bg: rgba(255, 255, 255, .06); --ml-hm-tab-ink: rgba(12, 11, 10, .9); --ml-hm-tab-star: rgba(9, 16, 32, .92); --ml-hm-tab-line: rgba(214, 180, 110, .18);
   --ml-hm-gold-fade: rgba(232, 200, 130, 0);

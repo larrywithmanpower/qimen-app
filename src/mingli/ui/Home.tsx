@@ -7,6 +7,9 @@ import { NEED_QUESTION } from './QuestionBar'
 import { loadRecords } from '../storage/records'
 import { dueList } from '../storage/accuracy'
 import { taiwanDate } from './dateMath'
+import { almanacOf } from './almanac'
+import { taipeiYmd } from './today'
+import type { ReadingRecord } from '../storage/records'
 
 // 2026-11-30 首頁 v2：上方「墨・東方／星・西方」切換，墨＝神明主題報告＋梅花紫微，星＝今日一牌＋星座＋塔羅
 type Side = 'ink' | 'star'
@@ -44,9 +47,9 @@ const GODS = [
   { id: 'caishen', chip: '財神・財運', title: '今年的財運', desc: '看你靠什麼賺錢、今年哪幾個月要守住荷包。', cta: '免費看我的財運', img: '/mingli/home/caishen.webp', alt: '財神' },
 ]
 const COMING = [
-  { glyph: '文', name: '文昌', sub: '事業與考試' },
-  { glyph: '孟', name: '孟婆', sub: '放下一段過去' },
-  { glyph: '緣', name: '和合二仙', sub: '合不合得來' },
+  { name: '文昌', sub: '事業與考試', img: '/mingli/east/wenchang.webp' },
+  { name: '孟婆', sub: '放下一段過去', img: '/mingli/east/mengpo.webp' },
+  { name: '和合二仙', sub: '合不合得來', img: '/mingli/east/hehe.webp' },
 ]
 
 const TAROT_CARDS = [
@@ -57,6 +60,20 @@ const TAROT_CARDS = [
 
 // 12 星座擬人頭像（11-30 Boss 定稿，原圖在 tmp-art/zodiac/）
 const ZODIAC = [['aries', '牡羊'], ['taurus', '金牛'], ['gemini', '雙子'], ['cancer', '巨蟹'], ['leo', '獅子'], ['virgo', '處女'], ['libra', '天秤'], ['scorpio', '天蠍'], ['sagittarius', '射手'], ['capricorn', '摩羯'], ['aquarius', '水瓶'], ['pisces', '雙魚']]
+
+// 墨那面的金粉：固定亂數，慢慢往上飄
+const DUST = Array.from({ length: 22 }, (_, i) => {
+  const r = (n: number) => { const x = Math.sin(i * 7.31 + n * 41.7) * 24634.6345; return x - Math.floor(x) }
+  return { x: r(1) * 100, y: 30 + r(2) * 70, s: [1.6, 2.2, 3][Math.floor(r(3) * 3)], t: 9 + r(4) * 8, w: -r(5) * 14 }
+})
+
+const KIND_NAME: Record<ReadingRecord['kind'], string> = { meihua: '梅花易數', tarot: '塔羅', combo: '合併解讀' }
+// 幾天前（照台灣日期算）
+const daysAgo = (at: number) => {
+  const day = (t: Date) => { const [y, m, d] = taipeiYmd(t); return Date.UTC(y, m - 1, d) / 86400000 }
+  const n = day(new Date()) - day(new Date(at))
+  return n <= 0 ? '今天' : n === 1 ? '昨天' : `${n} 天前`
+}
 
 // 星空的星點：固定亂數，每次打開位置一樣
 const STARS = Array.from({ length: 64 }, (_, i) => {
@@ -79,6 +96,12 @@ function SideSky({ side, origin, still }: { side: Side; origin: { x: number; y: 
       </span>
       <span className="ml-hm-blot ml-hm-blot-ink" />
       <span className="ml-hm-glow-ink" />
+      <span className="ml-hm-mist" />
+      <span className="ml-hm-dust">
+        {DUST.map((d, i) => (
+          <i key={i} style={{ left: `${d.x}%`, top: `${d.y}%`, width: d.s, height: d.s, '--t': `${d.t}s`, '--w': `${d.w}s` } as CSSProperties} />
+        ))}
+      </span>
     </div>
   )
 }
@@ -117,9 +140,15 @@ export default function Home() {
   }, [])
 
   const [due, setDue] = useState(0)
+  const [last, setLast] = useState<ReadingRecord | null>(null)
+  const [alm] = useState(() => almanacOf())
   useEffect(() => {
     let alive = true
-    loadRecords().then((list) => { if (alive) setDue(dueList(list, taiwanDate()).length) })
+    loadRecords().then((list) => {
+      if (!alive) return
+      setDue(dueList(list, taiwanDate()).length)
+      setLast(list.reduce<ReadingRecord | null>((a, r) => (!a || r.at > a.at ? r : a), null))
+    })
     return () => { alive = false }
   }, [])
 
@@ -203,9 +232,19 @@ export default function Home() {
     </a>
   )
 
-  const mcard = (s: Side, m: Method, glyph: string, desc: string) => (
+  // 上次問的事：最近一筆紀錄，點了到紀錄頁（最新的在最上面）
+  const lastCard = (s: Side) => last && (
+    <a className="ml-hm-last" href="#/records" data-testid={tid(s, 'ml-home-last')}>
+      <span className="ml-hm-last-k">上次問的事・{daysAgo(last.at)}・{KIND_NAME[last.kind]}</span>
+      <b>{last.kind === 'combo' && last.combo ? last.combo.tarotQuestion : last.question}</b>
+      <span className="ml-hm-last-v">{last.reading?.verdict ?? last.verdict}</span>
+      <em>看紀錄 ›</em>
+    </a>
+  )
+
+  const mcard = (s: Side, m: Method, img: string, desc: string) => (
     <button type="button" className="ml-hm-mcard" data-testid={tid(s, `ml-go-${m}`)} data-rec={rec === m || undefined} onClick={() => go(m)}>
-      <span className="ml-hm-glyph" aria-hidden="true">{glyph}</span>
+      <span className="ml-hm-mimg" aria-hidden="true"><img src={img} alt="" loading="lazy" /></span>
       <b>{METHOD_NAME[m]}{rec === m && <span className="ml-hm-rec">推薦</span>}</b>
       <span>{desc}</span>
     </button>
@@ -244,7 +283,7 @@ export default function Home() {
                 <span className="ml-hm-mk">陸續登場</span>
                 {COMING.map((c) => (
                   <div key={c.name} className="ml-hm-mi">
-                    <span className="ml-hm-glyph" aria-hidden="true">{c.glyph}</span>
+                    <img className="ml-hm-mav" src={c.img} alt="" loading="lazy" />
                     <span><b>{c.name}</b>{c.sub}</span>
                   </div>
                 ))}
@@ -257,14 +296,32 @@ export default function Home() {
                 {GODS.find((g) => g.id === soon)!.chip.split('・')[0]}的「{GODS.find((g) => g.id === soon)!.title}」正在準備，很快就上線。
               </p>
             )}
+            <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')}>
+              <div className="ml-hm-alm-head">
+                <span className="ml-hm-kicker">今日黃曆</span>
+                <b className="ml-hm-alm-day">{alm.lunar}</b>
+                <span className="ml-hm-alm-gz">{alm.ganzhi}</span>
+                <span className="ml-hm-alm-luck" data-luck={alm.luck}>{alm.tianShen}・{alm.luck}</span>
+              </div>
+              <div className="ml-hm-alm-yj">
+                <p><span className="ml-hm-alm-tag">宜</span>{alm.yi.slice(0, 6).map((t) => <span key={t}>{t}</span>)}{alm.yiNote && <em>（{alm.yiNote}）</em>}</p>
+                <p><span className="ml-hm-alm-tag" data-ji="">忌</span>{alm.ji.slice(0, 5).map((t) => <span key={t}>{t}</span>)}</p>
+                <p className="ml-hm-alm-src">依傳統擇日（協紀辨方書）推算，各家農民曆可能略有出入。</p>
+              </div>
+              <dl className="ml-hm-alm-pos">
+                <div><dt>財神</dt><dd>{alm.cai}</dd></div>
+                <div><dt>喜神</dt><dd>{alm.xi}</dd></div>
+                <div><dt>沖煞</dt><dd>{alm.chong}・{alm.sha}</dd></div>
+              </dl>
+            </section>
             <div className="ml-hm-lower">
               <div className="ml-hm-a-due">{dueLink('ink')}</div>
-              <div className="ml-hm-a-ask">{ask('ink')}</div>
+              <div className="ml-hm-a-ask">{ask('ink')}{lastCard('ink')}</div>
               <section className="ml-hm-a-methods" aria-label="東方的方法">
                 <h2 className="ml-hm-sh">東方的方法</h2>
                 <div className="ml-hm-duo">
-                  {mcard('ink', 'meihua', '梅', '一件事接下來會怎樣，按一下就起卦')}
-                  {mcard('ink', 'ziwei', '紫', '排出命盤，十二宮看人生各面向')}
+                  {mcard('ink', 'meihua', '/mingli/east/meihua.webp', '一件事接下來會怎樣，按一下就起卦')}
+                  {mcard('ink', 'ziwei', '/mingli/east/ziwei.webp', '排出命盤，十二宮看人生各面向')}
                 </div>
               </section>
             </div>
@@ -306,13 +363,13 @@ export default function Home() {
             </section>
             <div className="ml-hm-lower">
               <div className="ml-hm-a-due ml-hm-wide-only">{dueLink('star')}</div>
-              <div className="ml-hm-a-ask">{ask('star')}</div>
+              <div className="ml-hm-a-ask">{ask('star')}{lastCard('star')}</div>
               <section className="ml-hm-a-methods ml-hm-wide-only" aria-label="西方的方法">
                 <h2 className="ml-hm-sh">西方的方法</h2>
                 <div className="ml-hm-duo">
-                  {mcard('star', 'tarot', '塔', '看清自己現在的心')}
+                  {mcard('star', 'tarot', '/mingli/tarot-star/major-21.webp', '看清自己現在的心')}
                   <div className="ml-hm-mcard" aria-disabled="true">
-                    <span className="ml-hm-glyph" aria-hidden="true">星</span>
+                    <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/zodiac/banner.webp" alt="" loading="lazy" /></span>
                     <b>星座</b>
                     <span>每日、每週運勢（下一版）</span>
                   </div>
