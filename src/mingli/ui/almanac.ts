@@ -12,7 +12,7 @@ const T: Record<string, string> = {
   酝: '醞', 酿: '釀', 铸: '鑄', 种: '種', 渔: '漁', 网: '網', 养: '養', 习: '習', 艺: '藝', 学: '學', 发: '髮',
   见: '見', 贵: '貴', 针: '針', 头: '頭', 猎: '獵', 会: '會', 亲: '親', 医: '醫', 词: '詞', 讼: '訟', 库: '庫',
   疗: '療', 诸: '諸', 馀: '餘', 丧: '喪', 断: '斷', 蚁: '蟻', 无: '無', 东: '東', 龙: '龍', 匮: '匱', 陈: '陳',
-  黄: '黃',
+  黄: '黃', 满: '滿', 执: '執', 闭: '閉',
 }
 export const trad = (s: string) => [...s].map((c) => T[c] ?? c).join('')
 
@@ -34,6 +34,7 @@ export interface Almanac {
   cai: string // 財神方位
   xi: string // 喜神方位
   tianShen: string // 值日神，例：青龍
+  zhiXing: string // 十二建星（建除）：建除滿平定執破危成收開閉其中一個
   luck: '黃道' | '黑道'
 }
 
@@ -53,6 +54,7 @@ export function almanacOf(at: Date = new Date()): Almanac {
     cai: trad(l.getDayPositionCaiDesc()),
     xi: trad(l.getDayPositionXiDesc()),
     tianShen: trad(l.getDayTianShen()),
+    zhiXing: trad(l.getZhiXing()),
     luck: l.getDayTianShenLuck() === '吉' ? '黃道' : '黑道',
   }
 }
