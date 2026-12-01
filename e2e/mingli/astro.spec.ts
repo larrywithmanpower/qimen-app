@@ -1,0 +1,174 @@
+import { BASE, SIZES, checkContrast, checkLayout, expect, pickDate, prepare, test } from './checks'
+
+// 本命星盤與每日星座運勢：數字跟 astro-seek 對過的那組（1975-07-01 12:00 臺北，當年夏令時間）在畫面上顯示正確
+test.use({ viewport: { width: 390, height: 844 } })
+test.beforeEach(async ({ page }) => { await prepare(page) })
+
+const TPE = '#/astro?d=1975-07-01&t=12:00&c=taipei'
+
+test('1975 臺北夏令時間：上升處女座、10 顆行星的星座宮位跟 astro-seek 一致', async ({ page }) => {
+  await page.goto(`${BASE}${TPE}`)
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
+  await expect(page.getByTestId('ml-astro-asc')).toHaveText('處女座')
+  // astro-seek：處女 25°32′（我們跟它差 ≤1 分）
+  await expect(page.getByTestId('ml-astro-row-asc')).toContainText(/處女座 25°3[23]′/)
+  const want: [string, RegExp, string][] = [
+    ['sun', /巨蟹座 8°4[01]′/, '第 10 宮'], ['moon', /牡羊座 2°2[78]′/, '第 7 宮'], ['mercury', /雙子座 17°5[01]′/, '第 9 宮'],
+    ['venus', /獅子座 23°2[45]′/, '第 11 宮'], ['mars', /牡羊座 29°5[89]′/, '第 8 宮'], ['jupiter', /牡羊座 21°3[67]′/, '第 7 宮'],
+    ['saturn', /巨蟹座 20°3[78]′/, '第 10 宮'], ['uranus', /天秤座 28°2[23]′逆行/, '第 2 宮'], ['neptune', /射手座 9°(39|40)′逆行/, '第 3 宮'],
+    ['pluto', /天秤座 6°3[23]′/, '第 1 宮'],
+  ]
+  for (const [id, pos, house] of want) {
+    const row = page.getByTestId(`ml-astro-row-${id}`)
+    await expect(row).toContainText(pos)
+    await expect(row).toContainText(house)
+  }
+})
+
+test('解說：太陽月亮上升、水金火、五顆星落宮、相位都有；每段依據的數字跟位置表一樣', async ({ page }) => {
+  await page.goto(`${BASE}${TPE}`)
+  for (const k of ['big3', 'personal', 'houses', 'aspects']) await expect(page.getByTestId(`ml-astro-sec-${k}`)).toBeVisible()
+  await expect(page.getByTestId('ml-astro-sec-big3').getByTestId('ml-astro-item')).toHaveCount(3)
+  await expect(page.getByTestId('ml-astro-sec-houses').getByTestId('ml-astro-item')).toHaveCount(5)
+  // 依據字串裡的「X 在 Y座 d°m′（第 n 宮）」要跟表格同一顆星的位置一模一樣
+  const basis = await page.getByTestId('ml-astro-basis').allTextContents()
+  const rows = await page.locator('[data-testid^="ml-astro-row-"]').allTextContents()
+  for (const b of basis) {
+    const m = b.match(/依據：(太陽|月亮|水星|金星|火星)在(\S+座 \d+°\d+′)(?:（第 (\d+) 宮）)?/)
+    if (!m) continue
+    const row = rows.find((r) => r.includes(m[1]))!
+    expect(row, b).toContain(m[2])
+    if (m[3]) expect(row, b).toContain(`第 ${m[3]} 宮`)
+  }
+  expect(basis.length).toBeGreaterThanOrEqual(12)
+  for (const t of await page.getByTestId('ml-astro-item').locator('p').allTextContents()) expect(t.length).toBeGreaterThan(30)
+})
+
+test('星盤圖：12 星座、12 宮線、10 顆行星；行星刻度畫在實際黃經（誤差 ≤1°）', async ({ page }) => {
+  await page.goto(`${BASE}${TPE}`)
+  const wheel = page.getByTestId('ml-astro-wheel')
+  await expect(wheel.getByTestId('ml-wheel-sign')).toHaveCount(12)
+  await expect(wheel.getByTestId('ml-wheel-house')).toHaveCount(12)
+  await expect(wheel.getByTestId('ml-wheel-planet')).toHaveCount(10)
+  // 畫面角度：上升（第 1 宮線）在 180°，行星刻度角度 = 180 + (黃經 − 上升黃經)
+  const r = await wheel.evaluate((svg) => {
+    const ang = (l: Element) => Math.atan2(200 - Number(l.getAttribute('y2')), Number(l.getAttribute('x2')) - 200) * 180 / Math.PI
+    const ascLine = svg.querySelector('[data-testid="ml-wheel-house"] line')!
+    return {
+      asc: ang(ascLine),
+      planets: [...svg.querySelectorAll('[data-testid="ml-wheel-planet"]')].map((g) => ({ id: g.getAttribute('data-id')!, lon: Number(g.getAttribute('data-lon')), drawn: ang(g.querySelector('line')!) })),
+    }
+  })
+  const wrap = (x: number) => Math.abs((((x % 360) + 540) % 360) - 180)
+  expect(wrap(r.asc - 180)).toBeLessThan(0.01)
+  const ascLon = Number(await wheel.getAttribute('data-asc'))
+  for (const p of r.planets) expect(wrap(p.drawn - (180 + p.lon - ascLon)), p.id).toBeLessThanOrEqual(1)
+})
+
+test('星盤圖：七星擠在同一星座（1962-02-04）時行星符號不重疊', async ({ page }) => {
+  await page.goto(`${BASE}#/astro?d=1962-02-04&t=12:00&c=taipei`)
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
+  const boxes = await page.getByTestId('ml-astro-wheel').locator('.ml-wheel-planet').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))
+  expect(boxes).toHaveLength(10)
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      const overlap = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+      expect(overlap, `${i} 跟 ${j} 重疊`).toBe(false)
+    }
+  }
+})
+
+test('不知道出生時間：不顯示上升、宮位與落宮解說，說明有寫用中午排', async ({ page }) => {
+  await page.goto(`${BASE}#/astro?d=1990-01-15&t=unknown&c=taipei`)
+  await expect(page.getByTestId('ml-astro-asc')).toHaveText('要出生時間')
+  await expect(page.getByTestId('ml-astro-row-asc')).toHaveCount(0)
+  await expect(page.getByTestId('ml-astro-sec-houses')).toHaveCount(0)
+  await expect(page.getByTestId('ml-astro-wheel').getByTestId('ml-wheel-house')).toHaveCount(0)
+  await expect(page.getByTestId('ml-astro-table')).not.toContainText('宮')
+  await expect(page.getByTestId('ml-astro-method')).toContainText('用當天中午排')
+})
+
+test('從表單輸入：填生日、時間、出生地 → 排盤；重新整理還在；刪除後回到表單', async ({ page }) => {
+  await page.goto(`${BASE}#/astro`)
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'form')
+  await expect(page.getByTestId('ml-astro-make')).toBeDisabled()
+  await pickDate(page, '1975-07-01', 'ml-astro-date')
+  await page.getByTestId('ml-astro-time').fill('12:00')
+  await page.getByTestId('ml-astro-city').selectOption('taipei')
+  await page.getByTestId('ml-astro-make').click()
+  await expect(page.getByTestId('ml-astro-asc')).toHaveText('處女座')
+  await page.reload()
+  await expect(page.getByTestId('ml-astro-asc')).toHaveText('處女座')
+  await expect(page.getByTestId('ml-astro-who')).toContainText('1975 年 7 月 1 日')
+  await page.getByTestId('ml-astro-remove').click()
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'form')
+  await page.reload()
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'form')
+})
+
+test('22 個縣市都選得到', async ({ page }) => {
+  await page.goto(`${BASE}#/astro`)
+  await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'form')
+  const tw = await page.locator('[data-testid="ml-astro-city"] optgroup[label="台灣"] option').allTextContents()
+  expect(tw).toHaveLength(22)
+  for (const n of ['臺北市', '新北市', '桃園市', '臺中市', '臺南市', '高雄市', '金門縣', '連江縣', '澎湖縣']) expect(tw).toContain(n)
+})
+
+// 台灣 2026-12-01 12:00
+const NOON_1201 = Date.UTC(2026, 11, 1, 4, 0, 0)
+
+test('每日運勢：12 星座都有主題；同一天重開一樣；三天後至少有一個星座主題換了', async ({ page }) => {
+  await page.clock.setFixedTime(NOON_1201)
+  await page.goto(`${BASE}#/horoscope?sign=leo`)
+  await expect(page.getByTestId('ml-horo-title')).toHaveText('獅子座・今天')
+  const first: string[] = []
+  for (const s of ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces']) {
+    await page.getByTestId(`ml-horo-pick-${s}`).click()
+    await expect(page.getByTestId('ml-horoscope')).toHaveAttribute('data-sign', s)
+    const theme = (await page.getByTestId('ml-horo-theme').textContent())!
+    expect(theme.length).toBeGreaterThan(0)
+    await expect(page.getByTestId('ml-horo-text')).not.toBeEmpty()
+    first.push(theme)
+  }
+  // 12-01 中午月亮在處女座（astro-seek 星曆 12-01 00:00 UT 處女 5°34′）→ 獅子座看是第 2 宮
+  await page.getByTestId('ml-horo-pick-leo').click()
+  await expect(page.getByTestId('ml-horo-basis')).toContainText('月亮在處女座')
+  await expect(page.getByTestId('ml-horo-basis')).toContainText('第 2 宮')
+  const leo = await page.getByTestId('ml-horo-text').textContent()
+  await page.reload()
+  await expect(page.getByTestId('ml-horo-text')).toHaveText(leo!)
+
+  await page.clock.setFixedTime(NOON_1201 + 3 * 86400_000)
+  await page.reload()
+  const later: string[] = []
+  for (const s of ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces']) {
+    await page.getByTestId(`ml-horo-pick-${s}`).click()
+    later.push((await page.getByTestId('ml-horo-theme').textContent())!)
+  }
+  expect(later).not.toEqual(first)
+})
+
+test('首頁：星座頭像點了到該星座今日運勢、本命星盤卡到星盤頁、不再寫「下一版」', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto(BASE)
+  await page.getByTestId('ml-side-star').click()
+  await expect(page.getByTestId('ml-home')).not.toContainText('下一版')
+  await page.getByTestId('ml-home-zodiac-scorpio').click()
+  await expect(page.getByTestId('ml-horoscope')).toHaveAttribute('data-sign', 'scorpio')
+  await page.goto(BASE)
+  await page.getByTestId('ml-go-astro').click()
+  await expect(page.getByTestId('ml-astro')).toBeVisible()
+})
+
+for (const size of SIZES) {
+  test(`版面：${size.name} ${size.width} 寬星盤頁、運勢頁沒有橫向捲動、字沒被切、對比 ≥4.5`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height })
+    for (const url of [`#/astro`, TPE, `#/horoscope?sign=pisces`]) {
+      await page.goto(`${BASE}${url}`)
+      await expect(page.locator('[data-testid="ml-astro"], [data-testid="ml-horoscope"]')).toBeVisible()
+      expect(await checkLayout(page), url).toEqual([])
+      expect(await checkContrast(page, '.ml-natal'), url).toEqual([])
+    }
+  })
+}

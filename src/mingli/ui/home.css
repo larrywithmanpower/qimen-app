@@ -164,9 +164,8 @@
 .ml-hm-mcard {
   min-height: 150px; padding: 18px 16px; box-sizing: border-box; border-radius: 18px; text-align: left; cursor: pointer;
   border: 1px solid var(--ml-hm-mcard-line); background: linear-gradient(160deg, var(--ml-hm-mcard-a), var(--ml-hm-mcard-b));
-  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: inherit; color: var(--ml-ink); transition: border-color .3s;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: inherit; color: var(--ml-ink); text-decoration: none; transition: border-color .3s;
 }
-.ml-hm-mcard[aria-disabled] { cursor: default; }
 .ml-hm-mcard b { font-family: var(--ml-font-serif); font-size: 18px; }
 .ml-hm-mcard > span:last-child { font-size: 13px; line-height: 20px; color: var(--ml-hm-date); }
 .ml-hm-star .ml-hm-mcard { border-color: var(--ml-hm-mcard-line-star); background: linear-gradient(160deg, var(--ml-hm-mcard-star-a), var(--ml-hm-mcard-star-b)); }
@@ -194,12 +193,8 @@
   box-shadow: 0 10px 30px var(--ml-hm-shadow); border: 1px solid var(--ml-hm-img-line);
 }
 .ml-hm-zbox { margin-top: 36px; display: flex; flex-direction: column; gap: 12px; }
-.ml-hm-next {
-  margin-left: 8px; padding: 2px 8px; border-radius: var(--ml-radius-pill); vertical-align: 3px;
-  font-family: var(--ml-font-sans); font-size: 12px; font-weight: 400; color: var(--ml-hm-on-moon); background: var(--ml-hm-star-gold);
-}
 .ml-hm-zgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 4px; }
-.ml-hm-z { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ml-hm-star-body); }
+.ml-hm-z { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; font-size: 12px; color: var(--ml-hm-star-body); text-decoration: none; }
 .ml-hm-z img {
   width: 44px; height: 44px; box-sizing: content-box; border-radius: var(--ml-radius-pill); object-fit: cover;
   border: 1px solid var(--ml-hm-z-line); background: var(--ml-hm-z-bg);
@@ -433,7 +428,6 @@
 .ml-hm-mimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ml-hm-mimg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-b)); }
 .ml-hm-star .ml-hm-mimg::after { background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-star-b)); }
-.ml-hm-mcard[aria-disabled] .ml-hm-mimg img { opacity: .55; }
 @media (min-width: 720px) { .ml-hm-mimg { height: 104px; } }
 @media (hover: hover) {
   .ml-hm-mimg img { transition: transform .6s var(--ml-hm-ease); }

@@ -1,0 +1,175 @@
+// 本命星盤：輸入生日、時間、出生地 → 星盤圖＋解說。不叫 AI，解說來自知識卡，每段附盤面依據
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import '../ziwei/ui/ziwei.css'
+import './astro.css'
+import { setRealm } from '../ui/fx'
+import DatePicker from '../ui/DatePicker'
+import ChartWheel from './ChartWheel'
+import { PLANET_GLYPH } from './wheel'
+import { SIGNS } from './engine'
+import { SIGN_IDS } from './daily'
+import { CITIES, cityById } from './cities'
+import { natalReading, degText } from './reading'
+import { chartOf, clearNatal, loadNatal, saveNatal, type NatalBirth } from './storage'
+
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const validDate = (s: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const [y, m, d] = s.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  return y >= 1900 && dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d && s <= todayIso()
+}
+const validTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
+
+// 網址帶參數（測試用）：?d=1975-07-01&t=12:00&c=taipei，t 可為 unknown
+function birthFromParams(p: URLSearchParams): NatalBirth | null {
+  const d = p.get('d'), t = p.get('t'), c = p.get('c')
+  if (!d || !validDate(d) || !c || !cityById(c)) return null
+  if (t === 'unknown') return { date: d, time: null, cityId: c }
+  return t && validTime(t) ? { date: d, time: t, cityId: c } : null
+}
+
+export default function AstroPage({ params }: { params: URLSearchParams }) {
+  const [birth, setBirth] = useState<NatalBirth | null>(() => birthFromParams(params))
+  const [loaded, setLoaded] = useState(birth !== null)
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  const [unknown, setUnknown] = useState(false)
+  const [cityId, setCityId] = useState('taipei')
+
+  useEffect(() => { setRealm('west') }, [])
+  useEffect(() => {
+    if (loaded) return
+    let alive = true
+    loadNatal().then((b) => { if (alive) { if (b) setBirth(b); setLoaded(true) } })
+    return () => { alive = false }
+  }, [loaded])
+
+  const canMake = validDate(date) && (unknown || validTime(time)) && !!cityById(cityId)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!canMake) return
+    const b: NatalBirth = { date, time: unknown ? null : time, cityId }
+    setBirth(b)
+    void saveNatal(b)
+  }
+  const reset = () => {
+    if (birth) { setDate(birth.date); setTime(birth.time ?? ''); setUnknown(birth.time === null); setCityId(birth.cityId) }
+    setBirth(null)
+  }
+  const remove = () => { void clearNatal(); setBirth(null); setDate(''); setTime(''); setUnknown(false); setCityId('taipei') }
+
+  if (!loaded) return <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="loading" />
+
+  if (!birth) {
+    return (
+      <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="form">
+        <form className="ml-zform" data-testid="ml-astro-form" onSubmit={submit}>
+          <div className="ml-zhead">
+            <span className="ml-tarot-sub">Natal Chart</span>
+            <h1 className="ml-tarot-question">本命星盤</h1>
+            <p className="ml-z-hint">照你出生那一刻的真實行星位置排盤。時間越準，上升星座和宮位越準。</p>
+          </div>
+          <div className="ml-field">
+            <span className="ml-field-k">出生日期（西曆）</span>
+            <DatePicker testid="ml-astro-date" min="1900-01-01" max={todayIso()} value={date} onChange={setDate} />
+          </div>
+          <div className="ml-field">
+            <label className="ml-field-k" htmlFor="ml-astro-time">出生時間（出生證明上的時間）</label>
+            <input id="ml-astro-time" type="time" data-testid="ml-astro-time" value={time} disabled={unknown} onChange={(e) => setTime(e.target.value)} />
+            <label className="ml-astro-check">
+              <input type="checkbox" data-testid="ml-astro-unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
+              不知道出生時間
+            </label>
+            <p className="ml-z-hint">台灣 1945～1979 年間有幾年夏天實施夏令時間，照出生證明填就好，系統會自動換算。</p>
+          </div>
+          <div className="ml-field">
+            <label className="ml-field-k" htmlFor="ml-astro-city">出生地</label>
+            <select id="ml-astro-city" className="ml-astro-select" data-testid="ml-astro-city" value={cityId} onChange={(e) => setCityId(e.target.value)}>
+              {(['台灣', '海外'] as const).map((g) => (
+                <optgroup key={g} label={g}>
+                  {CITIES.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <p className="ml-z-hint">清單裡沒有的地方，選最近的城市；同一縣市內差距很小。</p>
+          </div>
+          <p className="ml-privacy" data-testid="ml-astro-privacy">出生資料只存在這台裝置，不會上傳</p>
+          <div className="ml-zactions">
+            <button type="submit" className="ml-zcta" data-testid="ml-astro-make" disabled={!canMake}>排星盤</button>
+          </div>
+        </form>
+      </section>
+    )
+  }
+  return <ChartView birth={birth} onEdit={reset} onRemove={remove} />
+}
+
+function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () => void; onRemove: () => void }) {
+  const chart = useMemo(() => chartOf(birth), [birth])
+  const sections = useMemo(() => natalReading(chart), [chart])
+  const city = cityById(birth.cityId)!
+  const [y, m, d] = birth.date.split('-').map(Number)
+  const by = Object.fromEntries(chart.planets.map((p) => [p.id, p]))
+  return (
+    <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="chart">
+      <div className="ml-zhead">
+        <span className="ml-tarot-sub">Natal Chart</span>
+        <h1 className="ml-tarot-question">你的本命星盤</h1>
+        <p className="ml-z-hint" data-testid="ml-astro-who">{`${y} 年 ${m} 月 ${d} 日\u3000${birth.time ?? '不知道時間'}\u3000${city.name}`}</p>
+      </div>
+
+      <div className="ml-astro-big" data-testid="ml-astro-big3">
+        <div><span>太陽</span><b>{by.sun.sign}座</b></div>
+        <div><span>月亮</span><b>{chart.moonRange && chart.moonRange[0].sign !== chart.moonRange[1].sign ? `${chart.moonRange[0].sign}／${chart.moonRange[1].sign}` : `${by.moon.sign}座`}</b></div>
+        <div><span>上升</span><b data-testid="ml-astro-asc">{chart.asc ? `${chart.asc.sign}座` : '要出生時間'}</b></div>
+      </div>
+
+      <div className="ml-astro-board">
+        <div className="ml-astro-wheelbox"><ChartWheel chart={chart} /></div>
+        <table className="ml-astro-table" data-testid="ml-astro-table">
+          <thead><tr><th scope="col">星體</th><th scope="col">位置</th>{chart.timeKnown && <th scope="col">宮位</th>}</tr></thead>
+          <tbody>
+            {chart.planets.map((p) => (
+              <tr key={p.id} data-testid={`ml-astro-row-${p.id}`}>
+                <th scope="row"><span className="ml-astro-glyph" aria-hidden="true">{PLANET_GLYPH[p.id]}{'︎'}</span>{p.name}</th>
+                <td>{degText(p)}{p.retro && <span className="ml-astro-retro">逆行</span>}</td>
+                {chart.timeKnown && <td>第 {p.house} 宮</td>}
+              </tr>
+            ))}
+            {chart.asc && <tr data-testid="ml-astro-row-asc"><th scope="row">上升</th><td>{degText(chart.asc)}</td><td /></tr>}
+            {chart.mc && <tr data-testid="ml-astro-row-mc"><th scope="row">天頂</th><td>{degText(chart.mc)}</td><td /></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p className="ml-note ml-astro-method" data-testid="ml-astro-method">
+        {chart.timeKnown ? `分宮：${chart.houseSystem === 'Placidus' ? 'Placidus（最常用）' : 'Porphyry（高緯度 Placidus 無解時改用）'}\u3000·\u3000` : '不知道出生時間：用當天中午排，不顯示上升和宮位\u3000·\u3000'}
+        行星位置依天文星曆計算，跟專業星盤網站誤差在 1 分以內
+      </p>
+
+      {sections.map((s) => (
+        <div className="ml-astro-sec" key={s.key} data-testid={`ml-astro-sec-${s.key}`}>
+          <h2 className="ml-astro-h">{s.title}</h2>
+          {s.items.map((it) => (
+            <article className="ml-astro-item" key={it.key} data-testid="ml-astro-item">
+              <h3>{it.title}</h3>
+              <p>{it.text}</p>
+              <span className="ml-basis" data-testid="ml-astro-basis">依據：{it.basis}</span>
+            </article>
+          ))}
+        </div>
+      ))}
+
+      <p className="ml-note">解說依西洋占星現代派通用解釋白話整理，僅供參考。</p>
+      <div className="ml-zactions">
+        <button type="button" className="ml-ghost" data-testid="ml-astro-edit" onClick={onEdit}>改出生資料</button>
+        <button type="button" className="ml-ghost" data-testid="ml-astro-remove" onClick={onRemove}>刪除這張星盤</button>
+        <a className="ml-ghost" href={`#/horoscope?sign=${SIGN_IDS[SIGNS.indexOf(by.sun.sign)]}`} data-testid="ml-astro-today">看{by.sun.sign}座今天的運勢</a>
+      </div>
+    </section>
+  )
+}

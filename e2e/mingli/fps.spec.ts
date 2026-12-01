@@ -12,6 +12,8 @@ const PAGES = [
   { name: '首頁（跑馬燈＋羅盤）', hash: '#/' },
   { name: '塔羅（星盤）', hash: '#/tarot?seed=4271' },
   { name: '梅花（八卦羅盤）', hash: '#/meihua?t=2024-03-15T23:30' },
+  { name: '本命星盤', hash: '#/astro?d=1975-07-01&t=12:00&c=taipei' },
+  { name: '星座運勢', hash: '#/horoscope?sign=leo' },
 ]
 
 for (const pg of PAGES) {

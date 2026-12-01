@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest'
+import { SIGNS } from '../engine'
+import { SIGN_CARDS, HOUSE_CARDS, ASPECT_CARDS, DAILY_MOON_HOUSE, RETRO_NOTES, type AstroCard } from '../cards'
+
+const all: AstroCard[] = [
+  ...Object.values(SIGN_CARDS).flatMap(m => Object.values(m)),
+  ...Object.values(HOUSE_CARDS).flatMap(m => Object.values(m)),
+  ...Object.values(ASPECT_CARDS),
+  ...Object.values(DAILY_MOON_HOUSE),
+  ...Object.values(RETRO_NOTES),
+]
+
+const BANNED = ['命中注定', '一定會', '災難', '劫數', '注定']
+const SIMPLIFIED = [...'们这个为会来时说对过关发与爱动运气实现东经结让话应该难么样点']
+
+describe('西洋占星知識卡', () => {
+  it('數量正確', () => {
+    expect(Object.keys(SIGN_CARDS)).toHaveLength(6)
+    for (const m of Object.values(SIGN_CARDS)) expect(Object.keys(m)).toHaveLength(12)
+    expect(Object.keys(HOUSE_CARDS)).toHaveLength(5)
+    for (const m of Object.values(HOUSE_CARDS)) expect(Object.keys(m)).toHaveLength(12)
+    expect(Object.keys(ASPECT_CARDS)).toHaveLength(5)
+    expect(Object.keys(DAILY_MOON_HOUSE)).toHaveLength(12)
+    expect(Object.keys(RETRO_NOTES)).toHaveLength(3)
+    expect(all).toHaveLength(152)
+  })
+
+  it('id 不重複', () => {
+    expect(new Set(all.map(c => c.id)).size).toBe(all.length)
+  })
+
+  it('每張 text 60～110 字，title／source 不空', () => {
+    const bad = all.filter(c => [...c.text].length < 60 || [...c.text].length > 110).map(c => `${c.id}:${[...c.text].length}`)
+    expect(bad).toEqual([])
+    for (const c of all) {
+      expect(c.title.trim()).not.toBe('')
+      expect(c.source.trim()).not.toBe('')
+    }
+  })
+
+  it('不含禁用字與簡體字', () => {
+    for (const c of all) {
+      const s = c.title + c.text + ('tip' in c ? String(c.tip) : '') + ('theme' in c ? String(c.theme) : '')
+      for (const w of BANNED) expect(s, `${c.id} 含「${w}」`).not.toContain(w)
+      for (const w of SIMPLIFIED) expect(s, `${c.id} 含簡體「${w}」`).not.toContain(w)
+    }
+  })
+
+  it('星座卡 title 星座跟 key 一致', () => {
+    for (const [k, m] of Object.entries(SIGN_CARDS)) {
+      for (const s of SIGNS) {
+        expect(m[s].title).toContain(`${s}座`)
+        expect(m[s].id).toBe(`sign-${k}-${s}`)
+      }
+    }
+  })
+
+  it('落宮卡 title 宮位跟 key 一致', () => {
+    for (const [k, m] of Object.entries(HOUSE_CARDS)) {
+      for (let h = 1; h <= 12; h++) {
+        expect(m[h].title).toMatch(new RegExp(`第 ${h} 宮$`))
+        expect(m[h].id).toBe(`house-${k}-${h}`)
+      }
+    }
+  })
+
+  it('每日運勢 theme 4 字內、tip 不空、id 與 title 對上宮位', () => {
+    for (let h = 1; h <= 12; h++) {
+      const d = DAILY_MOON_HOUSE[h]
+      expect([...d.theme].length).toBeLessThanOrEqual(4)
+      expect(d.tip.trim()).not.toBe('')
+      expect(d.id).toBe(`daily-moon-${h}`)
+      expect(d.title).toBe(`月亮行經你的第 ${h} 宮`)
+    }
+  })
+
+  it('相位與逆行 id 規則', () => {
+    expect(ASPECT_CARDS['四分'].id).toBe('aspect-四分')
+    expect(ASPECT_CARDS['四分'].title).toBe('四分相')
+    expect(RETRO_NOTES.mercury.id).toBe('retro-mercury')
+    expect(RETRO_NOTES.mercury.title).toBe('水星逆行')
+  })
+})

@@ -16,22 +16,27 @@ export type PlanetId = (typeof PLANETS)[number][0]
 export interface BirthInput {
   y: number; m: number; d: number
   hh: number; mm: number // 出生證明上的當地時間（含當年夏令時間）
+  timeKnown?: boolean // false＝不知道出生時間：用當地中午算，不給上升、天頂、宮位
   tz: string // IANA 時區，例 Asia/Taipei；台灣 1945～1979 的夏令時間由瀏覽器內建時區資料處理
   lat: number; lon: number // 北緯、東經為正
 }
 
 export interface Position { lon: number; sign: Sign; deg: number; min: number }
-export interface PlanetPos extends Position { id: PlanetId; name: string; house: number; retro: boolean }
+export interface PlanetPos extends Position { id: PlanetId; name: string; house: number | null; retro: boolean }
 export interface Aspect { a: PlanetId | 'asc' | 'mc'; b: PlanetId | 'asc' | 'mc'; kind: AspectKind; orb: number }
 export type AspectKind = '合' | '六分' | '四分' | '三分' | '對分'
 
 export interface NatalChart {
   utc: Date
   planets: PlanetPos[]
-  asc: Position
-  mc: Position
-  cusps: number[] // 1～12 宮宮頭黃經，cusps[0] 是第 1 宮
-  houseSystem: 'Placidus' | 'Porphyry'
+  timeKnown: boolean
+  // 不知道出生時間時以下三項是 null、行星 house 是 null、相位不含上升天頂
+  asc: Position | null
+  mc: Position | null
+  cusps: number[] | null // 1～12 宮宮頭黃經，cusps[0] 是第 1 宮
+  houseSystem: 'Placidus' | 'Porphyry' | null
+  // 不知道出生時間時，月亮一天會走約 13°：當天 00:00 與 23:59 的月亮位置
+  moonRange: [Position, Position] | null
   aspects: Aspect[]
 }
 
@@ -117,19 +122,19 @@ export function houseOf(lon: number, cusps: number[]): number {
 const ASPECTS: [AspectKind, number][] = [['合', 0], ['六分', 60], ['四分', 90], ['三分', 120], ['對分', 180]]
 
 export function natalChart(b: BirthInput): NatalChart {
-  const utc = localToUtc(b)
+  const timeKnown = b.timeKnown !== false
+  const utc = localToUtc(timeKnown ? b : { ...b, hh: 12, mm: 0 })
   const h = houses(utc, b.lat, b.lon)
   const before = new Date(utc.getTime() - 3600000)
   const planets: PlanetPos[] = PLANETS.map(([id, name, body]) => {
     const lon = planetLon(body, utc)
     // 逆行：一小時前的黃經比現在大
     const retro = id !== 'sun' && id !== 'moon' && norm(lon - planetLon(body, before)) > 180
-    return { id, name, ...position(lon), house: houseOf(lon, h.cusps), retro }
+    return { id, name, ...position(lon), house: timeKnown ? houseOf(lon, h.cusps) : null, retro }
   })
   const points: { id: Aspect['a']; lon: number; lum: boolean }[] = [
     ...planets.map((p) => ({ id: p.id, lon: p.lon, lum: p.id === 'sun' || p.id === 'moon' })),
-    { id: 'asc', lon: h.asc, lum: false },
-    { id: 'mc', lon: h.mc, lum: false },
+    ...(timeKnown ? [{ id: 'asc' as const, lon: h.asc, lum: false }, { id: 'mc' as const, lon: h.mc, lum: false }] : []),
   ]
   const aspects: Aspect[] = []
   for (let i = 0; i < points.length; i++) {
@@ -144,5 +149,14 @@ export function natalChart(b: BirthInput): NatalChart {
       }
     }
   }
-  return { utc, planets, asc: position(h.asc), mc: position(h.mc), cusps: h.cusps, houseSystem: h.system, aspects }
+  const moonRange: NatalChart['moonRange'] = timeKnown
+    ? null
+    : [position(planetLon('Moon', localToUtc({ ...b, hh: 0, mm: 0 }))), position(planetLon('Moon', localToUtc({ ...b, hh: 23, mm: 59 })))]
+  return {
+    utc, planets, timeKnown, aspects, moonRange,
+    asc: timeKnown ? position(h.asc) : null,
+    mc: timeKnown ? position(h.mc) : null,
+    cusps: timeKnown ? h.cusps : null,
+    houseSystem: timeKnown ? h.system : null,
+  }
 }

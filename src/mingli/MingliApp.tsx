@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import './styles/tokens.css'
 import './ui/ui.css'
 import './ui/legal.css'
@@ -16,6 +16,9 @@ import ZiweiPage from './ziwei/ui/ZiweiPage'
 import RecordsPage from './ui/RecordsPage'
 import ComboPage from './ui/ComboPage'
 import AccuracyPage from './ui/AccuracyPage'
+// 星盤用到天文計算套件（約 100 KB），用到才載入，不拖慢首頁
+const AstroPage = lazy(() => import('./astro/AstroPage'))
+const HoroscopePage = lazy(() => import('./astro/HoroscopePage'))
 
 const TABS = [
   { path: '/', label: '首頁', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
@@ -27,10 +30,10 @@ const TABS = [
 // 紫微頁跟「我的」是同一頁，亮「我的」；合併解讀亮「紀錄」；塔羅、梅花亮首頁
 const tabOf = (path: string) => (path === '/ziwei' ? '/me' : path === '/combo' ? '/records' : ['/records', '/accuracy', '/me'].includes(path) ? path : '/')
 // 塔羅、今日一牌、梅花右上角放回首頁鈕；紫微照設計稿放日期
-const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua'].includes(path)
+const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua', '/astro', '/horoscope'].includes(path)
 
 // 其他網址（含舊的 #/qimen）一律導回首頁
-const KNOWN_PATHS = ['/', '/tarot', '/daily', '/meihua', '/ziwei', '/records', '/combo', '/accuracy', '/me', '/privacy', '/terms']
+const KNOWN_PATHS = ['/', '/tarot', '/daily', '/meihua', '/astro', '/horoscope', '/ziwei', '/records', '/combo', '/accuracy', '/me', '/privacy', '/terms']
 
 // 頂部日期：「11 月 30 日・小雪」（節氣只留名稱，不寫第幾天）
 function today() {
@@ -70,6 +73,12 @@ export default function MingliApp() {
       break
     case '/ziwei':
       page = <ZiweiPage params={route.params} />
+      break
+    case '/astro':
+      page = <AstroPage params={route.params} />
+      break
+    case '/horoscope':
+      page = <HoroscopePage params={route.params} />
       break
     case '/records':
       page = <RecordsPage />
@@ -115,7 +124,7 @@ export default function MingliApp() {
           </div>
         </div>
       </header>
-      <main className="ml-main" key={route.hash}>{page}<LegalFooter /></main>
+      <main className="ml-main" key={route.hash}><Suspense fallback={null}>{page}</Suspense><LegalFooter /></main>
       <nav className="ml-tabbar" aria-label="底部分頁">
         {TABS.map((t) => (
           <a key={t.path} className="ml-tabbar-item" href={`#${t.path}`} aria-current={active === t.path ? 'page' : undefined}>

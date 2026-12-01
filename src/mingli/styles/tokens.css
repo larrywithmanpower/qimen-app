@@ -146,6 +146,9 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
   --ml-chip: rgba(255, 255, 255, .04);
   --ml-gold: #E9D49A; --ml-violet: #B9A8E8;
   --ml-west-gold: #D9C38A; --ml-on-gold: #14203A;
+  /* 星盤圖相位線：和諧（三分、六分）銀藍、緊張（四分、對分）朱紅 */
+  --ml-wheel-asp-soft: rgba(159, 180, 232, .55); --ml-wheel-asp-hard: rgba(240, 140, 120, .6);
+  --ml-wheel-face: rgba(10, 18, 36, .6);
   color-scheme: dark;
 }
 
