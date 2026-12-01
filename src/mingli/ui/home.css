@@ -363,7 +363,7 @@
   display: flex; flex-direction: column; gap: 16px; box-shadow: 0 18px 40px var(--ml-hm-shadow);
   position: relative;
 }
-.ml-hm-alm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ml-hm-alm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-right: 52px; } /* 右上角留給建星印章 */
 .ml-hm-alm-head .ml-hm-kicker { width: 100%; }
 .ml-hm-alm-day { font-family: var(--ml-font-serif); font-size: 28px; line-height: 36px; color: var(--ml-ink); }
 .ml-hm-alm-gz { font-size: 14px; color: var(--ml-hm-hint); }
@@ -398,12 +398,14 @@
 
 @media (min-width: 720px) {
   .ml-hm-alm { padding: 28px 32px; display: grid; grid-template-columns: 220px 1fr; gap: 18px 32px; }
-  .ml-hm-alm-head { flex-direction: column; align-items: flex-start; grid-row: span 2; }
+  .ml-hm-alm-head { flex-direction: column; align-items: flex-start; grid-row: span 2; padding-right: 0; }
+  .ml-hm-alm-yj { padding-right: 52px; } /* 平板：印章落在宜忌那欄右上角 */
   .ml-hm-alm-day { font-size: 34px; line-height: 44px; }
 }
 @media (min-width: 1100px) {
   .ml-hm-alm { margin-top: 32px; grid-template-columns: 240px 1fr 300px; align-items: center; }
   .ml-hm-alm-head { grid-row: auto; }
+  .ml-hm-alm-yj { padding-right: 0; }
   .ml-hm-alm-pos { border-top: 0; padding-top: 0; padding-left: 28px; border-left: 1px solid var(--ml-hm-mcard-line); }
 }
 @media (hover: hover) {
@@ -436,9 +438,11 @@
 }
 
 /* 東方動畫：墨暈、筆劃、蓋印同一套（梅花易數、紫微開盤也是）
-   今日黃曆：每次進首頁、捲到看得見時宜忌逐字像墨字寫出，最後蓋印：黃道朱紅「吉」、黑道墨色「平」 */
+   今日黃曆：每次進首頁、捲到看得見時宜忌逐字像墨字寫出，最後蓋印：印上是當天的十二建星，黃道朱紅、黑道墨色 */
+.ml-hm-alm-mark { position: absolute; top: 18px; right: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.ml-hm-alm-mark-k { font-size: 11px; line-height: 14px; color: var(--ml-hm-hint); }
 .ml-hm-alm-seal {
-  position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px;
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px;
   background: var(--ml-cinnabar); color: var(--ml-seal-ink); box-shadow: inset 0 0 0 2px var(--ml-seal-rim);
   font-family: var(--ml-font-serif); font-weight: 900; font-size: 20px; transform: rotate(-6deg); pointer-events: none;
 }

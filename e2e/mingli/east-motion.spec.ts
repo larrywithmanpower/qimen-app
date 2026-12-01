@@ -44,13 +44,14 @@ test('紫微開盤：播放中點一下直接顯示結果；減少動態效果�
   expect(names).toBe('ml-zw-fade')
 })
 
-test('今日黃曆：每次進首頁捲到才寫字；黃道蓋朱紅「吉」、黑道蓋墨色「平」', async ({ page }) => {
+test('今日黃曆：每次進首頁捲到才寫字；印上是當天建星（黃道朱紅、黑道墨色）', async ({ page }) => {
   await prepare(page)
   // 重新整理時瀏覽器會回到上次捲的位置，這裡要每次都從頂端開始
   await page.addInitScript(() => { localStorage.setItem('ml-home-side', 'ink'); history.scrollRestoration = 'manual' })
   await page.goto(`${BASE}#/`)
   const seen = new Set<string>()
-  for (const day of ['2026-12-01', '2026-12-02', '2026-12-08', '2026-12-22']) {
+  const ZX: Record<string, string> = { '2026-12-01': '開', '2026-12-02': '閉', '2026-12-08': '定', '2026-12-22': '破' }
+  for (const day of Object.keys(ZX)) {
     await page.clock.setFixedTime(new Date(`${day}T12:00:00+08:00`))
     for (let visit = 0; visit < 2; visit++) {
       await page.reload() // 網址一樣只差 hash 時 goto 不會重新載入
@@ -64,7 +65,8 @@ test('今日黃曆：每次進首頁捲到才寫字；黃道蓋朱紅「吉」�
       expect(await alm.locator('.ml-hm-alm-yj span:not(.ml-hm-alm-tag)').first().evaluate((e) => getComputedStyle(e).animationName)).toBe('ml-hm-write')
       const luck = (await alm.locator('.ml-hm-alm-luck').textContent())!.includes('黃道') ? '黃道' : '黑道'
       seen.add(luck)
-      await expect(page.getByTestId('ml-alm-seal')).toHaveText(luck === '黃道' ? '吉' : '平')
+      await expect(page.getByTestId('ml-alm-seal')).toHaveText(ZX[day])
+      await expect(alm.locator('.ml-hm-alm-mark-k')).toHaveText(`${ZX[day]}日`)
       await expect(page.getByTestId('ml-alm-seal')).toHaveAttribute('data-luck', luck)
     }
   }

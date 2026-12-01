@@ -32,6 +32,14 @@ describe('今日黃曆', () => {
     expect(d3.yiNote).toBe('餘事勿取')
   })
 
+  it('十二建星（印章上的字）：12-01 開、12-02 閉、12-03 建、12-08 定、12-22 破；一整年都是繁體的十二個字', () => {
+    const z = (d: string) => almanacOf(new Date(`${d}T12:00:00+08:00`)).zhiXing
+    expect(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-08', '2026-12-22'].map(z)).toEqual(['開', '閉', '建', '定', '破'])
+    const start = new Date('2026-01-01T12:00:00+08:00').getTime()
+    const all = new Set(Array.from({ length: 365 }, (_, i) => almanacOf(new Date(start + i * 86400000)).zhiXing))
+    expect([...all].sort()).toEqual([...'建除滿平定執破危成收開閉'].sort())
+  })
+
   it('跨日照台灣日期算：台灣 12/1 00:30 還是 12/1', () => {
     expect(almanacOf(new Date('2026-11-30T16:30:00Z')).lunar).toBe('十月廿三')
   })

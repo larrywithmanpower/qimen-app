@@ -305,7 +305,11 @@ export default function Home() {
               </p>
             )}
             <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')} ref={almRef} data-intro={almOn ? 'full' : undefined} data-wait={almOn ? undefined : 'full'}>
-              <span className="ml-hm-alm-seal" aria-hidden="true" data-luck={alm.luck} data-testid={tid('ink', 'ml-alm-seal')}>{alm.luck === '黃道' ? '吉' : '平'}</span>
+              {/* 印章寫當天的十二建星；黃道朱紅、黑道墨色 */}
+              <span className="ml-hm-alm-mark">
+                <span className="ml-hm-alm-seal" aria-hidden="true" data-luck={alm.luck} data-testid={tid('ink', 'ml-alm-seal')}>{alm.zhiXing}</span>
+                <span className="ml-hm-alm-mark-k">{alm.zhiXing}日</span>
+              </span>
               <div className="ml-hm-alm-head">
                 <span className="ml-hm-kicker">今日黃曆</span>
                 <b className="ml-hm-alm-day">{alm.lunar}</b>
