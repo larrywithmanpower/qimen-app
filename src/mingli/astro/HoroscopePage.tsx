@@ -4,9 +4,8 @@ import '../ziwei/ui/ziwei.css'
 import './astro.css'
 import { setRealm } from '../ui/fx'
 import { DAILY_MOON_HOUSE, RETRO_NOTES } from './cards'
-import { SIGN_DATES, SIGN_IDS, moonHouseFor, retrogradesOf, signName, skyOf, type SignId } from './daily'
+import { SIGN_DATES, SIGN_IDS, moonHouseFor, retrogradesOf, signName, skyOf, taipeiDateKey, type SignId } from './daily'
 import { degText } from './reading'
-import { taipeiYmd } from '../ui/today'
 
 const isSign = (s: string | null): s is SignId => !!s && (SIGN_IDS as readonly string[]).includes(s)
 
@@ -17,10 +16,7 @@ export default function HoroscopePage({ params }: { params: URLSearchParams }) {
   // 網頁開著跨過台灣午夜：切回這個分頁、或每分鐘檢查一次，日期變了就換成今天的
   useEffect(() => {
     // 先只比日期，日期變了才重算行星位置（每分鐘檢查很省）
-    const check = () => setSky((old) => {
-      const [y, m, d] = taipeiYmd(new Date())
-      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` === old.date ? old : skyOf()
-    })
+    const check = () => setSky((old) => (taipeiDateKey() === old.date ? old : skyOf()))
     const onVis = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', onVis)
     const t = setInterval(check, 60_000)

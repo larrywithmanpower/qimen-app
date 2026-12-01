@@ -8,7 +8,10 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.delete('ml-pages')
 const precachedIndex = () => caches.match(new URL('index.html', self.registration.scope).href, { ignoreSearch: true })
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.mode !== 'navigate') return
+  // 只接「打開網頁」：直接開圖片、sitemap 這類網址不接手
+  if (e.request.mode !== 'navigate' || !(e.request.headers.get('accept') || '').includes('text/html')) return
+  // 這裡回應了，就不讓後面 Workbox 的預存規則再回應一次（會報錯）
+  e.stopImmediatePropagation()
   e.respondWith(new Promise((resolve) => {
     let done = false
     const finish = (r) => { if (!done && r) { done = true; resolve(r) } }
