@@ -367,9 +367,9 @@ export default function Home() {
               <section className="ml-hm-a-methods ml-hm-wide-only" aria-label="西方的方法">
                 <h2 className="ml-hm-sh">西方的方法</h2>
                 <div className="ml-hm-duo">
-                  {mcard('star', 'tarot', '/mingli/tarot-star/major-21.webp', '看清自己現在的心')}
+                  {mcard('star', 'tarot', '/mingli/west/tarot.webp', '看清自己現在的心')}
                   <div className="ml-hm-mcard" aria-disabled="true">
-                    <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/zodiac/banner.webp" alt="" loading="lazy" /></span>
+                    <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/west/zodiac.webp" alt="" loading="lazy" /></span>
                     <b>星座</b>
                     <span>每日、每週運勢（下一版）</span>
                   </div>
