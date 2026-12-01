@@ -135,6 +135,15 @@ export default function Home() {
   const [due, setDue] = useState(0)
   const [last, setLast] = useState<ReadingRecord | null>(null)
   const [alm] = useState(() => almanacOf())
+  // 黃曆動畫：每天第一次看到完整播（宜忌逐字寫出、黃道吉日蓋印），同一天再來只淡入
+  const [almIntro] = useState<'full' | 'short'>(() => {
+    try {
+      const k = 'ml-alm-seen', day = alm.lunar
+      if (localStorage.getItem(k) === day) return 'short'
+      localStorage.setItem(k, day)
+    } catch { /* 存不了就照樣完整播 */ }
+    return 'full'
+  })
   useEffect(() => {
     let alive = true
     loadRecords().then((list) => {
@@ -289,7 +298,8 @@ export default function Home() {
                 {GODS.find((g) => g.id === soon)!.chip.split('・')[0]}的「{GODS.find((g) => g.id === soon)!.title}」正在準備，很快就上線。
               </p>
             )}
-            <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')}>
+            <section className="ml-hm-alm" aria-label="今日黃曆" data-testid={tid('ink', 'ml-home-almanac')} data-intro={almIntro}>
+              {alm.luck === '黃道' && <span className="ml-hm-alm-seal" aria-hidden="true" data-testid={tid('ink', 'ml-alm-seal')}>吉</span>}
               <div className="ml-hm-alm-head">
                 <span className="ml-hm-kicker">今日黃曆</span>
                 <b className="ml-hm-alm-day">{alm.lunar}</b>
@@ -297,8 +307,8 @@ export default function Home() {
                 <span className="ml-hm-alm-luck" data-luck={alm.luck}>{alm.tianShen}・{alm.luck}</span>
               </div>
               <div className="ml-hm-alm-yj">
-                <p><span className="ml-hm-alm-tag">宜</span>{alm.yi.slice(0, 6).map((t) => <span key={t}>{t}</span>)}{alm.yiNote && <em>（{alm.yiNote}）</em>}</p>
-                <p><span className="ml-hm-alm-tag" data-ji="">忌</span>{alm.ji.slice(0, 5).map((t) => <span key={t}>{t}</span>)}</p>
+                <p><span className="ml-hm-alm-tag">宜</span>{alm.yi.slice(0, 6).map((t, i) => <span key={t} style={{ '--i': i } as CSSProperties}>{t}</span>)}{alm.yiNote && <em>（{alm.yiNote}）</em>}</p>
+                <p><span className="ml-hm-alm-tag" data-ji="">忌</span>{alm.ji.slice(0, 5).map((t, i) => <span key={t} style={{ '--i': i + 6 } as CSSProperties}>{t}</span>)}</p>
                 <p className="ml-hm-alm-src">依傳統擇日（協紀辨方書）推算，各家農民曆可能略有出入。</p>
               </div>
               <dl className="ml-hm-alm-pos">

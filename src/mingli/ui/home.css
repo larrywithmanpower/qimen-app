@@ -361,6 +361,7 @@
   margin-top: 28px; padding: 22px 20px; border-radius: 22px; box-sizing: border-box;
   background: linear-gradient(160deg, var(--ml-hm-alm-a), var(--ml-hm-alm-b)); border: 1px solid var(--ml-hm-gold-faint);
   display: flex; flex-direction: column; gap: 16px; box-shadow: 0 18px 40px var(--ml-hm-shadow);
+  position: relative;
 }
 .ml-hm-alm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .ml-hm-alm-head .ml-hm-kicker { width: 100%; }
@@ -433,3 +434,29 @@
   .ml-hm-mimg img { transition: transform .6s var(--ml-hm-ease); }
   .ml-hm-mcard:not([aria-disabled]):hover .ml-hm-mimg img { transform: scale(1.06); }
 }
+
+/* 東方動畫：墨暈、筆劃、蓋印同一套（梅花易數、紫微開盤也是）
+   今日黃曆：每天第一次看到時宜忌逐字像墨字寫出，黃道吉日最後蓋一枚「吉」印；同一天再來只淡入 */
+.ml-hm-alm-seal {
+  position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px;
+  background: var(--ml-cinnabar); color: var(--ml-seal-ink); box-shadow: inset 0 0 0 2px var(--ml-seal-rim);
+  font-family: var(--ml-font-serif); font-weight: 900; font-size: 20px; transform: rotate(-6deg); pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="full"] .ml-hm-alm-yj span:not(.ml-hm-alm-tag) { animation: ml-hm-write .5s ease-out calc(.35s + var(--i) * 70ms) backwards; }
+  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="full"] .ml-hm-alm-seal { animation: ml-hm-stamp .5s cubic-bezier(.3, 1.6, .5, 1) 1.3s backwards; }
+  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="short"] .ml-hm-alm-yj span:not(.ml-hm-alm-tag),
+  .ml-hm-ink:not([data-off]) .ml-hm-alm[data-intro="short"] .ml-hm-alm-seal { animation: ml-hm-fade .35s ease-out backwards; }
+  /* 東方方法卡：滑鼠移上去，圖上暈開一片墨 */
+  .ml-hm-ink .ml-hm-mimg::before {
+    content: ''; position: absolute; z-index: 1; left: 50%; top: 60%; width: 160%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, var(--ml-hm-ink-bloom) 0, transparent 62%);
+    transform: translate(-50%, -50%) scale(.15); opacity: 0; transition: transform .7s var(--ml-hm-ease), opacity .5s var(--ml-hm-ease);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .ml-hm-ink .ml-hm-mcard:hover .ml-hm-mimg::before { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+@keyframes ml-hm-write { from { opacity: 0; filter: blur(4px); transform: scale(1.12); } 60% { filter: blur(.4px); } }
+@keyframes ml-hm-stamp { from { opacity: 0; transform: rotate(-6deg) scale(1.9); } to { opacity: 1; transform: rotate(-6deg) scale(1); } }
+@keyframes ml-hm-fade { from { opacity: 0; } }
