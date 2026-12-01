@@ -89,6 +89,22 @@ test('不知道出生時間：不顯示上升、宮位與落宮解說，說明�
   await expect(page.getByTestId('ml-astro-method')).toContainText('用當天中午排')
 })
 
+test('不知道時間又剛好換星座那天（1990-03-21 春分）：太陽寫雙魚／牡羊、兩個星座的運勢都能點', async ({ page }) => {
+  await page.goto(`${BASE}#/astro?d=1990-03-21&t=unknown&c=taipei`)
+  await expect(page.getByTestId('ml-astro-big3')).toContainText('雙魚／牡羊')
+  await expect(page.getByTestId('ml-astro-row-sun')).toContainText('雙魚座或牡羊座（看出生時間）')
+  await expect(page.getByTestId('ml-astro-row-moon')).toContainText(/座 \d+°～\d+°/)
+  await expect(page.getByTestId('ml-astro-today')).toHaveCount(2)
+})
+
+test('運勢頁開著跨過台灣午夜：切回分頁就換成新的一天', async ({ page }) => {
+  await page.clock.install({ time: Date.UTC(2026, 11, 1, 15, 50) }) // 台灣 12-01 23:50
+  await page.goto(`${BASE}#/horoscope?sign=leo`)
+  await expect(page.getByTestId('ml-horoscope')).toHaveAttribute('data-date', '2026-12-01')
+  await page.clock.fastForward('20:00')
+  await expect(page.getByTestId('ml-horoscope')).toHaveAttribute('data-date', '2026-12-02')
+})
+
 test('從表單輸入：填生日、時間、出生地 → 排盤；重新整理還在；刪除後回到表單', async ({ page }) => {
   await page.goto(`${BASE}#/astro`)
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'form')

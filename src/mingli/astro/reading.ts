@@ -20,27 +20,15 @@ export function natalReading(c: NatalChart): ReadingSection[] {
   const by = Object.fromEntries(c.planets.map((p) => [p.id, p])) as Record<string, PlanetPos>
   const sections: ReadingSection[] = []
 
-  // 一、三個最重要的點：太陽、月亮、上升（不知道時間就只有日月，月亮附一天範圍）
-  const big: ReadingItem[] = [item('sun', SIGN_CARDS.sun[by.sun.sign], planetBasis(by.sun))]
-  if (c.moonRange && c.moonRange[0].sign !== c.moonRange[1].sign) {
-    const [a, b] = c.moonRange
-    big.push({
-      key: 'moon', title: '月亮星座要看出生時間',
-      text: `你出生那天，月亮從${a.sign}座走進${b.sign}座。不知道出生時間時沒辦法確定是哪一個，兩張都附上，讀起來比較像你的那張，多半就是。`,
-      basis: `月亮當天 00:00 在${degText(a)}、23:59 在${degText(b)}`, source: '依當天星曆計算',
-    })
-    big.push(item('moon-a', SIGN_CARDS.moon[a.sign], `可能一：月亮在${a.sign}座`))
-    big.push(item('moon-b', SIGN_CARDS.moon[b.sign], `可能二：月亮在${b.sign}座`))
-  } else {
-    big.push(item('moon', SIGN_CARDS.moon[by.moon.sign], planetBasis(by.moon)))
-  }
+  // 一、三個最重要的點：太陽、月亮、上升（不知道時間就只有日月）
+  const big: ReadingItem[] = [...signItems(c, by, 'sun'), ...signItems(c, by, 'moon')]
   if (c.asc) big.push(item('asc', SIGN_CARDS.asc[c.asc.sign], `上升在${degText(c.asc)}`))
   sections.push({ key: 'big3', title: c.asc ? '太陽、月亮、上升' : '太陽與月亮', items: big })
 
   // 二、思考、愛、行動：水星、金星、火星的星座
   sections.push({
     key: 'personal', title: '想法、感情、行動',
-    items: (['mercury', 'venus', 'mars'] as const).map((id) => item(id, SIGN_CARDS[id][by[id].sign], planetBasis(by[id]))),
+    items: (['mercury', 'venus', 'mars'] as const).flatMap((id) => signItems(c, by, id)),
   })
 
   // 三、落在哪個生活領域：五顆個人行星的宮位（要有出生時間）
@@ -51,10 +39,11 @@ export function natalReading(c: NatalChart): ReadingSection[] {
     })
   }
 
-  // 四、最明顯的相位：個人行星之間、或個人行星跟上升，最多 4 個，越精準越前面
+  // 四、最明顯的相位：個人行星（日月水金火）之間、或個人行星跟上升，最多 4 個，越精準越前面
+  // 不知道出生時間時，月亮一天走 13°，相位可能根本不存在，所以不列月亮的相位
   const tight = c.aspects
-    .filter((a) => isPersonal(a.a) || isPersonal(a.b))
-    .filter((a) => a.a !== 'mc' && a.b !== 'mc')
+    .filter((a) => (isPersonal(a.a) || a.a === 'asc') && (isPersonal(a.b) || a.b === 'asc'))
+    .filter((a) => c.timeKnown || (a.a !== 'moon' && a.b !== 'moon'))
     .sort((x, y) => x.orb - y.orb)
     .slice(0, 4)
   if (tight.length) {
@@ -66,7 +55,28 @@ export function natalReading(c: NatalChart): ReadingSection[] {
   return sections
 }
 
-const isPersonal = (id: Aspect['a']) => (PERSONAL as readonly string[]).includes(id) || id === 'asc'
+const isPersonal = (id: Aspect['a']) => (PERSONAL as readonly string[]).includes(id)
+
+type SignKey = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars'
+// 行星星座卡：不知道出生時間、剛好那天換星座 → 兩張都附；月亮不知道時間時不寫度數（一天走 13°）
+function signItems(c: NatalChart, by: Record<string, PlanetPos>, id: SignKey): ReadingItem[] {
+  const p = by[id]
+  const range = c.signRange?.[id]
+  if (range) {
+    const [a, b] = range
+    return [
+      {
+        key: id, title: `${p.name}星座要看出生時間`,
+        text: `你出生那天，${p.name}從${a.sign}座走進${b.sign}座。不知道出生時間時沒辦法確定是哪一個，兩張都附上，讀起來比較像你的那張，多半就是。`,
+        basis: `${p.name}當天 00:00 在${degText(a)}、23:59 在${degText(b)}`, source: '依當天星曆計算',
+      },
+      item(`${id}-a`, SIGN_CARDS[id][a.sign], `可能一：${p.name}在${a.sign}座`),
+      item(`${id}-b`, SIGN_CARDS[id][b.sign], `可能二：${p.name}在${b.sign}座`),
+    ]
+  }
+  const basis = id === 'moon' && !c.timeKnown ? `月亮在${p.sign}座（出生當天整天都在這個星座）` : planetBasis(p)
+  return [item(id, SIGN_CARDS[id][p.sign], basis)]
+}
 
 function aspectItem(a: Aspect): ReadingItem {
   const card = ASPECT_CARDS[a.kind]
