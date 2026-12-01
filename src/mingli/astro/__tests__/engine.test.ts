@@ -1,0 +1,76 @@
+import { describe, it, expect } from 'vitest'
+import { natalChart, localToUtc, position } from '../engine'
+
+const fmt = (p: { sign: string; deg: number; min: number }) => `${p.sign} ${p.deg}°${String(p.min).padStart(2, '0')}′`
+// 允許跟 astro-seek 差 ≤2 分（四捨五入方式不同）
+const near = (lon: number, expectDeg: number) => expect(Math.abs(((lon - expectDeg + 540) % 360) - 180)).toBeLessThanOrEqual(2 / 60)
+
+describe('本命星盤：跟 astro-seek 比對', () => {
+  // 歐巴馬 1961-08-04 19:24 檀香山（Rodden AA），astro-seek 名人頁 Placidus
+  const obama = natalChart({ y: 1961, m: 8, d: 4, hh: 19, mm: 24, tz: 'Pacific/Honolulu', lat: 21 + 18 / 60, lon: -(157 + 52 / 60) })
+
+  it('出生時間換成 UTC：1961-08-05 05:24', () => {
+    expect(obama.utc.toISOString()).toBe('1961-08-05T05:24:00.000Z')
+  })
+
+  it('十顆行星的星座、度、分', () => {
+    const want: Record<string, string> = {
+      sun: '獅子 12°32′', moon: '雙子 3°21′', mercury: '獅子 2°19′', venus: '巨蟹 1°47′', mars: '處女 22°34′',
+      jupiter: '水瓶 0°51′', saturn: '摩羯 25°19′', uranus: '獅子 25°16′', neptune: '天蠍 8°36′', pluto: '處女 6°58′',
+    }
+    for (const p of obama.planets) near(p.lon, toLon(want[p.id]))
+  })
+
+  it('行星宮位、逆行：astro-seek 寫 木星土星逆行，太陽 6 宮、月亮 4 宮、火星 7 宮', () => {
+    const by = Object.fromEntries(obama.planets.map((p) => [p.id, p]))
+    expect([by.sun.house, by.moon.house, by.mercury.house, by.venus.house, by.mars.house, by.jupiter.house, by.saturn.house, by.uranus.house, by.neptune.house, by.pluto.house])
+      .toEqual([6, 4, 6, 5, 7, 12, 12, 7, 9, 7])
+    expect(obama.planets.filter((p) => p.retro).map((p) => p.id)).toEqual(['jupiter', 'saturn'])
+  })
+
+  it('上升、天頂與 Placidus 宮頭', () => {
+    expect(obama.houseSystem).toBe('Placidus')
+    near(obama.asc.lon, toLon('水瓶 18°02′'))
+    near(obama.mc.lon, toLon('天蠍 28°53′'))
+    // astro-seek：2 宮雙魚 25°54′、3 宮金牛 0°17′、11 宮射手 23°58′、12 宮摩羯 19°01′
+    near(obama.cusps[1], toLon('雙魚 25°54′'))
+    near(obama.cusps[2], toLon('金牛 0°17′'))
+    near(obama.cusps[10], toLon('射手 23°58′'))
+    near(obama.cusps[11], toLon('摩羯 19°01′'))
+  })
+
+  it('2026-12-01 00:00 UT 星曆：十顆行星跟 astro-seek 星曆表一致', () => {
+    const c = natalChart({ y: 2026, m: 12, d: 1, hh: 0, mm: 0, tz: 'UTC', lat: 0, lon: 0 })
+    const want = ['射手 8°47′', '處女 5°34′', '天蠍 22°02′', '天秤 27°59′', '處女 1°56′', '獅子 26°47′', '牡羊 8°01′', '雙子 3°27′', '牡羊 1°39′', '水瓶 3°33′']
+    c.planets.forEach((p, i) => near(p.lon, toLon(want[i])))
+  })
+})
+
+describe('台灣夏令時間', () => {
+  it('1975、1979 夏天出生證明時間要減 1 小時；1980 起不用', () => {
+    expect(localToUtc({ y: 1975, m: 7, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1975-07-01T03:00:00.000Z')
+    expect(localToUtc({ y: 1979, m: 7, d: 15, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1979-07-15T03:00:00.000Z')
+    expect(localToUtc({ y: 1960, m: 7, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1960-07-01T03:00:00.000Z')
+    expect(localToUtc({ y: 1980, m: 7, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1980-07-01T04:00:00.000Z')
+    expect(localToUtc({ y: 1975, m: 12, d: 1, hh: 12, mm: 0, tz: 'Asia/Taipei' }).toISOString()).toBe('1975-12-01T04:00:00.000Z')
+  })
+})
+
+describe('邊界', () => {
+  it('29°59.99′ 進位成下一個星座 0°00′', () => {
+    expect(fmt(position(29.9999))).toBe('金牛 0°00′')
+  })
+  it('高緯度（北緯 70°）改用 Porphyry，宮頭仍有 12 個且行星都有宮位', () => {
+    const c = natalChart({ y: 1990, m: 6, d: 21, hh: 12, mm: 0, tz: 'Europe/Oslo', lat: 70, lon: 23.7 })
+    expect(c.houseSystem).toBe('Porphyry')
+    expect(c.cusps).toHaveLength(12)
+    for (const p of c.planets) expect(p.house).toBeGreaterThanOrEqual(1)
+  })
+})
+
+function toLon(s: string) {
+  const SIGNS = ['牡羊', '金牛', '雙子', '巨蟹', '獅子', '處女', '天秤', '天蠍', '射手', '摩羯', '水瓶', '雙魚']
+  const [sign, rest] = s.split(' ')
+  const [d, m] = rest.replace('′', '').split('°').map(Number)
+  return SIGNS.indexOf(sign) * 30 + d + m / 60
+}
