@@ -31,5 +31,11 @@ export function moonHouseFor(sign: SignId, sky: DailySky): number {
   return ((SIGNS.indexOf(moon.sign) - SIGN_IDS.indexOf(sign) + 12) % 12) + 1
 }
 
+// 月亮在目前星座的哪一段：1＝0～10° 剛進入、2＝10～20° 正當時、3＝20～30° 準備離開
+export function moonPhaseOf(sky: DailySky): 1 | 2 | 3 {
+  const moon = sky.planets.find((p) => p.id === 'moon')!
+  return (Math.min(2, Math.floor((moon.lon % 30) / 10)) + 1) as 1 | 2 | 3
+}
+
 export const retrogradesOf = (sky: DailySky) =>
   sky.planets.filter((p) => p.retro && (p.id === 'mercury' || p.id === 'venus' || p.id === 'mars')).map((p) => p.id as 'mercury' | 'venus' | 'mars')
