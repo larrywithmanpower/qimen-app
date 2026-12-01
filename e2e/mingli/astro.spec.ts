@@ -134,7 +134,7 @@ test('22 個縣市都選得到', async ({ page }) => {
 // 台灣 2026-12-01 12:00
 const NOON_1201 = Date.UTC(2026, 11, 1, 4, 0, 0)
 
-test('每日運勢：12 星座都有主題；同一天重開一樣；三天後至少有一個星座主題換了', async ({ page }) => {
+test('每日運勢：12 星座都有主題；同一天重開一樣；隔天 12 個星座主題全部換了', async ({ page }) => {
   await page.clock.setFixedTime(NOON_1201)
   await page.goto(`${BASE}#/horoscope?sign=leo`)
   await expect(page.getByTestId('ml-horo-title')).toHaveText('獅子座・今天')
@@ -151,21 +151,22 @@ test('每日運勢：12 星座都有主題；同一天重開一樣；三天後�
   await page.getByTestId('ml-horo-pick-leo').click()
   await expect(page.getByTestId('ml-horo-basis')).toContainText('月亮在處女座')
   await expect(page.getByTestId('ml-horo-basis')).toContainText('第 2 宮')
+  await expect(page.getByTestId('ml-horo-basis')).toContainText('0～10°（剛進入）')
   const leo = await page.getByTestId('ml-horo-text').textContent()
   await page.reload()
   await expect(page.getByTestId('ml-horo-text')).toHaveText(leo!)
 
-  await page.clock.setFixedTime(NOON_1201 + 3 * 86400_000)
+  await page.clock.setFixedTime(NOON_1201 + 86400_000)
   await page.reload()
   const later: string[] = []
   for (const s of ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces']) {
     await page.getByTestId(`ml-horo-pick-${s}`).click()
     later.push((await page.getByTestId('ml-horo-theme').textContent())!)
   }
-  expect(later).not.toEqual(first)
+  later.forEach((t, i) => expect(t, `第 ${i + 1} 個星座`).not.toBe(first[i]))
 })
 
-test('運勢頁：背景人物跟著選的星座換；電腦、平板 6 個一排兩排，手機 4 個一排', async ({ page }) => {
+test('運勢頁：整頁背景人物跟著選的星座換；電腦、平板 6 個一排兩排，手機 4 個一排', async ({ page }) => {
   await page.goto(`${BASE}#/horoscope?sign=pisces`)
   await expect(page.getByTestId('ml-horo-figure')).toHaveAttribute('src', '/mingli/zodiac/full/pisces.webp')
   await page.getByTestId('ml-horo-pick-leo').click()
@@ -177,10 +178,15 @@ test('運勢頁：背景人物跟著選的星座換；電腦、平板 6 個一�
     await page.setViewportSize({ width: w, height: 960 })
     expect(await rows(), `${w} 寬`).toBe(2)
   }
-  // 人物不疊到星座按鈕上
+  // 人物鋪滿整個畫面、在內容後面：畫面正中央點下去是網站內容，不是人物
+  const vp = page.viewportSize()!
   const fig = await page.locator('.ml-horo-hero').boundingBox()
-  const btn = await page.getByTestId('ml-horo-pick-aries').boundingBox()
-  expect(fig!.y + fig!.height).toBeLessThanOrEqual(btn!.y + 1)
+  expect(fig!.width).toBe(vp.width)
+  expect(fig!.height).toBe(vp.height)
+  expect(await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)!.closest('.ml-horo-hero'), [vp.width / 2, vp.height / 2])).toBe(true)
+  // 離開運勢頁，人物要跟著拿掉
+  await page.goto(`${BASE}#/`)
+  await expect(page.locator('.ml-horo-hero')).toHaveCount(0)
 })
 
 test('首頁：星座頭像點了到該星座今日運勢、本命星盤卡到星盤頁、不再寫「下一版」', async ({ page }) => {

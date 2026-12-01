@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { moonHouseFor, retrogradesOf, skyOf, SIGN_IDS } from '../daily'
+import { moonHouseFor, moonPhaseOf, retrogradesOf, skyOf, SIGN_IDS } from '../daily'
+import { DAILY_MOON_PHASE } from '../cards'
 import { spread } from '../wheel'
 
 describe('每日星座運勢規則', () => {
@@ -16,6 +17,24 @@ describe('每日星座運勢規則', () => {
     expect(moonHouseFor('leo', sky)).toBe(2)
     expect(moonHouseFor('libra', sky)).toBe(12)
     expect(new Set(SIGN_IDS.map((s) => moonHouseFor(s, sky))).size).toBe(12)
+  })
+
+  it('月亮分段：12-01 中午處女 7°多是剛進入（第 1 段）', () => {
+    expect(moonPhaseOf(sky)).toBe(1)
+  })
+
+  it('連續一年，12 個星座每一天的運勢都跟前一天不同', () => {
+    const start = new Date('2026-01-01T04:00:00Z').getTime()
+    const cardOf = (t: number) => {
+      const k = skyOf(new Date(t))
+      return SIGN_IDS.map((s) => DAILY_MOON_PHASE[moonHouseFor(s, k)][moonPhaseOf(k) - 1].id)
+    }
+    let prev = cardOf(start)
+    for (let i = 1; i <= 365; i++) {
+      const cur = cardOf(start + i * 86400_000)
+      cur.forEach((id, j) => expect(id, `第 ${i} 天 ${SIGN_IDS[j]}`).not.toBe(prev[j]))
+      prev = cur
+    }
   })
 
   it('逆行提醒只看水星、金星、火星', () => {
