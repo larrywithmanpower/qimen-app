@@ -8,8 +8,11 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.delete('ml-pages')
 const precachedIndex = () => caches.match(new URL('index.html', self.registration.scope).href, { ignoreSearch: true })
 
 self.addEventListener('fetch', (e) => {
-  // 只接「打開網頁」：直接開圖片、sitemap 這類網址不接手
-  if (e.request.mode !== 'navigate' || !(e.request.headers.get('accept') || '').includes('text/html')) return
+  if (e.request.mode !== 'navigate') return
+  // 只接網站本身的頁面：網址最後一段有副檔名（.xml、.svg、.webp…）且不是 .html 的，不接手
+  // （不能看 Accept：瀏覽器打開任何網址都會說要 text/html）
+  const last = new URL(e.request.url).pathname.split('/').pop() || ''
+  if (/\.[a-z0-9]+$/i.test(last) && !/\.html$/i.test(last)) return
   // 這裡回應了，就不讓後面 Workbox 的預存規則再回應一次（會報錯）
   e.stopImmediatePropagation()
   e.respondWith(new Promise((resolve) => {
