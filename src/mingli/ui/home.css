@@ -32,6 +32,11 @@
 .ml-hm-sky[data-side="star"] .ml-hm-glow-star { opacity: 1; transition: opacity .6s ease .15s; }
 .ml-hm-sky[data-side="star"] .ml-hm-stars i { opacity: 1; transition: opacity .6s ease var(--d); }
 .ml-hm-sky[data-still] *, .ml-hm-sky[data-still] .ml-hm-stars i { transition: none !important; }
+/* 墨那面：金粉慢慢往上飄、底部墨霧左右流動（切到星就收起來） */
+.ml-hm-dust, .ml-hm-mist { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.ml-hm-sky[data-side="ink"] .ml-hm-dust, .ml-hm-sky[data-side="ink"] .ml-hm-mist { opacity: 1; transition: opacity .8s ease .5s; }
+.ml-hm-dust i { position: absolute; border-radius: 50%; background: var(--ml-hm-dust); opacity: 0; }
+.ml-hm-mist { inset: auto -30% 0 -30%; height: 45%; background: radial-gradient(50% 60% at 30% 100%, var(--ml-hm-mist), transparent 70%), radial-gradient(40% 50% at 75% 100%, var(--ml-hm-mist), transparent 70%); }
 
 
 /* ===== 墨／星切換鈕 ===== */
@@ -75,12 +80,6 @@
 .ml-hm-kicker { font-size: 12px; line-height: 23px; letter-spacing: 3px; color: var(--ml-hm-gold-dim); }
 .ml-hm-star .ml-hm-kicker { color: var(--ml-hm-star-gold); }
 .ml-hm-sh { margin: 0; font-family: var(--ml-font-serif); font-weight: 700; font-size: 21px; line-height: 30px; color: var(--ml-ink); }
-.ml-hm-glyph {
-  width: 46px; height: 46px; flex-shrink: 0; border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-hm-glyph-line);
-  display: flex; align-items: center; justify-content: center; box-sizing: content-box;
-  font-family: var(--ml-font-serif); font-weight: 700; font-size: 22px; color: var(--ml-hm-gold); margin-bottom: 6px;
-}
-.ml-hm-star .ml-hm-glyph { color: var(--ml-hm-moon-a); border-color: var(--ml-hm-glyph-line-star); }
 .ml-hm-cta {
   margin-top: 6px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
   font-size: 16px; font-weight: 700; color: var(--ml-hm-on-gold); background: linear-gradient(135deg, var(--ml-hm-cta-a), var(--ml-hm-cta-b));
@@ -116,7 +115,6 @@
 }
 .ml-hm-mk { display: none; font-size: 13px; letter-spacing: 4px; color: var(--ml-hm-gold-dim); }
 .ml-hm-mi { display: flex; gap: 14px; align-items: center; font-size: 15px; color: var(--ml-hm-more-ink); }
-.ml-hm-mi .ml-hm-glyph { display: none; margin: 0; opacity: .75; }
 .ml-hm-mi:nth-of-type(3) { display: none; }
 .ml-hm-mi b { font-family: var(--ml-font-serif); font-size: 18px; color: var(--ml-hm-gold); display: block; margin-bottom: 2px; }
 .ml-hm-mn { font-size: 13px; line-height: 20px; color: var(--ml-hm-placeholder); }
@@ -169,9 +167,6 @@
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: inherit; color: var(--ml-ink); transition: border-color .3s;
 }
 .ml-hm-mcard[aria-disabled] { cursor: default; }
-/* 照稿：方法卡圓圈裡的字跟說明同字級同色 */
-.ml-hm-mcard .ml-hm-glyph, .ml-hm-star .ml-hm-mcard .ml-hm-glyph { font-size: 13px; color: var(--ml-hm-date); }
-.ml-hm-star .ml-hm-mcard .ml-hm-glyph { color: var(--ml-hm-star-muted); }
 .ml-hm-mcard b { font-family: var(--ml-font-serif); font-size: 18px; }
 .ml-hm-mcard > span:last-child { font-size: 13px; line-height: 20px; color: var(--ml-hm-date); }
 .ml-hm-star .ml-hm-mcard { border-color: var(--ml-hm-mcard-line-star); background: linear-gradient(160deg, var(--ml-hm-mcard-star-a), var(--ml-hm-mcard-star-b)); }
@@ -256,7 +251,6 @@
   .ml-hm-poster { width: auto; height: 480px; border-radius: 24px; }
   .ml-hm-more { grid-column: 1 / -1; width: auto; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 20px 32px; padding: 24px 28px; border-radius: 24px; }
   .ml-hm-mk { display: block; width: 100%; }
-  .ml-hm-mi .ml-hm-glyph { display: flex; font-size: 16px; color: var(--ml-hm-more-ink); }
   .ml-hm-mi:nth-of-type(3) { display: flex; }
   .ml-hm-more .ml-hm-mn { display: none; }
   .ml-hm-dots { display: none; }
@@ -281,8 +275,7 @@
   .ml-hm-duo { gap: 16px; }
   .ml-hm-mcard { min-height: 170px; padding: 20px; }
   .ml-hm-mcard b { font-size: 19px; }
-  .ml-hm-mcard > span:last-child, .ml-hm-mcard .ml-hm-glyph, .ml-hm-star .ml-hm-mcard .ml-hm-glyph { font-size: 14px; line-height: 22px; }
-  .ml-hm-glyph { width: 48px; height: 48px; margin-bottom: 8px; }
+  .ml-hm-mcard > span:last-child { font-size: 14px; line-height: 22px; }
   .ml-hm-due { margin-top: 32px; min-height: 56px; padding: 0 18px; }
   .ml-hm-today { margin-top: 0; padding: 36px 40px; gap: 32px; border-radius: 24px; box-shadow: 0 24px 50px var(--ml-hm-shadow); }
   .ml-hm-ttitle { font-size: 40px; line-height: 52px; }
@@ -367,3 +360,82 @@
 @keyframes ml-hm-sheen { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
 @keyframes ml-hm-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
 @keyframes ml-hm-pop { from { opacity: 0; transform: translateY(6px) scale(.85); } to { opacity: 1; transform: none; } }
+
+/* ===== 今日黃曆（東方，跟西方今日一牌對稱；資料用 lunar-javascript 算，不叫 AI） ===== */
+.ml-hm-alm {
+  margin-top: 28px; padding: 22px 20px; border-radius: 22px; box-sizing: border-box;
+  background: linear-gradient(160deg, var(--ml-hm-alm-a), var(--ml-hm-alm-b)); border: 1px solid var(--ml-hm-gold-faint);
+  display: flex; flex-direction: column; gap: 16px; box-shadow: 0 18px 40px var(--ml-hm-shadow);
+}
+.ml-hm-alm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ml-hm-alm-head .ml-hm-kicker { width: 100%; }
+.ml-hm-alm-day { font-family: var(--ml-font-serif); font-size: 28px; line-height: 36px; color: var(--ml-ink); }
+.ml-hm-alm-gz { font-size: 14px; color: var(--ml-hm-hint); }
+.ml-hm-alm-luck { font-size: 12px; padding: 3px 10px; border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-hm-chip-line); color: var(--ml-hm-gold); }
+.ml-hm-alm-luck[data-luck="黑道"] { color: var(--ml-hm-hint); border-color: var(--ml-hm-mcard-line); }
+.ml-hm-alm-yj { display: flex; flex-direction: column; gap: 10px; }
+.ml-hm-alm-yj p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; line-height: 22px; color: var(--ml-ink); }
+.ml-hm-alm-tag {
+  width: 28px; height: 28px; flex-shrink: 0; border-radius: var(--ml-radius-pill); display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--ml-font-serif); font-weight: 700; color: var(--ml-hm-on-gold); background: linear-gradient(135deg, var(--ml-hm-gold-a), var(--ml-hm-gold-b));
+}
+.ml-hm-alm-tag[data-ji] { color: var(--ml-ink); background: none; border: 1px solid var(--ml-cinnabar-text); color: var(--ml-cinnabar-text); }
+.ml-hm-alm-yj em { font-style: normal; font-size: 13px; color: var(--ml-hm-hint); }
+.ml-hm-alm-yj .ml-hm-alm-src { display: block; font-size: 12px; line-height: 18px; color: var(--ml-hm-hint); }
+.ml-hm-alm-pos { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 14px; border-top: 1px solid var(--ml-hm-mcard-line); }
+.ml-hm-alm-pos div { display: flex; flex-direction: column; gap: 2px; }
+.ml-hm-alm-pos dt { font-size: 12px; color: var(--ml-hm-hint); }
+.ml-hm-alm-pos dd { margin: 0; font-size: 15px; color: var(--ml-hm-gold); font-family: var(--ml-font-serif); }
+
+/* ===== 上次問的事 ===== */
+.ml-hm-last {
+  margin-top: 20px; padding: 14px 16px; border-radius: 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+  text-decoration: none; border: 1px solid var(--ml-hm-mcard-line); background: var(--ml-hm-field-bg); color: var(--ml-ink);
+}
+.ml-hm-star .ml-hm-last { border-color: var(--ml-hm-mcard-line-star); }
+.ml-hm-last-k { grid-column: 1 / -1; font-size: 12px; color: var(--ml-hm-hint); }
+.ml-hm-last b, .ml-hm-last-v { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-hm-last b { font-size: 15px; font-weight: 700; }
+.ml-hm-last-v { font-size: 14px; color: var(--ml-hm-soft); }
+.ml-hm-last em { grid-column: 2; grid-row: 2 / 4; font-style: normal; font-size: 14px; color: var(--ml-hm-gold); }
+.ml-hm-star .ml-hm-last em { color: var(--ml-hm-star-gold); }
+
+@media (min-width: 720px) {
+  .ml-hm-alm { padding: 28px 32px; display: grid; grid-template-columns: 220px 1fr; gap: 18px 32px; }
+  .ml-hm-alm-head { flex-direction: column; align-items: flex-start; grid-row: span 2; }
+  .ml-hm-alm-day { font-size: 34px; line-height: 44px; }
+}
+@media (min-width: 1100px) {
+  .ml-hm-alm { margin-top: 32px; grid-template-columns: 240px 1fr 300px; align-items: center; }
+  .ml-hm-alm-head { grid-row: auto; }
+  .ml-hm-alm-pos { border-top: 0; padding-top: 0; padding-left: 28px; border-left: 1px solid var(--ml-hm-mcard-line); }
+}
+@media (hover: hover) {
+  .ml-hm-last { transition: transform .45s var(--ml-hm-ease), border-color .45s var(--ml-hm-ease); }
+  .ml-hm-last:hover { transform: translateY(-2px); border-color: var(--ml-hm-hover-line); }
+  .ml-hm-alm { transition: border-color .55s var(--ml-hm-ease); }
+  .ml-hm-alm:hover { border-color: var(--ml-hm-hover-line); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ml-hm-sky[data-side="ink"] .ml-hm-dust i { animation: ml-hm-rise var(--t) linear var(--w) infinite; }
+  .ml-hm-sky[data-side="ink"] .ml-hm-mist { animation: ml-hm-mist 16s ease-in-out infinite alternate; }
+}
+@keyframes ml-hm-rise { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 85% { opacity: .8; } 100% { opacity: 0; transform: translateY(-160px); } }
+@keyframes ml-hm-mist { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+
+/* ===== 插畫（12-01）：陸續登場的神明頭像、方法卡橫幅 ===== */
+.ml-hm-mav {
+  width: 46px; height: 46px; flex-shrink: 0; border-radius: var(--ml-radius-pill); object-fit: cover; box-sizing: content-box;
+  border: 1px solid var(--ml-hm-glyph-line);
+}
+.ml-hm-mcard { overflow: hidden; }
+.ml-hm-mimg { display: block; margin: -18px -16px 8px; width: calc(100% + 32px); height: 92px; overflow: hidden; position: relative; }
+.ml-hm-mimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ml-hm-mimg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-b)); }
+.ml-hm-star .ml-hm-mimg::after { background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-star-b)); }
+.ml-hm-mcard[aria-disabled] .ml-hm-mimg img { opacity: .55; }
+@media (min-width: 720px) { .ml-hm-mimg { height: 104px; } }
+@media (hover: hover) {
+  .ml-hm-mimg img { transition: transform .6s var(--ml-hm-ease); }
+  .ml-hm-mcard:not([aria-disabled]):hover .ml-hm-mimg img { transform: scale(1.06); }
+}

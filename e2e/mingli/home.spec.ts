@@ -177,3 +177,30 @@ test('大標題換行平均分配（text-wrap: balance），最後一行不會�
   await page.goto(`${BASE}#/privacy`)
   expect(await wrap('.ml-page-title')).toContain('balance')
 })
+
+test('東方今日黃曆：宜、忌、財神喜神方位、沖煞都有，而且是繁體', async ({ page }) => {
+  const alm = page.getByTestId('ml-home-almanac')
+  await expect(alm).toBeVisible()
+  await expect(alm).toContainText('宜')
+  await expect(alm).toContainText('忌')
+  await expect(alm).toContainText('財神')
+  await expect(alm).toContainText('喜神')
+  await expect(alm).toContainText(/沖.・煞./)
+  await expect(alm).toContainText(/.年 ..月 ..日/)
+  expect(await alm.innerText()).not.toMatch(/[开纳东财门动龙黄]/)
+})
+
+test('上次問的事：沒有紀錄不顯示；有紀錄顯示最新一筆，點了到紀錄頁', async ({ page }) => {
+  await expect(page.getByTestId('ml-home-last')).toHaveCount(0)
+  const rec = (id: string, at: number, question: string) => ({ id, kind: 'tarot', at, question, title: '權杖六 正位', level: '吉', tone: 'good', facts: {}, reading: null, verdict: `${question}的結論`, followups: [] })
+  await page.evaluate(async (list) => {
+    await new Promise((ok) => { const q = indexedDB.open('keyval-store'); q.onsuccess = () => { const tx = q.result.transaction('keyval', 'readwrite'); tx.objectStore('keyval').put(list, 'ml-records'); tx.oncomplete = ok } })
+  }, [rec('a', Date.now() - 3 * 86400000, '舊的問題'), rec('b', Date.now() - 60000, '新的問題')])
+  await page.reload()
+  const last = page.getByTestId('ml-home-last')
+  await expect(last).toContainText('上次問的事・今天・塔羅')
+  await expect(last).toContainText('新的問題')
+  await expect(last).toContainText('新的問題的結論')
+  await last.click()
+  await expect(page).toHaveURL(/#\/records$/)
+})
