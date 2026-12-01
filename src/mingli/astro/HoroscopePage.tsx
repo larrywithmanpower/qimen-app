@@ -11,9 +11,16 @@ const isSign = (s: string | null): s is SignId => !!s && (SIGN_IDS as readonly s
 
 export default function HoroscopePage({ params }: { params: URLSearchParams }) {
   const [sign, setSign] = useState<SignId>(() => { const s = params.get('sign'); return isSign(s) ? s : 'aries' })
-  // 開頁那一刻的台灣日期；跨午夜不換，重新整理才換
-  const [sky] = useState(() => skyOf())
+  const [sky, setSky] = useState(() => skyOf())
   useEffect(() => { setRealm('west') }, [])
+  // 網頁開著跨過台灣午夜：切回這個分頁、或每分鐘檢查一次，日期變了就換成今天的
+  useEffect(() => {
+    const check = () => setSky((old) => { const now = skyOf(); return now.date === old.date ? old : now })
+    const onVis = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onVis)
+    const t = setInterval(check, 60_000)
+    return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(t) }
+  }, [])
 
   const house = moonHouseFor(sign, sky)
   const card = DAILY_MOON_HOUSE[house]

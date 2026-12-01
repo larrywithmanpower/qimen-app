@@ -8,7 +8,7 @@ export interface NatalBirth { date: string; time: string | null; cityId: string 
 
 const ok = (v: unknown): v is NatalBirth => {
   const b = v as NatalBirth | undefined
-  return !!b && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && (b.time === null || /^\d{2}:\d{2}$/.test(b.time)) && typeof b.cityId === 'string'
+  return !!b && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && (b.time === null || /^\d{2}:\d{2}$/.test(b.time)) && typeof b.cityId === 'string' && !!cityById(b.cityId)
 }
 export async function loadNatal(): Promise<NatalBirth | null> {
   try { const v = await get(NATAL_KEY); return ok(v) ? v : null } catch { return null }

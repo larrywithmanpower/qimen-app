@@ -114,7 +114,8 @@ describe('南半球與不知道出生時間', () => {
     expect(c.planets.every((p) => p.house === null)).toBe(true)
     expect(c.aspects.some((a) => a.a === 'asc' || a.b === 'asc' || a.a === 'mc' || a.b === 'mc')).toBe(false)
     expect(c.utc.toISOString()).toBe('1990-01-15T01:00:00.000Z')
-    // 太陽一天只走 1°，星座不變
+    // 1990-01-15 不是換星座的日子：太陽整天都在摩羯
+    expect(c.signRange.sun).toBeUndefined()
     expect(c.planets[0].sign).toBe('摩羯')
     const [a, b] = c.moonRange!
     expect(((b.lon - a.lon + 360) % 360)).toBeGreaterThan(11)

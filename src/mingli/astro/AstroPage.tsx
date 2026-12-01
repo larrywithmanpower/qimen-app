@@ -7,7 +7,7 @@ import { setRealm } from '../ui/fx'
 import DatePicker from '../ui/DatePicker'
 import ChartWheel from './ChartWheel'
 import { PLANET_GLYPH } from './wheel'
-import { SIGNS } from './engine'
+import { SIGNS, type NatalChart, type PlanetPos } from './engine'
 import { SIGN_IDS } from './daily'
 import { CITIES, cityById } from './cities'
 import { natalReading, degText } from './reading'
@@ -31,6 +31,18 @@ function birthFromParams(p: URLSearchParams): NatalBirth | null {
   if (!d || !validDate(d) || !c || !cityById(c)) return null
   if (t === 'unknown') return { date: d, time: null, cityId: c }
   return t && validTime(t) ? { date: d, time: t, cityId: c } : null
+}
+
+// 不知道出生時間、剛好那天換星座 → 兩個都寫；月亮不知道時間不寫度數（一天走 13°）
+function signText(c: NatalChart, p: PlanetPos) {
+  const r = c.signRange[p.id as keyof NatalChart['signRange']]
+  return r ? `${r[0].sign}／${r[1].sign}` : `${p.sign}座`
+}
+function posText(c: NatalChart, p: PlanetPos) {
+  const r = c.signRange[p.id as keyof NatalChart['signRange']]
+  if (r) return `${r[0].sign}座或${r[1].sign}座（看出生時間）`
+  if (p.id === 'moon' && !c.timeKnown && c.moonRange) return `${p.sign}座 ${c.moonRange[0].deg}°～${c.moonRange[1].deg}°`
+  return degText(p)
 }
 
 export default function AstroPage({ params }: { params: URLSearchParams }) {
@@ -124,8 +136,8 @@ function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () 
       </div>
 
       <div className="ml-astro-big" data-testid="ml-astro-big3">
-        <div><span>太陽</span><b>{by.sun.sign}座</b></div>
-        <div><span>月亮</span><b>{chart.moonRange && chart.moonRange[0].sign !== chart.moonRange[1].sign ? `${chart.moonRange[0].sign}／${chart.moonRange[1].sign}` : `${by.moon.sign}座`}</b></div>
+        <div><span>太陽</span><b>{signText(chart, by.sun)}</b></div>
+        <div><span>月亮</span><b>{signText(chart, by.moon)}</b></div>
         <div><span>上升</span><b data-testid="ml-astro-asc">{chart.asc ? `${chart.asc.sign}座` : '要出生時間'}</b></div>
       </div>
 
@@ -137,7 +149,7 @@ function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () 
             {chart.planets.map((p) => (
               <tr key={p.id} data-testid={`ml-astro-row-${p.id}`}>
                 <th scope="row"><span className="ml-astro-glyph" aria-hidden="true">{PLANET_GLYPH[p.id]}{'︎'}</span>{p.name}</th>
-                <td>{degText(p)}{p.retro && <span className="ml-astro-retro">逆行</span>}</td>
+                <td>{posText(chart, p)}{p.retro && <span className="ml-astro-retro">逆行</span>}</td>
                 {chart.timeKnown && <td>第 {p.house} 宮</td>}
               </tr>
             ))}
@@ -168,7 +180,9 @@ function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () 
       <div className="ml-zactions">
         <button type="button" className="ml-ghost" data-testid="ml-astro-edit" onClick={onEdit}>改出生資料</button>
         <button type="button" className="ml-ghost" data-testid="ml-astro-remove" onClick={onRemove}>刪除這張星盤</button>
-        <a className="ml-ghost" href={`#/horoscope?sign=${SIGN_IDS[SIGNS.indexOf(by.sun.sign)]}`} data-testid="ml-astro-today">看{by.sun.sign}座今天的運勢</a>
+        {(chart.signRange.sun ? chart.signRange.sun.map((r) => r.sign) : [by.sun.sign]).map((sg) => (
+          <a key={sg} className="ml-ghost" href={`#/horoscope?sign=${SIGN_IDS[SIGNS.indexOf(sg)]}`} data-testid="ml-astro-today">看{sg}座今天的運勢</a>
+        ))}
       </div>
     </section>
   )
