@@ -1,6 +1,6 @@
 /* 首頁 v2（2026-11-30）：墨・東方／星・西方切換，照設計稿「星墨首頁改版稿」第 19 版
    手機 <720、平板 720～1099（照同風格延伸）、電腦 ≥1100（內容寬 1200） */
-.ml-hm { --seam: 120px; flex: 0 0 auto; animation: ml-hm-in .6s ease; }
+.ml-hm { --ml-hm-ease: cubic-bezier(.22, .61, .36, 1); --seam: 120px; flex: 0 0 auto; animation: ml-hm-in .6s ease; }
 @keyframes ml-hm-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ===== 背景：墨底、兩塊墨跡、星空 ===== */
@@ -223,21 +223,22 @@
 .ml-hm-star .ml-hm-ask { margin-top: 30px; }
 
 @media (hover: hover) {
+  .ml-hm-poster, .ml-hm-tcard { transition: transform .55s var(--ml-hm-ease), box-shadow .55s var(--ml-hm-ease); }
   .ml-hm-poster:hover, .ml-hm-tcard:hover { transform: translateY(-6px); box-shadow: 0 22px 44px var(--ml-hm-shadow), 0 0 0 1px var(--ml-hm-hover-line); }
   .ml-hm-poster:hover img, .ml-hm-tcard:hover img { animation-play-state: paused; }
-  .ml-hm-poster .ml-hm-shade, .ml-hm-tcard .ml-hm-shade { transition: opacity .3s; }
+  .ml-hm-poster .ml-hm-shade, .ml-hm-tcard .ml-hm-shade { transition: opacity .55s var(--ml-hm-ease); }
   .ml-hm-poster:hover .ml-hm-shade, .ml-hm-tcard:hover .ml-hm-shade { opacity: .8; }
   /* 今日一牌：牌轉正浮起來 */
-  .ml-hm-today { transition: border-color .3s; }
-  .ml-hm-today img { transition: transform .45s cubic-bezier(.2, .8, .3, 1.2); }
+  .ml-hm-today { transition: border-color .55s var(--ml-hm-ease); }
+  .ml-hm-today img { transition: transform .6s var(--ml-hm-ease); }
   .ml-hm-today:hover { border-color: var(--ml-hm-hover-line); }
-  .ml-hm-today:hover img { animation: none; transform: rotate(0) translateY(-10px) scale(1.05); }
+  .ml-hm-today:hover img { transform: rotate(0) translateY(-6px) scale(1.04); }
   /* 金色按鈕、字卡、方法卡：微微上浮 */
-  .ml-hm-cta, .ml-hm-pick, .ml-hm-chip, .ml-hm-mcard { transition: transform .25s, border-color .25s; }
+  .ml-hm-cta, .ml-hm-pick, .ml-hm-chip, .ml-hm-mcard { transition: transform .4s var(--ml-hm-ease), border-color .4s var(--ml-hm-ease); }
   .ml-hm-today:hover .ml-hm-cta, .ml-hm-poster:hover .ml-hm-cta, .ml-hm-pick:hover { transform: translateY(-2px); }
   .ml-hm-chip:hover, .ml-hm-mcard:not([aria-disabled]):hover { transform: translateY(-2px); }
   /* 星座頭像：放大一點 */
-  .ml-hm-z img { transition: transform .3s cubic-bezier(.2, .8, .3, 1.2); }
+  .ml-hm-z img { transition: transform .45s var(--ml-hm-ease); }
   .ml-hm-z:hover img { transform: scale(1.12); }
   .ml-hm-mcard:not([aria-disabled]):hover { border-color: var(--ml-hm-glyph-line); }
 }
@@ -362,7 +363,7 @@
   .ml-hm-z img { animation: ml-hm-pop .5s cubic-bezier(.2, .8, .3, 1.2) calc(.35s + var(--i) * 45ms) backwards; }
 }
 @keyframes ml-hm-twinkle { from { opacity: 1; } to { opacity: .3; } }
-@keyframes ml-hm-float { 0%, 100% { transform: rotate(5deg) translateY(0); } 50% { transform: rotate(3.5deg) translateY(-8px); } }
+@keyframes ml-hm-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 @keyframes ml-hm-sheen { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
 @keyframes ml-hm-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
 @keyframes ml-hm-pop { from { opacity: 0; transform: translateY(6px) scale(.85); } to { opacity: 1; transform: none; } }
