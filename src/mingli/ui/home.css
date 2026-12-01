@@ -22,10 +22,14 @@
 .ml-hm-sky[data-side="ink"] .ml-hm-blot-ink { transform: scale(var(--big)) rotate(40deg); transition: transform .95s cubic-bezier(.55, 0, .25, 1); }
 .ml-hm-sky[data-side="ink"] .ml-hm-glow-ink { opacity: 1; transition: opacity .6s ease .3s; }
 .ml-hm-sky[data-side="ink"] .ml-hm-glow-star, .ml-hm-sky[data-side="ink"] .ml-hm-stars i { opacity: 0; transition: opacity 0s linear .95s; }
-.ml-hm-sky[data-side="star"] .ml-hm-blot-star { transform: scale(var(--big)) rotate(-30deg); transition: transform .95s cubic-bezier(.55, 0, .25, 1); }
+.ml-hm-sky[data-side="star"] .ml-hm-blot-star { transform: scale(var(--big)) rotate(-30deg); transition: transform .95s cubic-bezier(.55, 0, .25, 1) .12s; }
+/* 墨跡前緣一圈亮星藍，比主墨跡早一步暈開、暈滿後淡掉（星藍跟墨黑太接近，沒有這圈看不出暈開） */
+.ml-hm-rim { background: var(--ml-hm-rim); }
+.ml-hm-sky[data-side="ink"] .ml-hm-rim { transform: scale(0); opacity: 1; transition: transform 0s linear .95s, opacity 0s linear .95s; }
+.ml-hm-sky[data-side="star"] .ml-hm-rim { transform: scale(var(--big)) rotate(-24deg); opacity: 0; transition: transform .95s cubic-bezier(.55, 0, .25, 1), opacity .45s ease .75s; }
 .ml-hm-sky[data-side="star"] .ml-hm-blot-ink { transform: scale(0); transition: none; }
 .ml-hm-sky[data-side="star"] .ml-hm-glow-ink { opacity: 0; transition: opacity .3s; }
-.ml-hm-sky[data-side="star"] .ml-hm-glow-star { opacity: 1; transition: opacity .6s ease .3s; }
+.ml-hm-sky[data-side="star"] .ml-hm-glow-star { opacity: 1; transition: opacity .6s ease .15s; }
 .ml-hm-sky[data-side="star"] .ml-hm-stars i { opacity: 1; transition: opacity .6s ease var(--d); }
 .ml-hm-sky[data-still] *, .ml-hm-sky[data-still] .ml-hm-stars i { transition: none !important; }
 
@@ -54,7 +58,8 @@
 .ml-hm-track {
   display: flex; align-items: flex-start; width: 100vw;
 }
-.ml-hm-track[data-moving] { width: calc(200vw + var(--seam)); transition: transform .8s cubic-bezier(.7, 0, .2, 1); }
+.ml-hm-track[data-moving] { width: calc(200vw + var(--seam)); }
+.ml-hm-track[data-anim] { transition: transform .8s cubic-bezier(.7, 0, .2, 1); }
 .ml-hm-track[data-moving][data-pos="star"] { transform: translateX(calc(-100vw - var(--seam))); }
 .ml-hm-pg {
   flex: 0 0 100vw; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column;
@@ -200,10 +205,9 @@
 }
 .ml-hm-zgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 4px; }
 .ml-hm-z { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ml-hm-star-body); }
-.ml-hm-z i {
-  font-style: normal; width: 44px; height: 44px; box-sizing: content-box; border-radius: var(--ml-radius-pill);
-  border: 1px solid var(--ml-hm-z-line); background: var(--ml-hm-z-bg); display: flex; align-items: center; justify-content: center;
-  font-size: 20px; color: var(--ml-hm-moon-a); font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
+.ml-hm-z img {
+  width: 44px; height: 44px; box-sizing: content-box; border-radius: var(--ml-radius-pill); object-fit: cover;
+  border: 1px solid var(--ml-hm-z-line); background: var(--ml-hm-z-bg);
 }
 .ml-hm-tarot { margin-top: 36px; display: flex; flex-direction: column; gap: 12px; }
 .ml-hm-tarot .ml-hm-rail { margin-top: 0; }
@@ -219,7 +223,22 @@
 .ml-hm-star .ml-hm-ask { margin-top: 30px; }
 
 @media (hover: hover) {
-  .ml-hm-poster:hover, .ml-hm-tcard:hover { transform: translateY(-4px); }
+  .ml-hm-poster:hover, .ml-hm-tcard:hover { transform: translateY(-6px); box-shadow: 0 22px 44px var(--ml-hm-shadow), 0 0 0 1px var(--ml-hm-hover-line); }
+  .ml-hm-poster:hover img, .ml-hm-tcard:hover img { animation-play-state: paused; }
+  .ml-hm-poster .ml-hm-shade, .ml-hm-tcard .ml-hm-shade { transition: opacity .3s; }
+  .ml-hm-poster:hover .ml-hm-shade, .ml-hm-tcard:hover .ml-hm-shade { opacity: .8; }
+  /* 今日一牌：牌轉正浮起來 */
+  .ml-hm-today { transition: border-color .3s; }
+  .ml-hm-today img { transition: transform .45s cubic-bezier(.2, .8, .3, 1.2); }
+  .ml-hm-today:hover { border-color: var(--ml-hm-hover-line); }
+  .ml-hm-today:hover img { animation: none; transform: rotate(0) translateY(-10px) scale(1.05); }
+  /* 金色按鈕、字卡、方法卡：微微上浮 */
+  .ml-hm-cta, .ml-hm-pick, .ml-hm-chip, .ml-hm-mcard { transition: transform .25s, border-color .25s; }
+  .ml-hm-today:hover .ml-hm-cta, .ml-hm-poster:hover .ml-hm-cta, .ml-hm-pick:hover { transform: translateY(-2px); }
+  .ml-hm-chip:hover, .ml-hm-mcard:not([aria-disabled]):hover { transform: translateY(-2px); }
+  /* 星座頭像：放大一點 */
+  .ml-hm-z img { transition: transform .3s cubic-bezier(.2, .8, .3, 1.2); }
+  .ml-hm-z:hover img { transform: scale(1.12); }
   .ml-hm-mcard:not([aria-disabled]):hover { border-color: var(--ml-hm-glyph-line); }
 }
 
@@ -275,7 +294,7 @@
   .ml-hm-zbox { margin-top: 24px; padding: 28px; gap: 20px; border-radius: 24px; border: 1px solid var(--ml-hm-mcard-line-star); background: var(--ml-hm-zbox-bg); }
   .ml-hm-zgrid { gap: 18px 6px; }
   .ml-hm-z { font-size: 13px; gap: 8px; }
-  .ml-hm-z i { width: 52px; height: 52px; font-size: 22px; }
+  .ml-hm-z img { width: 52px; height: 52px; }
   .ml-hm-tarot { margin-top: 40px; gap: 16px; }
   .ml-hm-tgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
   .ml-hm-tcard { width: auto; height: 300px; border-radius: 20px; }
@@ -322,3 +341,28 @@
   .ml-hm-zbox { grid-column: span 5; margin-top: 0; height: 360px; box-sizing: border-box; }
   .ml-hm-tarot { margin-top: 40px; }
 }
+
+/* ===== 平常的動態（11-30 Boss：加一些、不要影響效能）
+   只動 transform／opacity，交給 GPU 合成、不重畫；減少動態效果時全部不跑 ===== */
+@media (prefers-reduced-motion: no-preference) {
+  /* 星星閃爍：三分之一的星星，亮起後才開始閃 */
+  .ml-hm-sky[data-side="star"] .ml-hm-stars i:nth-child(3n) { animation: ml-hm-twinkle 3.2s ease-in-out calc(1.6s + var(--d)) infinite alternate; }
+  .ml-hm-sky[data-side="star"] .ml-hm-stars i:nth-child(3n+1) { animation: ml-hm-twinkle 4.6s ease-in-out calc(2.2s + var(--d)) infinite alternate; }
+  /* 今日一牌：牌輕輕浮動，卡片上有光澤慢慢掃過 */
+  .ml-hm-today img { animation: ml-hm-float 5s ease-in-out infinite; }
+  .ml-hm-today::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, var(--ml-hm-sheen) 50%, transparent 65%);
+    transform: translateX(-100%); animation: ml-hm-sheen 7s ease-in-out 1.2s infinite;
+  }
+  /* 海報、塔羅卡：圖片慢慢推近 */
+  .ml-hm-poster img, .ml-hm-tcard img { animation: ml-hm-drift 18s ease-in-out infinite alternate; }
+  .ml-hm-poster + .ml-hm-poster img, .ml-hm-tcard + .ml-hm-tcard img { animation-delay: -6s; }
+  /* 星座頭像：切到星時依序浮現 */
+  .ml-hm-z img { animation: ml-hm-pop .5s cubic-bezier(.2, .8, .3, 1.2) calc(.35s + var(--i) * 45ms) backwards; }
+}
+@keyframes ml-hm-twinkle { from { opacity: 1; } to { opacity: .3; } }
+@keyframes ml-hm-float { 0%, 100% { transform: rotate(5deg) translateY(0); } 50% { transform: rotate(3.5deg) translateY(-8px); } }
+@keyframes ml-hm-sheen { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
+@keyframes ml-hm-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
+@keyframes ml-hm-pop { from { opacity: 0; transform: translateY(6px) scale(.85); } to { opacity: 1; transform: none; } }

@@ -50,12 +50,13 @@ const COMING = [
 ]
 
 const TAROT_CARDS = [
-  { title: '他還喜歡我嗎？', sub: '三張牌・你、他、你們', question: '他現在對我是什麼想法？', img: '/mingli/home/tarot-night.webp', pos: 'center 25%' },
-  { title: '隨手抽一張', sub: '三張牌・給現在的你', question: '最近我最該注意的是什麼？', img: '/mingli/tarot-star/back.webp', pos: 'center 40%' },
-  { title: '跟身邊的人怎麼相處？', sub: '三張牌・關係', question: '我跟身邊的人，關係要怎麼調整？', img: '/mingli/home/tarot-night.webp', pos: 'right 70%' },
+  { title: '他還喜歡我嗎？', sub: '三張牌・你、他、你們', question: '他現在對我是什麼想法？', img: '/mingli/tarot-star/major-06.webp', pos: 'center 28%' },
+  { title: '隨手抽一張', sub: '三張牌・給現在的你', question: '最近我最該注意的是什麼？', img: '/mingli/tarot-star/major-17.webp', pos: 'center 30%' },
+  { title: '跟身邊的人怎麼相處？', sub: '三張牌・關係', question: '我跟身邊的人，關係要怎麼調整？', img: '/mingli/tarot-star/cups-03.webp', pos: 'center 30%' },
 ]
 
-const ZODIAC = ['♈︎牡羊', '♉︎金牛', '♊︎雙子', '♋︎巨蟹', '♌︎獅子', '♍︎處女', '♎︎天秤', '♏︎天蠍', '♐︎射手', '♑︎摩羯', '♒︎水瓶', '♓︎雙魚']
+// 12 星座擬人頭像（11-30 Boss 定稿，原圖在 tmp-art/zodiac/）
+const ZODIAC = [['aries', '牡羊'], ['taurus', '金牛'], ['gemini', '雙子'], ['cancer', '巨蟹'], ['leo', '獅子'], ['virgo', '處女'], ['libra', '天秤'], ['scorpio', '天蠍'], ['sagittarius', '射手'], ['capricorn', '摩羯'], ['aquarius', '水瓶'], ['pisces', '雙魚']]
 
 // 星空的星點：固定亂數，每次打開位置一樣
 const STARS = Array.from({ length: 64 }, (_, i) => {
@@ -68,6 +69,7 @@ function SideSky({ side, origin, still }: { side: Side; origin: { x: number; y: 
   const style = { '--ox': `${origin.x}px`, '--oy': `${origin.y}px`, '--big': origin.big } as CSSProperties
   return (
     <div className="ml-hm-sky" data-side={side} data-still={still || undefined} style={style} aria-hidden="true">
+      <span className="ml-hm-blot ml-hm-rim" />
       <span className="ml-hm-blot ml-hm-blot-star" />
       <span className="ml-hm-glow-star" />
       <span className="ml-hm-stars">
@@ -86,6 +88,8 @@ export default function Home() {
   // 平常只放目前那一面；切換時兩面都放上去、從原本那面滑到新的那面，跑完再拿掉另一面
   const [pos, setPos] = useState<Side>(side)
   const [moving, setMoving] = useState(false)
+  // 兩面先停在原本那面（不開動畫），下一格才打開動畫滑過去；否則西切東會直接跳過去
+  const [anim, setAnim] = useState(false)
   const [still, setStill] = useState(true)
   const [origin, setOrigin] = useState({ x: 0, y: 0, big: 40 })
   const [question, setQuestion] = useState(session.question)
@@ -125,13 +129,14 @@ export default function Home() {
     if (el) setOrigin(originOf(el))
     setStill(false)
     setMoving(true)
+    setAnim(false)
     setSide(next)
     saveSide(next)
     setSoon(null)
     // 先讓兩面都排好、停在原本那面，下一格才開始滑
-    requestAnimationFrame(() => requestAnimationFrame(() => setPos(next)))
+    requestAnimationFrame(() => requestAnimationFrame(() => { setAnim(true); setPos(next) }))
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setMoving(false), 950)
+    timer.current = window.setTimeout(() => { setMoving(false); setAnim(false) }, 950)
   }
 
   const fill = (w: Worry) => {
@@ -216,7 +221,7 @@ export default function Home() {
       </div>
 
       <div className="ml-hm-vp">
-        <div className="ml-hm-track" data-pos={pos} data-moving={moving || undefined}>
+        <div className="ml-hm-track" data-pos={pos} data-moving={moving || undefined} data-anim={anim || undefined}>
           <section {...pageProps('ink')}>
             <span className="ml-hm-kicker">神明主題報告・免費</span>
             <div className="ml-hm-rail ml-hm-hero" data-ml-marquee onScroll={(e) => {
@@ -281,8 +286,8 @@ export default function Home() {
               <section className="ml-hm-zbox" aria-label="星座運勢">
                 <h2 className="ml-hm-sh">星座運勢<span className="ml-hm-next">下一版</span></h2>
                 <div className="ml-hm-zgrid">
-                  {ZODIAC.map((z) => (
-                    <span key={z} className="ml-hm-z"><i aria-hidden="true">{z.slice(0, 2)}</i>{z.slice(2)}</span>
+                  {ZODIAC.map((z, i) => (
+                    <span key={z[0]} className="ml-hm-z" style={{ '--i': i } as CSSProperties}><img src={`/mingli/zodiac/${z[0]}.webp`} alt="" loading="lazy" />{z[1]}</span>
                   ))}
                 </div>
               </section>

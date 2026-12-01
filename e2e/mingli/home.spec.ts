@@ -145,9 +145,22 @@ test('一般動態：墨跡約 0.95 秒、內容左右滑 0.8 秒', async ({ pag
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await toStar(page)
   expect(await page.locator('.ml-hm-blot-star').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0.95s')
-  expect(await page.locator('.ml-hm-track').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0.8s')
+  await expect.poll(() => page.locator('.ml-hm-track').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0.8s')
   // 滑完拿掉另一面、不留滑動
   await expect(page.locator('.ml-hm-track')).not.toHaveAttribute('data-moving')
+})
+
+test('西切東也有滑動：先停在星那面，再往右滑回墨', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await toStar(page)
+  await expect(page.locator('.ml-hm-track')).not.toHaveAttribute('data-moving')
+  await page.getByTestId('ml-side-ink').click()
+  const xs: number[] = []
+  for (let i = 0; i < 8; i++) { xs.push(await page.locator('.ml-hm-track').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41)); await page.waitForTimeout(90) }
+  // 一開始在星那面（往左推了一整個畫面寬），之後一路往右回到 0
+  expect(xs[0]).toBeLessThan(-300)
+  expect(xs[xs.length - 1]).toBeGreaterThan(xs[0] + 300)
+  expect(xs.some((x) => x < -10 && x > xs[0] + 10)).toBe(true)
 })
 
 test('舊網址 #/qimen 與未知網址一律導回首頁', async ({ page }) => {
