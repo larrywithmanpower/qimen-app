@@ -1,0 +1,213 @@
+// 八字的後端：請求檢查、選卡、prompt、盤面核對。盤面用前端真的排盤與判斷程式組出來（虛構生辰）
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { buildBazi } from '../../src/mingli/bazi/engine';
+import { TOPICS, TOPIC_QUESTION, baziFacts, baziTone } from '../../src/mingli/bazi/aiFacts';
+import { plainOf } from '../../src/mingli/bazi/plain';
+import { validateAiReading, validateFollowup } from '../../src/mingli/ai';
+import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
+import { parseCardsText } from './cards-text.js';
+import { chartProblems } from './consistency.js';
+import { FOLLOWUP_SCHEMA_SIMPLE, buildUserMessage, followupSchema, followupSystemPrompt } from './prompt.js';
+import { checkReading, validateRequest } from './validate.js';
+
+const db = loadCards();
+const selectCards = (kind, facts) => select(kind, facts, undefined, db);
+const YEAR = { stem: '丙', branch: '午' }; // 2026
+function factsOf(date, time, gender, topic = '個性', step) {
+  const chart = buildBazi({ date, time, timeIndex: null, gender });
+  const now = chart.luck.findIndex((s) => s.year <= 2026 && 2026 < s.year + 10);
+  const i = step ?? now;
+  return { chart, facts: baziFacts(chart, plainOf(chart), topic, i < 0 ? undefined : chart.luck[i], YEAR) };
+}
+// 1941～2004 平均抽，每 9 張有一張不知道時辰
+const CHARTS = Array.from({ length: 200 }, (_, n) => {
+  const d = new Date(Date.UTC(1941, 0, 1) + n * 117 * 864e5).toISOString().slice(0, 10);
+  return [d, n % 9 === 8 ? null : `${String((n * 7) % 24).padStart(2, '0')}:30`, n % 2 ? '男' : '女'];
+});
+const request = (facts, over = {}) => ({ kind: 'bazi', question: TOPIC_QUESTION[facts.topic], facts, tone: baziTone(facts), ...over });
+
+describe('送出去的資料', () => {
+  it('200 張盤 × 5 主題都通過請求檢查', () => {
+    for (const [d, t, g] of CHARTS) for (const topic of TOPICS) {
+      const { facts } = factsOf(d, t, g, topic);
+      expect(validateRequest(request(facts))).toBeNull();
+      expect(validateRequest(request(facts, { mode: 'followup', question: '那我該怎麼做？', history: [{ q: '我', a: '你' }] }))).toBeNull();
+    }
+  });
+  it('沒有生日、時辰、農曆、歲數、年份，也沒有四柱干支', () => {
+    for (const [d, t, g] of CHARTS) {
+      const { chart, facts } = factsOf(d, t, g);
+      const text = JSON.stringify(request(facts));
+      expect(text).not.toMatch(/\d{2,}|:\d\d|農曆|時辰原文|gender|birth/);
+      const { luck, year, ...rest } = facts;
+      expect(luck === undefined || luck.ganzhi.length === 2).toBe(true);
+      expect(year.ganzhi).toBe('丙午');
+      const body = JSON.stringify(rest);
+      for (const p of chart.pillars) expect(body).not.toContain(p.stem + p.branch);
+      expect(facts.pillars.every((p) => Object.keys(p).join() === 'pillar,stemGod,branchGod')).toBe(true);
+    }
+  });
+  it('語氣只有吉、平，不送凶', () => {
+    expect(new Set(CHARTS.map(([d, t, g]) => baziTone(factsOf(d, t, g).facts)))).toEqual(new Set(['吉', '平']));
+  });
+});
+
+describe('知識卡', () => {
+  const TOPIC_KEYS = new Set(['topic', 'leadGroup']);
+  it('卡片檔讀得進來，每張條件都是認得的名稱', () => {
+    expect(db.bazi.length).toBeGreaterThan(100);
+    expect(new Set(db.bazi.map((c) => c.id)).size).toBe(db.bazi.length);
+  });
+  it('格式寫錯會紅燈並指出第幾行', () => {
+    const raw = readFileSync(new URL('./cards/bazi.txt', import.meta.url), 'utf8');
+    expect(() => parseCardsText(raw.replace('條件：日主=甲', '條件：天干=甲'), 'bazi')).toThrow(/第 \d+ 行：條件「天干」不認得/);
+    expect(() => parseCardsText(raw.replace('\n內容：', '\n內文：'), 'bazi')).toThrow(/第 \d+ 行/);
+  });
+  it.each(TOPICS)('主題「%s」10 張盤：只有這個主題的卡或共用卡，而且一定有主題卡', (topic) => {
+    for (const [d, t, g] of CHARTS.filter((_, i) => i % 20 === 0)) {
+      const cards = selectCards('bazi', factsOf(d, t, g, topic).facts);
+      expect(cards.filter((c) => c.when.topic === topic).length).toBeGreaterThan(0);
+      expect(cards.filter((c) => c.when.topic !== undefined && c.when.topic !== topic)).toEqual([]);
+    }
+  });
+  it('同一張盤換主題：主題卡不同，共用卡一樣', () => {
+    for (const [d, t, g] of CHARTS.filter((_, i) => i % 20 === 0)) {
+      const sets = TOPICS.map((topic) => selectCards('bazi', factsOf(d, t, g, topic).facts));
+      const pick = (cards, own) => cards.filter((c) => Object.keys(c.when).some((k) => TOPIC_KEYS.has(k)) === own).map((c) => c.id).join();
+      expect(new Set(sets.map((s) => pick(s, true))).size).toBe(TOPICS.length);
+      expect(new Set(sets.map((s) => pick(s, false))).size).toBe(1);
+    }
+  });
+  it('全部的盤：選到的卡每個條件都跟盤面相符、不重複、不超過上限', () => {
+    for (const [d, t, g] of CHARTS) for (const topic of TOPICS) {
+      const { facts: f } = factsOf(d, t, g, topic);
+      const cards = selectCards('bazi', f);
+      expect(cards.length).toBeLessThanOrEqual(MAX_BAZI_CARDS);
+      expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length);
+      const run = f.luck ?? f.year;
+      const have = {
+        dayStem: [f.dayMaster.stem], pattern: [f.pattern.name], patternStatus: [f.pattern.status], strength: [f.strength.base], strengthCertainty: [f.strength.certainty], tiaohou: [f.climate],
+        likeElement: [f.liking.use], luckGod: [run.stemGod, run.branchGod], luckLevel: [run.level], topic: [f.topic], leadGroup: [f.leadGroup], flag: f.flags,
+      };
+      for (const c of cards) for (const [k, v] of Object.entries(c.when)) {
+        if (k === 'god') expect(f.gods[v]).toBe(c.when.amount);
+        else if (k !== 'amount') expect(have[k]).toContain(v);
+      }
+    }
+  });
+  it('卡片寫的每個條件值，程式都真的會算出來（沒有一張卡永遠選不到）', () => {
+    const got = new Set();
+    for (let n = 0; n < 4000; n++) {
+      const d = new Date(Date.UTC(1940, 0, 1) + n * 7 * 864e5).toISOString().slice(0, 10);
+      const { facts } = factsOf(d, `${String((n * 7) % 24).padStart(2, '0')}:30`, n % 2 ? '男' : '女', TOPICS[n % 5], n % 9);
+      for (const c of selectCards('bazi', facts)) got.add(c.id);
+    }
+    expect(db.bazi.map((c) => c.id).filter((id) => !got.has(id))).toEqual([]);
+  });
+  it('標示可以同時好幾個，每個都選得到；把握低才給把握卡', () => {
+    const { facts } = factsOf('1990-05-15', '08:30', '女');
+    const ids = (f) => selectCards('bazi', f).map((c) => c.id);
+    expect(ids({ ...facts, gods: {}, flags: ['印重身輕', '一方秀氣', '祿刃用官'] }).filter((i) => i.startsWith('B標'))).toEqual(['B標-印重身輕', 'B標-一方秀氣', 'B標-祿刃用官']);
+    expect(ids({ ...facts, flags: [] }).filter((i) => i.startsWith('B標'))).toEqual([]);
+    expect(ids(facts)).toContain('B握-低');
+    expect(ids({ ...facts, strength: { ...facts.strength, certainty: '高' } })).not.toContain('B握-低');
+  });
+  it('太多張時先砍十神「少」的卡，其他都留著', () => {
+    const { facts } = factsOf('1990-05-15', '08:30', '女');
+    const less = { ...facts, gods: Object.fromEntries(['比肩', '劫財', '食神', '傷官', '偏財', '正財', '七殺', '正官', '偏印', '正印'].map((g, i) => [g, i < 2 ? '多' : '少'])) };
+    const cards = selectCards('bazi', less);
+    expect(cards.length).toBe(MAX_BAZI_CARDS);
+    expect(cards.filter((c) => c.when.amount === '多')).toHaveLength(2);
+    const other = (f) => selectCards('bazi', f).filter((c) => !c.when.god).map((c) => c.id);
+    expect(other(less)).toEqual(other({ ...facts, gods: {} }));
+  });
+});
+
+describe('prompt', () => {
+  const { facts } = factsOf('1990-05-15', '08:30', '女', '工作');
+  it('解讀：說明只改寫不判斷、把握低講兩種看法、喜忌當參考', () => {
+    const msg = buildUserMessage({ ...request(facts), cards: selectCards('bazi', facts) });
+    for (const w of ['不可以自己判斷', '兩種看法', '只當參考', '不寫大凶', '工作']) expect(msg).toContain(w);
+  });
+  it('追問：只有回答、查卡、婉拒，沒有換時間重排', () => {
+    expect(followupSchema('bazi')).toBe(FOLLOWUP_SCHEMA_SIMPLE);
+    const sys = followupSystemPrompt('bazi');
+    expect(sys).toContain('四柱八字');
+    expect(sys).not.toContain('recompute');
+  });
+});
+
+// ───────── 盤面核對 ─────────
+// 高：1984-02-10 之類由程式挑出的盤；低：設計稿範例（庚辰日、強弱把握低、七殺格、丁丑大運）
+const LOW = factsOf('1990-05-15', '08:30', '女').facts;
+const HIGH = CHARTS.map(([d, t, g]) => factsOf(d, t, g).facts).filter((f) => f.strength.certainty === '高' && f.luck && f.pattern.name && ['強', '弱'].includes(f.strength.base) && f.pillars.length === 4);
+const at = (f, k) => f.pillars.find((p) => p.pillar === k);
+const other = (list, not) => list.find((x) => !not.includes(x));
+const GODS = ['比肩', '劫財', '食神', '傷官', '偏財', '正財', '七殺', '正官', '偏印', '正印'];
+
+const goodHigh = (f) => [
+  `你是${f.dayMaster.stem}${f.dayMaster.element}，日主${f.dayMaster.element === '火' ? '像一把火' : '有自己的步調'}。月柱是${at(f, '月').stemGod}，月支主氣是${at(f, '月').branchGod}，${at(f, '年').stemGod}在年柱。`,
+  `整體力量偏${f.strength.base}，取${f.pattern.name}格。`,
+  `這步${f.luck.ganzhi}大運走${f.luck.stemGod}，今年丙午，逢${f.year.stemGod}，可以參考的方向是${f.liking.use ?? '放慢腳步'}。`,
+].join('\n');
+
+describe('盤面核對：正確的不誤報', () => {
+  const GOOD = [
+    ...HIGH.slice(0, 5).map((f) => [f, goodHigh(f)]),
+    [LOW, '日主是庚金。強弱接近中和，兩種看法都有：偏強的看法看到天干有同伴幫忙，偏弱的看法看到月份不幫忙。'],
+    [LOW, '有人認為你偏強，也有人認為你偏弱，兩種看法都有。月支坐七殺（壓力和挑戰），所以取七殺格。'],
+    [LOW, '日支是偏印（獨特的想法），年柱天干是比肩。這十年走丁丑大運，正官和正印一起來，步調可以放慢。'],
+    [LOW, '丁丑大運裡，今年丙午是七殺，壓力會多一點，先把事情排順序。你有強項，也有弱點，不用一次扛完。'],
+    [LOW, '不管你偏強還是偏弱，先挑一件事開口請人幫忙。喜忌只當參考：水是可以參考的方向。流年丙午。'],
+  ];
+  it('10 份', () => expect(GOOD).toHaveLength(10));
+  it.each(GOOD.map(([f, t], i) => [i + 1, f, t]))('第 %i 份', (_i, f, t) => {
+    expect(chartProblems('bazi', f, t)).toEqual([]);
+  });
+});
+
+describe('盤面核對：故意寫錯的全部抓到', () => {
+  const h = HIGH[0], flip = h.strength.base === '強' ? '弱' : '強', month = at(h, '月');
+  const wrong = other(GODS, [month.stemGod, month.branchGod]);
+  const BAD = [
+    ['柱位', LOW, '七殺在時柱，晚一點才發揮'],
+    ['柱位', LOW, '偏印落在月支，學得快'],
+    ['柱位', h, `${wrong}在月柱`],
+    ['十神', LOW, '月支主氣是正官，做事守規矩'],
+    ['十神', LOW, '年柱天干是正財'],
+    ['十神', h, `月柱是${wrong}，影響工作`],
+    ['日主', LOW, '日主是辛金，心思細'],
+    ['日主', LOW, '你的日主屬木，往上長'],
+    ['日主', LOW, '你是庚木，直接'],
+    ['強弱', h, `你的命格偏${flip}`],
+    ['強弱', h, `整體力量${flip}，要調整步調`],
+    ['強弱（把握低寫成肯定）', LOW, '你身強，撐得住'],
+    ['強弱（把握低寫成肯定）', LOW, '日主偏弱，需要幫手。這張盤有兩種看法。'],
+    ['格局', LOW, '取正官格，適合守規矩的地方'],
+    ['格局', h, `這是${other(GODS.slice(2), [h.pattern.name])}格`],
+    ['大運', LOW, '這步丙子大運壓力大'],
+    ['大運', LOW, '大運走到戊寅'],
+    ['流年', LOW, '今年丁未，慢慢來'],
+  ];
+  it('至少 15 份，每一類至少 2 份', () => {
+    expect(BAD.length).toBeGreaterThanOrEqual(15);
+    for (const k of ['柱位', '十神', '日主', '強弱', '格局', '大運']) expect(BAD.filter(([n]) => n.startsWith(k)).length).toBeGreaterThanOrEqual(2);
+  });
+  it.each(BAD)('%s：%#', (_k, f, t) => {
+    expect(chartProblems('bazi', f, t).length, t).toBeGreaterThan(0);
+    const cards = selectCards('bazi', f), ids = cards.map((c) => c.id);
+    const raw = (text, c) => ({ verdict: '先看一件事', tone: baziTone(f), risk: 'none', paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: c }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
+    // 後端：錯的退回、改成正確的收下；前端再擋一次，解讀和追問都一樣
+    expect(checkReading(raw(t, [ids[0]]), baziTone(f), cards, 'bazi', f).problem).toBe('chart');
+    const card = [{ id: ids[0], title: 'x', source: 'x' }];
+    expect(validateAiReading('bazi', f, baziTone(f), raw(t, card))).toBeNull();
+    expect(validateAiReading('bazi', f, baziTone(f), raw('慢慢來', card))).not.toBeNull();
+    expect(validateFollowup(f, { action: 'answer', text: t, basis: ['依據甲'], cards: card }, undefined, 'bazi')).toBeNull();
+  });
+  it('沒有時辰的盤講到時柱、格局不確定時講某某格，都抓到', () => {
+    const f = CHARTS.filter((c) => c[1] === null).map(([d, t, g]) => factsOf(d, t, g).facts)[0];
+    expect(chartProblems('bazi', f, '時柱是正官').length).toBe(1);
+    expect(chartProblems('bazi', { ...f, pattern: { name: null } }, '取正官格')).toEqual(['寫了「正官格」，盤上是格局還不能確定']);
+  });
+});

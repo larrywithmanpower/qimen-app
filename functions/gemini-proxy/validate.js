@@ -3,7 +3,7 @@ import { chartProblems } from './consistency.js';
 import { FOLLOWUP_ACTIONS, FOLLOWUP_FOCUSES } from './prompt.js';
 // 請求與回應的格式檢查（純函式）
 // combo＝梅花＋塔羅合併解讀（同一題各算一次，facts 裡各放一份）
-export const KINDS = ['tarot', 'meihua', 'ziwei', 'combo'];
+export const KINDS = ['tarot', 'meihua', 'ziwei', 'bazi', 'combo'];
 export const TONES = ['吉', '平', '凶'];
 // 紫微想看哪一段時間（本命＝一生）
 export const FOCUSES = ['natal', 'decadal', 'yearly', 'monthly', 'daily'];

@@ -11,6 +11,10 @@ export const CONDITION_KEYS = {
   tarot: { 牌: 'card', 正逆: 'orientation' },
   meihua: { 卦: 'hexagram', 爻: 'line', 八卦: 'trigram', 體用: 'relation' },
   ziwei: { 星: 'star', 宮: 'palace', 四化: 'mutagen', 運限: 'focus' },
+  bazi: {
+    日主: 'dayStem', 十神: 'god', 量: 'amount', 格局: 'pattern', 成敗: 'patternStatus', 強弱: 'strength', 調候: 'tiaohou', 喜用: 'likeElement',
+    運十神: 'luckGod', 運勢: 'luckLevel', 主題: 'topic', 主導: 'leadGroup', 把握: 'strengthCertainty', 標示: 'flag',
+  },
 };
 const NUMBER_KEYS = new Set(['line']);
 const FIELDS = { 條件: 'when', 出處: 'source', 內容: 'text' };
