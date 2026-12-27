@@ -57,7 +57,10 @@ describe('設計稿範例（女，1990-05-15 08:30）：稿上看得到的每一
       '2028 戊申 偏印 比肩', '2029 己酉 正印 劫財', '2030 庚戌 比肩 偏印', '2031 辛亥 劫財 食神', '2032 壬子 食神 傷官',
     ])
   })
-  it('農曆', () => { expect(c.lunarText).toBe('農曆四月廿一') })
+  it('農曆與換月的節', () => {
+    expect(c.lunarText).toBe('農曆四月廿一')
+    expect(c.monthJie).toBe('立夏')
+  })
 })
 
 describe('不知道幾點幾分、不知道時辰', () => {
@@ -145,6 +148,31 @@ it('全部名稱都是繁體（1900～2026 每 17 天取一天）', () => {
     const d = new Date(t).toISOString().slice(0, 10)
     expect(JSON.stringify(at(d, null, '男')), d).not.toMatch(simplified)
   }
+})
+
+// 換月說明「立夏後換巳月」：節名要跟月支對得上，連節氣交接那一分鐘前後都對
+describe('換月的節名跟月支一致', () => {
+  const JIE: Record<string, string> = { 寅: '立春', 卯: '驚蟄', 辰: '清明', 巳: '立夏', 午: '芒種', 未: '小暑', 申: '立秋', 酉: '白露', 戌: '寒露', 亥: '立冬', 子: '大雪', 丑: '小寒' }
+  it('30 案', () => {
+    for (const c of cases) {
+      const b = buildBazi({ date: c.date, time: c.time, timeIndex: null, gender: c.gender })
+      expect(b.monthJie, c.date).toBe(JIE[b.pillars[1].branch])
+    }
+  })
+  it('連續 400 天，十二個節都出現', () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 400; i++) {
+      const date = new Date(Date.UTC(1990, 0, 1 + i)).toISOString().slice(0, 10)
+      const b = buildBazi({ date, time: '12:00', timeIndex: null, gender: '男' })
+      expect(b.monthJie, date).toBe(JIE[b.pillars[1].branch])
+      seen.add(b.monthJie)
+    }
+    expect(seen.size).toBe(12)
+  })
+  it('1990 立春 10:14 前一分鐘是小寒、後一分鐘是立春', () => {
+    const at = (time: string) => buildBazi({ date: '1990-02-04', time, timeIndex: null, gender: '男' }).monthJie
+    expect([at('10:13'), at('10:15')]).toEqual(['小寒', '立春'])
+  })
 })
 
 // 30 案不會剛好用到每一格，這裡把口訣表每一格都跑到：連續 400 天 × 12 時辰，逐柱比對，並確認每格都出現過

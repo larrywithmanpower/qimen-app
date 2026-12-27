@@ -48,14 +48,16 @@ test('設計稿範例（女 1990-05-15 08:30）：命盤表每一格', async ({ 
   expect(await row(page, 'god')).toEqual(['比肩', '劫財', '日主', '比肩'])
   expect(await row(page, 'stem')).toEqual(['庚', '辛', '庚', '庚'])
   expect(await row(page, 'branch')).toEqual(['午', '巳', '辰', '辰'])
-  expect(await row(page, 'hidden')).toEqual(['丁 己', '丙 庚 戊', '戊 乙 癸', '戊 乙 癸'])
-  expect(await row(page, 'subgod')).toEqual(['正官 正印', '七殺 比肩 偏印', '偏印 正財 傷官', '偏印 正財 傷官'])
+  expect(await row(page, 'hidden')).toEqual(['丁正官 己正印', '丙七殺 庚比肩 戊偏印', '戊偏印 乙正財 癸傷官', '戊偏印 乙正財 癸傷官'])
+  expect(await page.getByTestId('ml-bz-table').locator('tbody th').allTextContents())
+    .toEqual(['主星', '天干', '地支', '藏干副星', '長生', '納音', '神煞', '刑沖合害'])
   expect(await row(page, 'stage')).toEqual(['沐浴', '長生', '養', '養'])
   expect(await row(page, 'nayin')).toEqual(['路旁土', '白蠟金', '白蠟金', '白蠟金'])
   expect(await row(page, 'stars')).toEqual(['—', '—', '魁罡 華蓋', '華蓋'])
   expect(await row(page, 'relations')).toEqual(['—', '—', '辰辰自刑', '辰辰自刑'])
   await expect(page.getByTestId('ml-bz-void')).toHaveText('空亡在申、酉，這張盤沒有碰到。')
   await expect(page.getByTestId('ml-bz-elements')).toHaveText(/木2火2土4金5水2/)
+  await expect(page.getByTestId('ml-bz-who')).toHaveText('女，國曆 1990 年 5 月 15 日 08:30（辰時）農曆四月廿一，立夏後換巳月')
   await expect(page.getByTestId('ml-bz-method')).toContainText('以出生地時鐘時間排盤')
   // 年柱在最右邊
   const x = await page.getByTestId('ml-bz-row-stem').locator('td').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left))
@@ -86,6 +88,55 @@ test('設計稿範例：大運 9 步、丁丑大運十年；點一步換那十�
   await expect(page.locator('[data-testid=ml-bz-year][data-now]')).toHaveCount(0)
 })
 
+test('手機：大運、流年一整排左右滑動，打開停在現在，點了換十年', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-06-01T12:00:00+08:00'))
+  await page.goto(SAMPLE)
+  const steps = page.getByTestId('ml-bz-step'), years = page.getByTestId('ml-bz-year')
+  await expect(steps).toHaveCount(9)
+  await expect(page.getByTestId('ml-bz-luck')).toContainText('左右滑動，點一步大運看那十年。歲數是虛歲')
+  // 格子中心離那一排中心多遠
+  const off = (id: string, i: number) => page.getByTestId(id).evaluate((box, k) => {
+    const b = box.getBoundingClientRect(), c = box.children[k].getBoundingClientRect()
+    return Math.abs(c.left + c.width / 2 - b.left - b.width / 2)
+  }, i)
+  const noPageScroll = async () => expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, scrollX])).toEqual([0, 0])
+  expect(await off('ml-bz-steps', 3)).toBeLessThan(2) // 34 歲丁丑
+  expect(await off('ml-bz-years', 3)).toBeLessThan(2) // 2026
+  await noPageScroll()
+  // 左右各露出一部分：隔兩格的那兩步在畫面裡只看得到一部分
+  for (const i of [1, 5]) {
+    const shown = await steps.nth(i).evaluate((e) => {
+      const b = e.parentElement!.getBoundingClientRect(), c = e.getBoundingClientRect()
+      return (Math.min(b.right, c.right) - Math.max(b.left, c.left)) / c.width
+    })
+    expect(shown).toBeGreaterThan(0.4)
+    expect(shown).toBeLessThan(0.9)
+  }
+  // 真的滑（滾輪橫向）到兩端：第一步在右、最後一步在左，都整格看得到
+  await steps.nth(3).hover()
+  await page.mouse.wheel(3000, 0)
+  await expect(steps.first()).toBeInViewport({ ratio: 1 })
+  await page.mouse.wheel(-3000, 0)
+  await expect(steps.last()).toBeInViewport({ ratio: 1 })
+  await noPageScroll()
+  // 點最後一步：換那十年、停到正中間，流年從第一年開始
+  await steps.last().click()
+  await expect(page.getByTestId('ml-bz-years-title')).toHaveText('壬申大運裡的十年')
+  await expect.poll(() => off('ml-bz-steps', 8)).toBeLessThan(2)
+  await expect(years.first()).toContainText('2073')
+  await expect.poll(() => off('ml-bz-years', 0)).toBeLessThan(2)
+  // 鍵盤：Tab 到隔壁步會自己捲進來，Enter 換十年；流年整排可聚焦、左右鍵捲動
+  await page.keyboard.press('Shift+Tab')
+  await expect(steps.nth(7)).toBeFocused()
+  await expect(steps.nth(7)).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('ml-bz-years-title')).toHaveText('癸酉大運裡的十年')
+  await page.getByTestId('ml-bz-years').focus()
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft')
+  await expect(years.last()).toBeInViewport({ ratio: 1 })
+  await noPageScroll()
+})
+
 test('從首頁進八字：填生辰 → 出盤 → 重整還在 → 清除', async ({ page }) => {
   await page.goto(BASE)
   await page.getByTestId('ml-go-bazi').click()
@@ -95,7 +146,7 @@ test('從首頁進八字：填生辰 → 出盤 → 重整還在 → 清除', as
   await page.getByTestId('ml-bz-time').fill('08:30')
   await page.getByTestId('ml-bz-gender-女').click()
   await page.getByTestId('ml-bz-make').click()
-  await expect(page.getByTestId('ml-bz-who')).toContainText('1990 年 5 月 15 日・08:30・女')
+  await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
   await page.reload()
   await expect(page.getByTestId('ml-bazi')).toHaveAttribute('data-phase', 'chart')
   await page.getByTestId('ml-bz-clear').click()
@@ -138,7 +189,7 @@ test('填一次生日，三種盤都排得出來：八字 → 紫微直接出盤
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
   // 再回八字、紫微，還是同一份
   await visit(page, '#/bazi')
-  await expect(page.getByTestId('ml-bz-who')).toContainText('08:30・女')
+  await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
 })
@@ -149,7 +200,7 @@ test('舊版只存過紫微（ml-birth）：紫微、八字直接出盤，舊資
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
   await visit(page, '#/bazi')
-  await expect(page.getByTestId('ml-bz-who')).toContainText('1990 年 5 月 15 日・辰時・女')
+  await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 辰時')
   await expect(page.getByTestId('ml-bz-table')).toBeVisible()
   expect(await row(page, 'branch')).toEqual(['午', '巳', '辰', '辰'])
   await visit(page, '#/me?v=astro')
@@ -169,7 +220,7 @@ test('舊版只存過星盤（ml-natal）：星盤直接出盤，八字、紫微
   await expect(page.getByTestId('ml-bz-time')).toHaveCount(0)
   await page.getByTestId('ml-bz-gender-女').click()
   await page.getByTestId('ml-bz-make').click()
-  await expect(page.getByTestId('ml-bz-who')).toContainText('08:30・女')
+  await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
   expect(await readKey(page, 'ml-natal')).toEqual(old)
@@ -223,6 +274,9 @@ for (const size of SIZES) {
         .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15)
         .map((e) => `${e.textContent} ${getComputedStyle(e).fontSize}`))
       expect(small, what).toEqual([])
+      // 標題離上方選單有留白，不貼著
+      const gap = await page.evaluate(() => document.querySelector('.ml-bazi .ml-z-sub')!.getBoundingClientRect().top - document.querySelector('.ml-header')!.getBoundingClientRect().bottom)
+      expect(gap, what).toBeGreaterThanOrEqual(24)
     }
     await visit(page, '#/bazi')
     for (const m of ['clock', 'hour', 'unknown']) {
@@ -232,6 +286,8 @@ for (const size of SIZES) {
     await visit(page, SAMPLE.slice(BASE.length))
     await expect(page.getByTestId('ml-bz-table')).toBeVisible()
     await check('命盤')
+    const px = await page.getByTestId('ml-bz-row-stem').locator('.ml-bz-char').first().evaluate((e) => getComputedStyle(e).fontSize)
+    expect(px).toBe(size.width < 720 ? '42px' : '60px')
     // 1940～2024 裡刑沖合害、神煞字最多的兩種（虛構生辰）
     for (const [d, t] of [['1944-01-25', '12:30'], ['1940-10-01', '20:30']]) {
       await visit(page, `#/bazi?d=${d}&t=${t}&g=女`)

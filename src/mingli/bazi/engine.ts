@@ -45,6 +45,7 @@ export interface BaziChart {
   voids: [string, string] // 日柱旬空
   elements: Record<Element, number> // 天干加全部藏干
   lunarText: string // 農曆四月廿一
+  monthJie: string // 這個月柱從哪個節開始（立夏）；排盤當下的上一個節
   forward: boolean // 大運順行
   startOffset: { years: number; months: number; days: number }
   luck: LuckStep[]
@@ -285,6 +286,7 @@ export function buildBazi(input: BaziInput): BaziChart {
   return {
     pillars, voids, elements,
     lunarText: `農曆${trad(lunar.getMonthInChinese())}月${lunar.getDayInChinese()}`,
+    monthJie: jieName(lunar.getPrevJie()),
     forward: yun.isForward(),
     startOffset: { years: yun.getStartYear(), months: yun.getStartMonth(), days: yun.getStartDay() },
     luck,

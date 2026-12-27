@@ -224,6 +224,14 @@
   "test": "src/mingli/storage"
  },
  {
+  "id": "B29",
+  "desc": "換月節名取成下一個節",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "monthJie: jieName(lunar.getPrevJie())",
+  "replace": "monthJie: jieName(lunar.getNextJie())",
+  "test": "src/mingli/bazi"
+ },
+ {
   "id": "BU1",
   "desc": "命盤表改成由左往右",
   "file": "src/mingli/bazi/BaziPage.tsx",
@@ -236,8 +244,8 @@
   "id": "BU2",
   "desc": "點大運不換那十年",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "onClick={() => setSel(i)}",
-  "replace": "onClick={() => setSel(sel)}",
+  "find": "onClick={() => { setSel(i); centerCell",
+  "replace": "onClick={() => { setSel(sel); centerCell",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
  },
@@ -292,6 +300,51 @@
   "file": "src/mingli/storage/birth.ts",
   "find": "NATAL_KEY = 'ml-natal'",
   "replace": "NATAL_KEY = 'ml-natal2'",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU9",
+  "desc": "手機打開時大運不停在現在那一步",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "centerCell(stepRow, Math.max(0, current), false)",
+  "replace": "centerCell(stepRow, 0, false)",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU10",
+  "desc": "手機打開時流年不停在今年",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "centerCell(yearRow, Math.max(0, step.years.findIndex((y) => y.year === now)), false)",
+  "replace": "centerCell(yearRow, 0, false)",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU11",
+  "desc": "手機大運不能左右滑",
+  "file": "src/mingli/bazi/bazi.css",
+  "find": "overflow-x: auto; overflow-y: hidden;",
+  "replace": "overflow: hidden;",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU12",
+  "desc": "換月的節名寫死",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "{chart.monthJie}後換",
+  "replace": "立春後換",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU13",
+  "desc": "副星全放同一個",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "<span className=\"ml-bz-sub\">{h.god}</span>",
+  "replace": "<span className=\"ml-bz-sub\">{p.hidden[0].god}</span>",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
  }

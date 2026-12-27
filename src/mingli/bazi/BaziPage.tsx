@@ -1,13 +1,13 @@
 // 四柱八字：命盤表＋大運流年。只排盤，不解讀、不叫 AI；生辰跟紫微、本命星盤共用一份
-import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { FormEvent, ReactNode, RefObject } from 'react'
 import '../ziwei/ui/ziwei.css'
 import './bazi.css'
-import { setRealm } from '../ui/fx'
+import { prefersReduced, setRealm } from '../ui/fx'
 import DatePicker from '../ui/DatePicker'
 import { BirthCarried, BirthChooser, OtherBirths } from '../ui/BirthKit'
 import { TIMES } from '../storage/times'
-import { choosePerson, clearPerson, isClock, loadPerson, mergePerson, personText, updatePerson, type Person, type PersonStore } from '../storage/birth'
+import { choosePerson, clearPerson, isClock, loadPerson, mergePerson, updatePerson, type Person, type PersonStore } from '../storage/birth'
 import type { Gender } from '../ziwei/engine'
 import { ELEMENTS, buildBazi, elementOf, flowYearAt, type BaziChart, type BaziInput, type FlowYear, type Pillar } from './engine'
 
@@ -49,16 +49,15 @@ const Char = ({ c }: { c: string }) => <span className="ml-bz-char" data-wx={WX[
 
 function PillarTable({ chart }: { chart: BaziChart }) {
   const stack = (list: ReactNode[]) => (list.length ? list.map((x, i) => <span className="ml-bz-item" key={i}>{x}</span>) : '—')
-  const rows: [string, string, (p: Pillar) => ReactNode][] = [
-    ['god', '十神', (p) => p.god],
+  const rows: [string, ReactNode, (p: Pillar) => ReactNode][] = [
+    ['god', '主星', (p) => p.god],
     ['stem', '天干', (p) => <Char c={p.stem} />],
     ['branch', '地支', (p) => <Char c={p.branch} />],
-    ['hidden', '藏干', (p) => stack(p.hidden.map((h) => <Char c={h.stem} />))],
-    ['subgod', '副星', (p) => stack(p.hidden.map((h) => h.god))],
+    ['hidden', <>藏干<br />副星</>, (p) => stack(p.hidden.map((h) => <><Char c={h.stem} /><span className="ml-bz-sub">{h.god}</span></>))],
     ['stage', '長生', (p) => p.stage],
     ['nayin', '納音', (p) => p.nayin],
     ['stars', '神煞', (p) => stack(p.stars)],
-    ['relations', '刑沖合害', (p) => stack(p.relations)],
+    ['relations', <>刑沖<br />合害</>, (p) => stack(p.relations)],
   ]
   const hit = chart.pillars.filter((p) => p.stars.includes('空亡')).map((p) => `${p.key}柱`)
   return (
@@ -102,24 +101,56 @@ const YearBody = ({ y }: { y: FlowYear }) => (
 const spanText = ({ years, months, days }: BaziChart['startOffset']) =>
   [years && `${years} 年`, months && `${months} 個月`].filter(Boolean).join(' ') || `${days} 天`
 
+// 生辰照稿的寫法：「女，國曆 1990 年 5 月 15 日 08:30（辰時）」
+function whoText(p: Person): string {
+  const [y, m, d] = p.date.split('-').map(Number)
+  const hour = typeof p.timeIndex === 'number' ? `${TIMES[p.timeIndex][0]}時` : '不知道時辰'
+  return `${p.gender}，國曆 ${y} 年 ${m} 月 ${d} 日 ${isClock(p.clock) ? `${p.clock}（${hour}）` : hour}`
+}
+
+// 手機：大運、流年是一整排左右滑動；平板以上一眼看得完
+const NARROW = '(max-width: 719px)'
+const useNarrow = () => useSyncExternalStore(
+  (cb) => {
+    const m = matchMedia(NARROW)
+    m.addEventListener('change', cb)
+    return () => { m.removeEventListener('change', cb) }
+  },
+  () => matchMedia(NARROW).matches,
+)
+
+// 把第 i 格捲到那一排的正中間；只捲那一排，頁面不動
+function centerCell(row: RefObject<HTMLElement | null>, i: number, smooth: boolean) {
+  const box = row.current, cell = box?.children[i]
+  if (!box || !cell) return
+  const b = box.getBoundingClientRect(), c = cell.getBoundingClientRect()
+  box.scrollBy({ left: c.left + c.width / 2 - b.left - b.width / 2, behavior: smooth && !prefersReduced() ? 'smooth' : 'instant' })
+}
+
 function Luck({ chart }: { chart: BaziChart }) {
   const now = flowYearAt(todayIso())
   // 目前走到哪一步；還沒起運先看第一步
   const current = chart.luck.findIndex((s) => s.year <= now && now < s.year + 10)
   const [sel, setSel] = useState(Math.max(0, current))
   const step = chart.luck[sel]
+  const narrow = useNarrow()
+  const stepRow = useRef<HTMLDivElement>(null)
+  const yearRow = useRef<HTMLOListElement>(null)
+  // 打開時停在現在那一步；換一步大運，流年停在今年（那十年沒有今年就停在第一年）
+  useLayoutEffect(() => { centerCell(stepRow, Math.max(0, current), false) }, [narrow, current])
+  useLayoutEffect(() => { centerCell(yearRow, Math.max(0, step.years.findIndex((y) => y.year === now)), false) }, [narrow, step, now])
   return (
     <section className="ml-bz-luck" aria-label="現在走什麼運" data-testid="ml-bz-luck">
       <div className="ml-bz-luck-head">
         <h2 className="ml-bz-h">現在走什麼運</h2>
-        <p className="ml-bz-note">由右往左看，點一步大運看那十年。歲數是虛歲</p>
+        <p className="ml-bz-note">{narrow ? '左右滑動' : '由右往左看'}，點一步大運看那十年。歲數是虛歲</p>
       </div>
-      <div className="ml-bz-steps" data-n="9" role="group" aria-label="大運九步">
+      <div className="ml-bz-steps" data-n="9" role="group" aria-label="大運九步" ref={stepRow} data-testid="ml-bz-steps" data-ml-marquee>
         {chart.luck.map((s, i) => (
           <button
             key={s.year} type="button" className="ml-bz-step" data-testid="ml-bz-step" data-now={i === current || undefined}
             aria-pressed={i === sel} aria-label={`${s.age} 歲起，${s.stem}${s.branch}大運，${s.stemGod}、${s.branchGod}，${s.year} 年起${i === current ? '，現在走這一步' : ''}`}
-            onClick={() => setSel(i)}
+            onClick={() => { setSel(i); centerCell(stepRow, i, true) }}
           >
             <span>{s.age} 歲</span>
             <YearBody y={s} />
@@ -127,8 +158,9 @@ function Luck({ chart }: { chart: BaziChart }) {
           </button>
         ))}
       </div>
-      <h3 className="ml-bz-h3" data-testid="ml-bz-years-title">{step.stem}{step.branch}大運裡的十年（由右往左看）</h3>
-      <ol className="ml-bz-steps" data-n="10" data-testid="ml-bz-years">
+      <h3 className="ml-bz-h3" data-testid="ml-bz-years-title">{step.stem}{step.branch}大運裡的十年{!narrow && '（由右往左看）'}</h3>
+      {/* 流年沒有可點的東西：手機上讓整排可以用鍵盤聚焦，左右鍵捲動 */}
+      <ol className="ml-bz-steps" data-n="10" data-testid="ml-bz-years" ref={yearRow} tabIndex={narrow ? 0 : undefined} aria-label={`${step.stem}${step.branch}大運裡的十年`} data-ml-marquee>
         {step.years.map((y) => (
           <li key={y.year} className="ml-bz-step" data-testid="ml-bz-year" data-now={y.year === now || undefined} aria-current={y.year === now ? 'date' : undefined}>
             <span>{y.year}</span>
@@ -283,7 +315,7 @@ export default function BaziPage({ params }: { params: URLSearchParams }) {
             <span className="ml-z-sub">四柱八字</span>
             <h1 className="ml-z-title">命盤</h1>
           </div>
-          <p className="ml-bz-who" data-testid="ml-bz-who">{personText(person)}<br />{chart.lunarText}</p>
+          <p className="ml-bz-who" data-testid="ml-bz-who">{whoText(person)}<br />{chart.lunarText}，{chart.monthJie}後換{chart.pillars[1].branch}月</p>
           {chart.warnings.length > 0 && (
             <ul className="ml-bz-warn" data-testid="ml-bz-warn" aria-label="提醒">
               {chart.warnings.map((w) => <li key={w}>{w}</li>)}
@@ -299,7 +331,7 @@ export default function BaziPage({ params }: { params: URLSearchParams }) {
         </div>
         <PillarTable chart={chart} />
       </div>
-      <Luck key={personText(person)} chart={chart} />
+      <Luck key={whoText(person)} chart={chart} />
     </section>
   )
 }
