@@ -28,13 +28,15 @@ describe('八字解讀存在裝置上', () => {
     expect(k).not.toContain('換')
     expect(readingKey(of({ context: '剛換工作了' }))).not.toBe(k)
   })
-  it('近況空白找最近一次；有寫近況只認同一段', async () => {
+  it('近況空白先找空白那份，沒有才找最近一次；有寫近況只認同一段', async () => {
     const a = of({ context: '甲' }), b = of({ context: '乙' })
     await saveReading(readingKey(a), saved('甲的', 5), await pageMark())
     await saveReading(readingKey(b), saved('乙的', 9), await pageMark())
     await saveReading(readingKey(of()), saved('空白的', 2), await pageMark())
     await saveReading(readingKey(of({ topic: '錢' })), saved('錢的', 99), await pageMark())
     const all = await loadReadings(birth)
+    expect(findReading(all, of())).toBe(readingKey(of()))
+    delete all[readingKey(of())]
     expect(findReading(all, of())).toBe(readingKey(b))
     expect(findReading(all, a)).toBe(readingKey(a))
     expect(findReading(all, of({ context: '丙' }))).toBeNull()

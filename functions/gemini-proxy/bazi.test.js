@@ -7,7 +7,7 @@ import { plainOf } from '../../src/mingli/bazi/plain';
 import { validateAiReading, validateFollowup } from '../../src/mingli/ai';
 import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
 import { parseCardsText } from './cards-text.js';
-import { chartIssues, chartProblems } from './consistency.js';
+import { FILL_WORDS, chartIssues, chartProblems } from './consistency.js';
 import { FOLLOWUP_SCHEMA_SIMPLE, buildUserMessage, followupSchema, followupSystemPrompt } from './prompt.js';
 import { createHandler } from './handler.js';
 import { checkReading, validateRequest } from './validate.js';
@@ -328,7 +328,16 @@ describe('盤面核對：問工作的常見寫法', () => {
     '身弱強調的是找支援，不是能力差。',
   ];
   // 強弱：第四次 review 的 6 句，加上改寫前就寫好、沒看過程式才寫的 52 句
+  const STRONG = HIGH.find((f) => f.strength.base === '強');
   const LEVEL_OK = [
+    [STRONG, '你是身強的人'],
+    [STRONG, '你屬於身強的類型'],
+    [STRONG, '你是身強的體質'],
+    [facts, '比起身強的人，你更需要休息'],
+    [facts, '你比身強的人更需要休息。'],
+    [facts, '日主偏強的人適合衝，你先存力氣。'],
+    [facts, '你偏強的人際手腕是後天練的。'],
+    [facts, '你是身弱的人，先找幫手。'],
     [HIGH.find((f) => f.strength.base === '強'), '從日主強弱來看，弱的五行是水'],
     [LOW, '身強、身弱兩種看法都有'],
     [LOW, '身強和身弱都說得通'],
@@ -367,6 +376,12 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '日主是強是弱，兩派的看法不一樣。'],
   ];
   const LEVEL_BAD = [
+    [facts, '你是身強的人'],
+    [facts, '你屬於身強的類型'],
+    [facts, '你是身強的體質'],
+    [facts, '你是一個身強的人，可以多扛一點。'],
+    [facts, '這張盤屬於偏強的類型，放手做。'],
+    [LOW, '看日主就知道，其實是身強的人。'],
     [facts, '日主偏強可能會讓你太衝'],
     [facts, '先看日主，土比較強'], // 土就是這張盤的日主五行
     [LOW, '日主偏強、偏弱兩種看法都有，但我認為你偏強'],
@@ -553,4 +568,34 @@ describe('重寫後還是沒過', () => {
     const { res } = await run([say(SOFT), { ...say(SOFT), risk: 'selfharm' }]);
     expect(res.body.refusal.kind).toBe('selfharm');
   });
+});
+
+// 同一段字一直重複時也要很快：比對的寫法如果讓詞與詞重疊，字越多會慢好幾倍，後端與分頁都會卡住
+describe('重複的字不會越比越久', () => {
+  const f = fourPillars('1941-01-01', '00:30', '女', '工作');
+  const slow = (kind, facts, text) => {
+    let best = Infinity;
+    // 測試機偶爾會頓一下，超過才再量，取最快的一次
+    for (let i = 0; i < 3 && best >= 100; i++) { const t = performance.now(); chartIssues(kind, facts, text); best = Math.min(best, performance.now() - t); }
+    return best >= 100;
+  };
+  const pairs = (words) => words.flatMap((a, i) => [a, ...words.slice(i + 1).map((b) => a + b)]);
+  const run = (heads, words, tail = '', kind = 'bazi', facts = f) => heads.flatMap((h) => pairs(words).map((w) => h + w.repeat(Math.ceil(2000 / w.length)) + tail)).filter((t) => slow(kind, facts, t)).map((t) => t.slice(0, 20));
+  it('強弱：每個填充詞、任兩個詞', () => {
+    expect(FILL_WORDS.length).toBeGreaterThan(50);
+    expect(run(['你', '日主'], [...FILL_WORDS, '己', '土', '的', '的人'])).toEqual([]);
+    expect(run(['你', '日主'], FILL_WORDS.slice(0, 12), '偏強的地方')).toEqual([]);
+  }, 60_000);
+  it('十神、格局、干支、五行', () => {
+    const link = ['的', '是', '為', '坐', '坐著', '有', '透', '透出', '：', '「', ' ', '裡', '上', '、', '和'];
+    expect(run(['月柱', '年干、年支', '正官', ''], [...link, '天干', '主氣', '月柱', '月支的', '正官', '（', '分別', '各'])).toEqual([]);
+    expect(run(['不是', '正財', ''], ['正財', '格', '不是', '並非', '「', '從強', '外'])).toEqual([]);
+    expect(run(['今年', '大運', '這十年', ''], [...link, '走', '走的是', '走到', '到', '在', '逢', '庚辰', '大運', '今年', '這步', '運', '年', '正印'])).toEqual([]);
+    expect(run(['日主', '你', ''], ['的五行', '是', '為', '屬', '屬於', '：', '「', '己', '土', '己土', '的', '日主', '你是'])).toEqual([]);
+  }, 60_000);
+  it('塔羅、梅花、紫微', () => {
+    expect(run(['過去'], ['的', '是', '為', '位', '位置', '牌', '這張', '：', '愚者', '「'], '', 'tarot', { cards: [{ position: '過去', name: '愚者' }] })).toEqual([]);
+    expect(run(['體卦', '本卦'], ['是', '為', '：', '「', '乾', '金', '乾為天', '本卦'], '', 'meihua', { main: { name: '乾為天' }, ti: { trigram: '兌' }, relation: '比和' })).toEqual([]);
+    expect(run(['午宮有', '命宮'], ['廟的', '天相', '紫微', '、', '和', '，還有', '在', '是', '午宮', '命宮', '化祿', '看'], '', 'ziwei', { palaces: [{ name: '命宮', branch: '午', majorStars: [{ name: '紫微' }, { name: '天相' }], minorStars: [] }] })).toEqual([]);
+  }, 60_000);
 });

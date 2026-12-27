@@ -31,10 +31,11 @@ export interface ReadingOf { birth: string; topic: string; luck: string; year: s
 const baseKey = (o: ReadingOf) => `${PREFIX}${o.birth}|${o.topic}|${o.luck}|${o.year}|`
 export const readingKey = (o: ReadingOf): string => baseKey(o) + hash(o.context ?? '')
 
-// 有寫近況：要同一段近況的才算；近況空白（重新打開頁面後都是空白）：找最近一次的
+// 先找近況一樣的那份（空白也算一種）；近況空白又沒有空白那份（重新打開頁面後都是空白）：找最近一次的
 export function findReading(all: SavedReadings, o: ReadingOf): string | null {
   const exact = readingKey(o)
-  if (o.context) return all[exact] ? exact : null
+  if (all[exact]) return exact
+  if (o.context) return null
   const base = baseKey(o)
   return Object.keys(all).filter((k) => k.startsWith(base)).sort((a, b) => all[b].at - all[a].at)[0] ?? null
 }

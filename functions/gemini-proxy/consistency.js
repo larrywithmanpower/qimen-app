@@ -178,17 +178,69 @@ const VIEWS = /兩種(?:看法|說法)/;
 const TURN = /但|不過|可是|然而|其實|實際上|事實上|整體來說/; // 講完兩種看法，又轉回來選一邊
 const SUPPOSE = /如果|要是|假如|假設|若|不管|無論|不論/;
 // 主詞與結論中間、句子開頭可以夾的字
-const FILL = `(?:的?(?:〔〕|判斷|判定|程度|結論|結果|狀態|情況|力量)|但|不過|可是|然而|反而|而|最後|判|相當|所以|因此|我|認為|覺得|其實|實際上|事實上|本身|自己|整體|應該|大致|來說|來看|看起來|看來|就是|還是|仍然?|又|也|確實|明顯|比較|更|傾向|屬於?|算是?|是|為|身|\\s|，|：|:)*`;
-const CHART = '日主|命格|命盤|命局|八字|這張盤|整體力量|〔〕|(?<![本自單全])身(?![體邊上心分])';
-const TAIL = '(?!的(?!盤|命|$))'; // 後面接「的＋名詞」是在形容別的東西；「偏強的盤、偏強的命」還是在說命盤
+// 不寫成一條「(詞|詞|…)*」的規則：詞與詞會重疊（算是＝算＋是），重複的字會讓它越試越久。改成從主詞往後一個字一個字走，每個位置只看一次
+const LINK_VERBS = ['是', '為', '就是', '屬', '屬於', '算', '算是'];
+const NOUNS = ['判斷', '判定', '程度', '結論', '結果', '狀態', '情況', '力量'];
+export const FILL_WORDS = [...LINK_VERBS, '〔〕', '的〔〕', ...NOUNS, ...NOUNS.map((w) => `的${w}`),
+  '但', '不過', '可是', '然而', '反而', '而', '最後', '判', '相當', '所以', '因此', '我', '認為', '覺得', '其實', '實際上', '事實上', '本身', '自己', '整體', '應該', '大致',
+  '來說', '來看', '看起來', '看來', '還是', '仍', '仍然', '又', '也', '確實', '明顯', '比較', '更', '傾向', '身', '一個', '這種', '典型', ' ', '　', '：', ':'];
+const byFirst = (words) => { const m = new Map(); for (const w of words) m.set(w[0], [...(m.get(w[0]) ?? []), w]); return m; };
+const FILL_BY_FIRST = byFirst(FILL_WORDS);
+const CHART = '日主|命格|命盤|命局|八字|這張盤|整體力量|〔〕';
+const BODY = '(?<![本自單全])身(?![體邊上心分])';
+const HAS_CHART = new RegExp(`${CHART}|${BODY}`);
+const SUBJECT = new RegExp(`(${CHART})|你|${BODY}`, 'g');
+// 後面接「的＋名詞」多半在形容別的東西；「偏強的盤、偏強的命」還是在說命盤
+const LEVEL_AT = new RegExp(`(${LEVEL})(?!的(?!盤|命|$))`, 'y');
+// 「你是身強的人、這張盤屬於偏強的類型」也是結論；「身強的人適合衝」是在講別人，所以這一種主詞要是你，或命盤後面有「是、屬於」
+const KIND_AT = new RegExp(`(${LEVEL})的(?:這種|那種|那一種)?(?:人(?![際脈緣生家手力氣格])|類型|體質|一[類型種])`, 'y');
+
+const LEVEL_ONLY = new RegExp(`(${LEVEL})`, 'y');
+
+// 從 starts 出發，只經過填充詞走得到的位置（ok[i] 是 1）
+function reach(c, starts, own) {
+  const ok = new Uint8Array(c.length + 1);
+  for (const i of starts) ok[i] = 1;
+  for (let i = 0; i < c.length; i++) {
+    if (!ok[i]) continue;
+    for (const w of FILL_BY_FIRST.get(c[i]) ?? []) if (c.startsWith(w, i)) ok[i + w.length] = 1;
+    if (own && c[i] === own) ok[i + 1] = 1;
+    if (own && STEMS.includes(c[i]) && c[i + 1] === own) ok[i + 2] = 1;
+  }
+  return ok;
+}
+// 走得到的位置裡第一個接著 re 的地方
+function firstAt(c, ok, re) {
+  for (let i = 0; i < c.length; i++) {
+    if (!ok[i]) continue;
+    re.lastIndex = i;
+    const m = re.exec(c);
+    if (m) return { level: m[1], end: i + m[1].length };
+  }
+  return null;
+}
+// 小句裡的結論 { level, end }。says：主詞在這個小句裡；carried：承接前面的主詞，從句首開始
+function findLevel(c, own, says, carried) {
+  const any = [], you = [], chart = [];
+  if (says) for (const m of c.matchAll(SUBJECT)) {
+    const end = m.index + m[0].length;
+    any.push(end);
+    if (m[0] === '你') you.push(end); else if (m[1]) chart.push(end);
+  }
+  if (carried) { any.push(0); chart.push(0); }
+  if (any.length === 0) return null;
+  const plain = firstAt(c, reach(c, any, own), LEVEL_AT);
+  if (plain) return plain;
+  const from = reach(c, chart, own);
+  for (let i = 0; i < c.length; i++) if (from[i]) for (const w of LINK_VERBS) if (c.startsWith(w, i)) you.push(i + w.length);
+  return firstAt(c, reach(c, you, own), KIND_AT);
+}
 
 // 回傳每個下了結論的小句 { text, level }；level 是強、弱、中和、從強、從弱，「both」是說強弱兩邊都對
 // day：日主的天干、五行。火、水單獨出現是另一個主詞，跟日主同一個五行才算在講日主
 function levelClaims(text, day) {
   const out = [];
-  const el = str(day?.element), own = el ? `(?:[${STEMS}]?${el})?` : '';
-  const said = new RegExp(`(?:${CHART}|你)${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
-  const carried = new RegExp(`^${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
+  const own = str(day?.element);
   for (const sentence of text.split(/[。！？\n]/)) {
     const found = [];
     let supposed = false; // 「如果身強…，身弱…」整句都是假設
@@ -197,17 +249,17 @@ function levelClaims(text, day) {
     let subject = false; // 前面的小句講過命盤的主詞，後面「但其實偏強」才接得上
     for (const raw of sentence.split(/[，,；]/)) {
       const c = raw.replace(/[「」『』]/g, '').replace(OTHER_WORDS, '□').replace(/強弱(?!□)|弱強/g, '〔〕');
-      const eitherOr = /不是.*就是/.test(c), rest = eitherOr ? c : c.replace(NOT_LEVEL, '');
+      const no = c.indexOf('不是'), eitherOr = no >= 0 && c.includes('就是', no + 2), rest = eitherOr ? c : c.replace(NOT_LEVEL, '');
       const both = /強/.test(rest) && /弱/.test(rest);
       if (SUPPOSE.test(c) && /強|弱/.test(c)) supposed = true;
       const turn = told && TURN.test(rest);
       turned ||= turn;
-      const m = both || supposed || UNSURE.test(rest) ? null : (!views || turned ? rest.match(said) : null) ?? ((views ? turn : subject) ? rest.match(carried) : null);
-      if (m && MAYBE.test(rest.slice(0, m.index + m[0].length))) continue;
-      if (m && !(m[1] === '中和' && !rest.endsWith('中和'))) found.push({ text: raw, level: /^從|中和/.test(m[1]) ? m[1] : m[1].includes('強') ? '強' : '弱' });
+      const m = both || supposed || UNSURE.test(rest) ? null : findLevel(rest, own, !views || turned, views ? turn : subject);
+      if (m && MAYBE.test(rest.slice(0, m.end))) continue;
+      if (m && !(m.level === '中和' && !rest.endsWith('中和'))) found.push({ text: raw, level: /^從|中和/.test(m.level) ? m.level : m.level.includes('強') ? '強' : '弱' });
       else if (both && !views && /說得通/.test(rest)) found.push({ text: raw, level: 'both' });
       told ||= VIEWS.test(c);
-      if (new RegExp(CHART).test(c) || new RegExp(`你${FILL}${LEVEL}`).test(c)) subject = true;
+      if (!subject) subject = HAS_CHART.test(c) || firstAt(c, reach(c, [...c.matchAll(/你/g)].map((y) => y.index + 1), ''), LEVEL_ONLY) !== null;
     }
     // 前後小句各講一邊（從月份看弱，從天干看強）：也是兩種看法並列
     if (['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push({ text: sentence, level: 'both' });
@@ -234,7 +286,7 @@ function baziProblems(facts, text) {
       return '　'.repeat(all.length);
     });
     // 「流年支、今年干」講的是流年，不是年柱
-    const re = new RegExp(`((?<!流|今)年|[月日時])(柱|支|干)(?:的|裡|上)*(天干|地支)?(?:的|裡)*(?:主氣|本氣)?(?:的十神)?(?:是|為|坐著?|有|透出|透|：|:)+(?:一個|了)?「?(${alt(GODS)})`, 'g');
+    const re = new RegExp(`((?<!流|今)年|[月日時])(柱|支|干)(?:的|裡|上)*(?:(天干|地支)(?:的|裡)*)?(?:主氣|本氣)?(?:的十神)?(?:是|為|坐著?|有|透出|透|：|:)+(?:一個|了)?「?(${alt(GODS)})`, 'g');
     for (const m of text.matchAll(re)) {
       const p = at.get(m[1]);
       if (!p) { say(m[0], `沒有${m[1]}柱`); continue; }

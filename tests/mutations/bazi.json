@@ -673,8 +673,8 @@
   "id": "BT4",
   "desc": "核對：「日主己土偏強」漏抓",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "const el = str(day?.element), own",
-  "replace": "const el = '', own",
+  "find": "const own = str(day?.element);",
+  "replace": "const own = '';",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
@@ -1005,8 +1005,8 @@
   "id": "BK35",
   "desc": "接在兩種看法後面的「但其實偏強」漏抓",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "(views ? turn : subject)",
-  "replace": "(views ? false : subject)",
+  "find": "views ? turn : subject)",
+  "replace": "views ? false : subject)",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
@@ -1072,8 +1072,8 @@
   "id": "BK43",
   "desc": "「弱的五行」當成結論",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "const TAIL = '(?!的(?!盤|命|$))'",
-  "replace": "const TAIL = ''",
+  "find": "(?!的(?!盤|命|$))`, 'y')",
+  "replace": "`, 'y')",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
@@ -1148,15 +1148,15 @@
   "id": "BK52",
   "desc": "「日主偏強，火比較弱」的火被當成日主",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "`(?:[${STEMS}]?${el})?`",
-  "replace": "`(?:[${STEMS}]?[木火土金水])?`",
+  "find": "if (own && c[i] === own)",
+  "replace": "if (own && '木火土金水'.includes(c[i]))",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
   "id": "BK53",
   "desc": "結論後面的「可能」也當成保留",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "MAYBE.test(rest.slice(0, m.index + m[0].length))",
+  "find": "MAYBE.test(rest.slice(0, m.end))",
   "replace": "MAYBE.test(rest)",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
@@ -1232,5 +1232,37 @@
   "replace": "await addEntry(key, e, await (await import('../../storage/wipe')).renewMark())",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "BK63",
+  "desc": "填充詞改回會越試越久的寫法",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "  const ok = new Uint8Array(c.length + 1);\n",
+  "replace": "  const ok = new Uint8Array(c.length + 1);\n  for (const i of starts) new RegExp(`^(?:${FILL_WORDS.join('|')})*$`).test(c.slice(i, i + 48) + '。');\n",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK64",
+  "desc": "「你是身強的人」講反也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "return firstAt(c, reach(c, you, own), KIND_AT);",
+  "replace": "return null;",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK65",
+  "desc": "「日主偏強的人適合衝」講別人也擋",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "const from = reach(c, chart, own);",
+  "replace": "you.push(...chart); const from = reach(c, chart, own);",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK66",
+  "desc": "有空白那份也拿最近的",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "  if (all[exact]) return exact\n  if (o.context) return null\n",
+  "replace": "  if (o.context) return all[exact] ? exact : null\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  }
 ]
