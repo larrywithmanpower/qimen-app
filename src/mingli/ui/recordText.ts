@@ -3,12 +3,25 @@ import { clipContext } from '../ai'
 import { comboPair, normQuestion } from '../storage/records'
 import type { ReadingRecord } from '../storage/records'
 
-export const KIND_NAME = { meihua: '梅花', tarot: '塔羅', combo: '合併' } as const
+export const KIND_NAME = { meihua: '梅花', tarot: '塔羅', combo: '兩種合看' } as const
 
-// 11/25 14:30
-export const shortTime = (ms: number) => {
-  const d = new Date(ms)
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+const pad = (n: number) => String(n).padStart(2, '0')
+export const clock = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}` }
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+
+// 「12 月 14 日」，離今天超過十個月才補年份（免得跟別年的同一天搞混）
+export const longDate = (iso: string, now = Date.now()) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return `${Math.abs(Date.parse(iso) - now) < 300 * 86400000 ? '' : `${y} 年 `}${m} 月 ${d} 日`
+}
+export const askedDate = (ms: number) => longDate(dayOf(ms))
+// 今天算的寫「今天 17:20」，其他只寫日期
+export const shortTime = (ms: number, now = Date.now()) => (dayOf(ms) === dayOf(now) ? `今天 ${clock(ms)}` : longDate(dayOf(ms), now))
+
+// 到期日的說法：今天到期、昨天到期、12 月 1 日到期
+export const dueText = (due: string, today: string) => {
+  const gap = Math.round((Date.parse(today) - Date.parse(due)) / 86400000)
+  return `${gap === 0 ? '今天' : gap === 1 ? '昨天' : longDate(due)}到期`
 }
 
 export const comboPathOf = (meihuaId: string, tarotId: string) => `/combo?m=${encodeURIComponent(meihuaId)}&t=${encodeURIComponent(tarotId)}`

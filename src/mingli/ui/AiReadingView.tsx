@@ -28,7 +28,8 @@ export function AiSources({ basis, cards, basisId, cardsId }: { basis: string[];
 
 // AI 解讀結果：一句話＋各段，每段下方列依據
 // folded：已經接著問了，各段收起來（一句話留著），點標題可再展開
-export function AiReadingView({ reading, folded = false }: { reading: AiReading; folded?: boolean }) {
+// bare：外面已經有那句結論（紀錄頁），這裡就不再重複
+export function AiReadingView({ reading, folded = false, bare = false }: { reading: AiReading; folded?: boolean; bare?: boolean }) {
   return (
     <div className="ml-ai-reading" data-testid="ml-ai-reading">
       {reading.notice && reading.notice.length > 0 && (
@@ -36,10 +37,11 @@ export function AiReadingView({ reading, folded = false }: { reading: AiReading;
           {reading.notice.map((n) => <p key={n}>{AI_NOTICE_TEXT[n]}</p>)}
         </div>
       )}
-      <div className="ml-ai-verdict" data-testid="ml-ai-verdict">
+      {!bare && <div className="ml-ai-verdict" data-testid="ml-ai-verdict">
         <div className="ml-ai-verdict-k">一句話</div>
         <div className="ml-ai-verdict-v">{reading.verdict}</div>
-      </div>
+      </div>}
+      {reading.advice && <p className="ml-ai-advice" data-testid="ml-ai-advice"><b>可以這樣做</b>{reading.advice}</p>}
       {reading.paragraphs.map((p, k) => (
         // key 帶 folded：收合狀態一變就重設開關
         <details className="ml-ai-para" key={`${k}-${folded}`} open={!folded}>

@@ -18,6 +18,9 @@
 }
 .ml-ai-verdict-k { font-size: var(--ml-fs-caption); letter-spacing: .3em; color: var(--ml-accent); }
 .ml-ai-verdict-v { margin-top: 6px; font-family: var(--ml-font-serif); font-size: var(--ml-fs-title); font-weight: 900; letter-spacing: .08em; }
+/* 可以這樣做（後端有給才有） */
+.ml-ai-advice { margin: 0; font-size: var(--ml-fs-body); line-height: 1.7; color: var(--ml-ink-body); }
+.ml-ai-advice b { display: block; font-family: var(--ml-font-serif); font-weight: 900; color: var(--ml-accent); }
 /* 每段可收合：標題列整條可點，右側寫「收起／展開」 */
 .ml-ai-para { padding: 0 var(--ml-space-1) 14px; border-bottom: 1px solid var(--ml-line); min-width: 0; }
 .ml-ai-para > * + * { margin-top: var(--ml-space-2); }
