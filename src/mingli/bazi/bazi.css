@@ -110,9 +110,9 @@ button.ml-bz-step:hover { background: var(--ml-accent-soft); }
 .ml-bz-do { margin: 4px 0 0; font-size: 17px; line-height: 1.75; color: var(--ml-ink); text-wrap: pretty; }
 .ml-bz-do b { margin-right: 14px; font-family: var(--ml-font-serif); font-weight: 900; color: var(--ml-accent); }
 .ml-bz-terms { font-size: 16px; line-height: 1.7; color: var(--ml-ink-body); }
-.ml-bz-terms summary { display: flex; align-items: center; min-height: 44px; color: var(--ml-accent); cursor: pointer; }
-.ml-bz-terms summary::after { content: '＋'; margin-left: 8px; }
-.ml-bz-terms[open] summary::after { content: '－'; }
+.ml-bz-terms button { display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ml-accent); font: inherit; cursor: pointer; }
+.ml-bz-terms button::after { content: '＋'; margin-left: 8px; }
+.ml-bz-terms button[aria-expanded="true"]::after { content: '－'; }
 .ml-bz-terms dl { display: grid; gap: 4px 24px; margin: 0; }
 .ml-bz-terms dl > div { display: flex; gap: 12px; }
 .ml-bz-terms dt { flex: 0 0 5.4em; font-weight: 700; color: var(--ml-ink); }
@@ -154,7 +154,7 @@ button.ml-bz-step:hover { background: var(--ml-accent-soft); }
 }
 
 .ml-bz-ai { display: flex; flex-direction: column; align-items: stretch; gap: var(--ml-space-4); min-width: 0; padding-top: 28px; border-top: 1px solid var(--ml-bz-line); }
-.ml-bz-ai .ml-ctx-open { align-self: flex-start; }
+.ml-bz-ai > button { align-self: flex-start; }
 .ml-bz-topics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ml-space-2); max-width: 560px; }
 .ml-bz-aifail { margin: 0; font-size: 16px; line-height: 1.7; color: var(--ml-ink-body); }
 .ml-bz-foot { display: flex; flex-direction: column; gap: var(--ml-space-3); }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案概述
 
-「星墨命理」：塔羅（三張牌陣）、梅花易數、紫微斗數的解讀 PWA，另有四柱八字排盤（只排盤、不解讀）。React 19 + Vite + TypeScript，部署於 Firebase Hosting（https://mingli-yuxuan.web.app/ ，專案 qimen-app-487007、site `mingli-yuxuan`，base path `/`）。程式全在 `src/mingli/`，舊的奇門 AI 大師已移除，`#/qimen` 與其他未知網址一律導回首頁 `#/`。
+「星墨命理」：塔羅（三張牌陣）、梅花易數、紫微斗數的解讀 PWA，以及四柱八字（判斷由程式算、白話用規則寫，按了才叫 AI）。React 19 + Vite + TypeScript，部署於 Firebase Hosting（https://mingli-yuxuan.web.app/ ，專案 qimen-app-487007、site `mingli-yuxuan`，base path `/`）。程式全在 `src/mingli/`，舊的奇門 AI 大師已移除，`#/qimen` 與其他未知網址一律導回首頁 `#/`。
 
 ## 常用指令
 
@@ -15,6 +15,7 @@ npm run lint         # ESLint
 npm run test:unit    # vitest：排盤／牌序對答案、AI 檢查、gemini-proxy 後端
 npm run test:ui      # Playwright 命理畫面測試（playwright.mingli.config.ts，一律 headless）
 npm test             # 上面兩者
+npm run bazi-sample   # 八字抽樣 29,220 張盤：沒有空白、強弱分布在規則檔 ±0.5 個百分點內（不在平常測試裡）
 npm run test:mutation   # 故意改錯測試：node tests/mutation.mjs [組別]，例如 ai、tarot、meihua、ziwei、bazi、ui
 npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測試通過 → 帶正式代理網址 build → firebase hosting deploy（本機不跑測試）
 ```
@@ -25,7 +26,8 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 
 - 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`：`/` 首頁、`/tarot`、`/meihua`、`/ziwei`、`/bazi`、`/records`、`/accuracy`、`/me`。
 - 排盤引擎都是純函式：`tarot/engine.ts`（同一牌序編號洗出同一副牌）、`meihua/engine.ts`、`ziwei/engine.ts`（包 iztro，流派設定寫死）。
-- 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`，不叫 AI。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
+- 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
+- 八字判斷（全部純函式、不叫 AI）：`bazi/judge.ts`（強弱、格局、喜忌、調候、把握度，每個理由帶規則編號 S／P／Y／T）、`bazi/flow.ts`（大運流年對喜忌的影響，L 開頭）、`bazi/tiaohou.ts`（調候表 120 格，測試鎖內容）、`bazi/plain.ts`＋`bazi/words.ts`（組成白話）。說話的分寸：強弱把握低一律寫「兩種看法」，喜忌一律標「參考」，成敗與運勢用溫和的說法（沒拿古籍命例驗過）。預期輸出 `bazi/__tests__/bazi.expected.json` 是我們自己的試算程式產的、不是古籍答案，不可為了讓測試過而改；其中 7 張跟規則文字不一致，以規則為準，列在 `judge.test.ts`。
 - 生辰：八字、紫微、本命星盤共用 `storage/birth.ts` 的一份（IndexedDB key `ml-person`）；欄位 null＝還沒問過、`'unknown'`＝使用者不知道，頁面只問缺的欄位（`ui/BirthKit.tsx`）。舊版 `ml-birth`、`ml-natal` 讀得到就合併、原樣保留；兩份生日不同時請使用者選，另一份留著可換回。「清除」三個 key 一起刪。
 - 問題：首頁輸入後存在 `ui/session.ts`；塔羅、梅花頁可用 `ui/QuestionBar.tsx` 在抽牌／起卦前修改。沒有問題不能開始，範例問題只當 placeholder。紫微問題可空。
 - 樣式：色碼只准寫在 `styles/tokens.css`，class 一律 `ml-` 開頭（`__tests__/static.test.ts` 會檢查）。
@@ -37,7 +39,8 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 - 後端 `functions/gemini-proxy/`（資料夾與函式名 `geminiProxy` 線上已部署，不要改名）：用 `@anthropic-ai/sdk` 呼叫 `claude-sonnet-5-5`（模型寫死），用 `output_config` 指定 JSON schema 結構化輸出（Sonnet 5.5 不支援 tool_choice 強制指定工具）；Origin 白名單（沒帶 Origin 也 403）、`AI_ENABLED` 緊急開關、`DAILY_LIMIT`（程式預設 200，正式設 60）每日上限（Firestore `usage/{台灣日期}`）。環境變數見 `functions/gemini-proxy/.env.example`；`ANTHROPIC_API_KEY` 正式由 Secret Manager 掛載，不寫進程式。日誌不記錄 question 與 facts。
 - 成本紀錄：每次請求（含重叫、失敗）寫 Firestore `ai_calls` 與 `ai_cost_daily/{台灣日期}`，只存 token 數、項目、狀態，不存問題與盤面；寫入失敗不影響使用者。`firestore.rules` 全拒絕前端讀寫，只有後端（服務帳號）能碰。報表：`npm run ai-cost -- --month 2026-10`（需 gcloud 登入；單價在 `scripts/ai-cost-lib.mjs`，換模型或官方調價要更新）。
 - 紫微請求帶 `focus`（natal/decadal/yearly/monthly/daily，選填），facts 只帶選中那一層。
-- 知識卡：AI 只能依 `functions/gemini-proxy/cards/{tarot,meihua,ziwei}.txt` 的卡片寫（2026-11-27 起是 Boss 可直接改的文字檔：每張卡一段 `[卡號] 標題`、`條件：牌=愚者 正逆=正位`、`出處：`、`內容：`，條件用中文名稱，對照在 `cards-text.js` 的 `CONDITION_KEYS`；`parseCardsText` 讀成 `{ version, kind, cards: [{ id, title, source, when, text }] }`，格式寫錯丟錯並指出第幾行，測試紅燈）。`cards.js` 的 `loadCards()` 啟動時讀一次，`selectCards(kind, facts, focus, db)` 是純函式，依盤面選卡（塔羅：牌名＋正逆位；梅花：本／互／變卦卦辭、本卦動爻爻辭、體用關係、體卦與用卦的八卦；紫微：盤上的主輔星、十二宮位、本命與運限各層出現的四化、非本命時加該層運限卡），不重複、順序同卡片檔；一張都選不到回 500 `No cards`。選到的卡以 `<cards>`（`id｜title｜text`）送進 prompt，要求每段 `cards` 至少一張且只能用這些 id。
+- 八字（`kind: 'bazi'`）：前端 `bazi/aiFacts.ts` 組資料，只送判斷結果、十神在哪一柱、選中的大運與今年，**不送生日、時辰、性別、四柱干支**；`bazi/BaziAi.tsx` 先選主題（個性／工作／錢／感情／人際）再按按鈕。選卡跟其他三種不同：一張卡的條件要**全部**符合，標示、運十神可以同時有好幾個；超過 `MAX_BAZI_CARDS`（16）先砍十神「少」的卡。盤面核對是 `baziProblems`：十神柱位、日主、強弱（把握低時不可寫成肯定）、格局、大運流年干支。追問沒有換時間重排。後端還沒部署到認得 bazi 的版本時會回 400，頁面照常、只是沒有 AI 解讀。
+- 知識卡：AI 只能依 `functions/gemini-proxy/cards/{tarot,meihua,ziwei,bazi}.txt` 的卡片寫（2026-11-27 起是 Boss 可直接改的文字檔：每張卡一段 `[卡號] 標題`、`條件：牌=愚者 正逆=正位`、`出處：`、`內容：`，條件用中文名稱，對照在 `cards-text.js` 的 `CONDITION_KEYS`；`parseCardsText` 讀成 `{ version, kind, cards: [{ id, title, source, when, text }] }`，格式寫錯丟錯並指出第幾行，測試紅燈）。`cards.js` 的 `loadCards()` 啟動時讀一次，`selectCards(kind, facts, focus, db)` 是純函式，依盤面選卡（塔羅：牌名＋正逆位；梅花：本／互／變卦卦辭、本卦動爻爻辭、體用關係、體卦與用卦的八卦；紫微：盤上的主輔星、十二宮位、本命與運限各層出現的四化、非本命時加該層運限卡），不重複、順序同卡片檔；一張都選不到回 500 `No cards`。選到的卡以 `<cards>`（`id｜title｜text`）送進 prompt，要求每段 `cards` 至少一張且只能用這些 id。
 - 盤面核對（`functions/gemini-proxy/consistency.js` 的 `chartProblems(kind, facts, text)`，純函式，前端 `ai.ts` 直接 import 同一份）：名稱都在盤上、但位置寫錯的句子。塔羅「過去／現在／接下來＋牌名」；梅花「本／互／變卦＋卦名」「體卦／用卦＋八卦（＋五行）」「體用生剋只能是整體或三段走勢出現過的」；紫微「X宮在Y宮」「Y宮為X宮」「某宮有哪些星」「某星落在某宮」「某星化祿權科忌」。只抓寫法明確的句型，運限層（流年、大限…）只核命宮地支。後端 `checkReading`、`checkFollowup` 最後一個參數帶 facts 才核對，不過回 problem `chart`、重叫一次；前端 `textAllowed` 不過就退範本。驗收：`src/mingli/__tests__/chartCheck.test.ts`（60 份真 AI 解讀存檔 `chartCheck.fixtures.json` 不誤報、10 份改錯盤面全抓到）。
 - 知識卡驗證：後端 `validateReading` 擋掉引用不在清單的 id、cards 為空或缺欄位，通過後每段附 `cards: [{id,title,source}]`；前端 `validateAiReading` 再查 cards 結構，並補越界檢查：梅花文字只能提動爻那一爻（初／二～五／上爻、第N爻，「六爻」「動爻」「爻辭」不算），塔羅「牌名＋正位／逆位」方向要和抽到的一致。畫面每段依據下方有「知識卡：id title」小字（`ml-ai-cards`）。
 - 真 AI 實測：`AI_EVAL_URL=<線上代理網址> npm run ai-eval`（`AI_EVAL_SUITE=basic|repeat|safety|followup` 選組，沒設跑 basic＋repeat，safety、followup 要指定；程式在 `scripts/ai-eval.eval.ts`，設定 `vitest.eval.config.ts`，不在 `npm test` 裡）。basic：三種術數各 20 份要全過；repeat：塔羅、梅花、紫微各 20 題 × 3 次，引用卡號集合兩兩 Jaccard 平均 ≥ 80%；報告每題另列依據重疊率（去標點後整條比）與用詞相似度（相鄰兩字一組比），這兩項只列不設門檻，卡號未滿 80% 的題目加粗。依序呼叫、間隔 1 秒，報告寫到 `qa-reports/ai-eval-<台灣日期>.md`。**會花錢，且 basic 加 repeat 共約 240 次呼叫，先把線上 `DAILY_LIMIT`（正式是 60）暫調高（例如 300）再跑，跑完調回去**；重疊率算法在 `scripts/ai-eval-lib.mjs`。followup 組：固定一張紫微盤（1990-05-15、流年）、history 放一筆假的初次解讀，answer／cards／recompute／refuse 各 5 題（共 20 次呼叫），要求回來的 action 跟預期一致、answer／cards 的 basis 與 cards 格式過、recompute 的 target 合法才算過。

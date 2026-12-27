@@ -98,6 +98,7 @@ function PillarTable({ chart }: { chart: BaziChart }) {
 
 // 表格裡的詞第一次看到都有白話；預設收起來
 function Terms({ chart }: { chart: BaziChart }) {
+  const [open, setOpen] = useState(false)
   const gods = Object.keys(GOD_WORDS).filter((g) => chart.pillars.some((p) => p.god === g || p.hidden.some((h) => h.god === g)))
   const terms: [string, string][] = [
     ['日主', '日柱的天干，代表你自己'], ['主星、副星', '其他字跟你的關係，一共十種；下面是這張盤有的'],
@@ -106,15 +107,15 @@ function Terms({ chart }: { chart: BaziChart }) {
     ['神煞', '古人給特定組合取的小名，參考就好'], ['刑沖合害', '地支之間的關係：合是互相牽動，沖、刑、害是步調不同'], ['空亡', '這十天裡沒輪到的兩個地支，力量比較輕'],
   ]
   return (
-    <details className="ml-bz-terms" data-testid="ml-bz-terms">
-      <summary>表裡的詞是什麼意思</summary>
-      <dl>{terms.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    </details>
+    <div className="ml-bz-terms" data-testid="ml-bz-terms">
+      <button type="button" data-testid="ml-bz-terms-open" aria-expanded={open} onClick={() => setOpen(!open)}>表裡的詞是什麼意思</button>
+      {open && <dl>{terms.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    </div>
   )
 }
 
 const Title = ({ lines }: { lines: Say['title'] }) => <>{lines[0]}<br />{lines[1]}</>
-const Todo = ({ text }: { text: string }) => <p className="ml-bz-do"><b>可以這樣做</b><span>{text}</span></p>
+const Todo = ({ text }: { text: string }) => <p className="ml-bz-do"><b>可以這樣做</b>{text}</p>
 
 // 五列：日主、強弱、格局、喜忌、五行；每列一句白話＋依據
 function Judge({ plain }: { plain: Plain }) {

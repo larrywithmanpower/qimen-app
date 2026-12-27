@@ -347,5 +347,266 @@
   "replace": "<span className=\"ml-bz-sub\">{p.hidden[0].god}</span>",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "BJ1",
+  "desc": "偏強門檻改成 0.6",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "HIGH = 0.55",
+  "replace": "HIGH = 0.6",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ2",
+  "desc": "剛好差 0.03 也算臨界",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "< NEAR - 1e-9",
+  "replace": "< NEAR + 1e-9",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ3",
+  "desc": "得勢少一個也算",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "(x)).length >= 2 // S3",
+  "replace": "(x)).length >= 1 // S3",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ4",
+  "desc": "真從假從對調",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "pure ? '真從' : '假從'",
+  "replace": "pure ? '假從' : '真從'",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ5",
+  "desc": "從財喜忌漏掉食傷",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "wish('Y6', [WEALTH, OUTPUT]",
+  "replace": "wish('Y6', [WEALTH]",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ6",
+  "desc": "從旺不避官殺",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "[PEER, SEAL, OUTPUT], [OFFICER, WEALTH])",
+  "replace": "[PEER, SEAL, OUTPUT], [WEALTH])",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ7",
+  "desc": "從強用神改成比劫",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "wish('Y11', [SEAL, PEER]",
+  "replace": "wish('Y11', [PEER, SEAL]",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ8",
+  "desc": "P9b 印退位的規則拿掉",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "=== SEAL && c.stemHas(WEALTH)",
+  "replace": "=== SEAL && c.stemHas(9)",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ9",
+  "desc": "本氣透了也被會局改掉",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": " && !open.includes(main) // 全會",
+  "replace": " // 全會",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ10",
+  "desc": "正官格見傷官不算敗",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "bad.push([has('傷官'), seal], [has('七殺')",
+  "replace": "bad.push([has('七殺')",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ11",
+  "desc": "夏天改成要火",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": "'巳午未'.includes(month) ? '水' as const",
+  "replace": "'巳午未'.includes(month) ? '火' as const",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ12",
+  "desc": "通關門檻改掉",
+  "file": "src/mingli/bazi/judge.ts",
+  "find": ">= 0.3 &&",
+  "replace": ">= 0.5 &&",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ13",
+  "desc": "調候表甲日寅月改一個字",
+  "file": "src/mingli/bazi/tiaohou.ts",
+  "find": "寅: ['丙癸', '庚戊'",
+  "replace": "寅: ['丙庚', '庚戊'",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ14",
+  "desc": "大運主看天干",
+  "file": "src/mingli/bazi/flow.ts",
+  "find": "isLuck ? branchTag + stemTag : stemTag + branchTag",
+  "replace": "isLuck ? stemTag + branchTag : stemTag + branchTag",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ15",
+  "desc": "合住喜字反而加分",
+  "file": "src/mingli/bazi/flow.ts",
+  "find": "count('忌') - count('喜')",
+  "replace": "count('喜') - count('忌')",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ16",
+  "desc": "流年剛好在中間時靠大運",
+  "file": "src/mingli/bazi/flow.ts",
+  "find": "a > b ? Math.ceil(mid) : Math.floor(mid)",
+  "replace": "a > b ? Math.floor(mid) : Math.ceil(mid)",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ17",
+  "desc": "把握低也直接寫強弱",
+  "file": "src/mingli/bazi/plain.ts",
+  "find": "if (level === '高') return",
+  "replace": "if (level) return",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BJ18",
+  "desc": "喜忌不標參考",
+  "file": "src/mingli/bazi/plain.ts",
+  "find": "label: '喜忌', ref: true }",
+  "replace": "label: '喜忌' }",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BA1",
+  "desc": "送出去的資料帶上四柱干支",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": "pillar: x.key, stemGod",
+  "replace": "pillar: x.key, ganzhi: x.stem + x.branch, stemGod",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA2",
+  "desc": "十神多寡時月支沒有加倍",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": "p.key === '月' ? 2 : 1",
+  "replace": "p.key === '月' ? 1 : 1",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BA3",
+  "desc": "選卡只要符合一個條件",
+  "file": "functions/gemini-proxy/cards.js",
+  "find": "isObj(w) && Object.entries(w).every(",
+  "replace": "isObj(w) && Object.entries(w).some(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA4",
+  "desc": "卡片太多時不砍",
+  "file": "functions/gemini-proxy/cards.js",
+  "find": "out.length > MAX_BAZI_CARDS; i--",
+  "replace": "out.length > 99; i--",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA5",
+  "desc": "不核對十神在哪一柱",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (!want.includes(m[4]))",
+  "replace": "if (false && !want.includes(m[4]))",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA6",
+  "desc": "把握低寫成肯定的強弱不擋",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "const low = facts.strength?.certainty === '低';",
+  "replace": "const low = facts.strength?.certainty === '低'; if (low) return out;",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA7",
+  "desc": "不核對日主",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "  if (day) {\n",
+  "replace": "  if (!day) {\n",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA8",
+  "desc": "不核對格局",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (isObj(facts.pattern)) {",
+  "replace": "if (!facts.pattern) {",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BA9",
+  "desc": "不核對大運",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (m[1] !== str(run?.ganzhi))",
+  "replace": "if (what === '流年' && m[1] !== str(run?.ganzhi))",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BU14",
+  "desc": "喜忌旁的「參考」不見了",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "{r.ref && <span",
+  "replace": "{!r.ref && <span",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU15",
+  "desc": "一打開就叫 AI",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "const on = asked === base",
+  "replace": "const on = asked !== base",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU16",
+  "desc": "AI 永遠看現在那一步大運",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "chart.luck[sel]} year",
+  "replace": "chart.luck[current]} year",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU17",
+  "desc": "沒有說明以哪一派為主",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "data-testid=\"ml-bz-school\">{STRENGTH_NOTE}",
+  "replace": "data-testid=\"ml-bz-school\">",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU18",
+  "desc": "把生日放進問題送出去",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "kind: 'bazi', question, facts, tone, context: clean } : null",
+  "replace": "kind: 'bazi', question: question + location.hash, facts, tone, context: clean } : null",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
  }
 ]
