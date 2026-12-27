@@ -81,7 +81,7 @@ export default function DailyPage() {
   return (
     <section className="ml-view ml-tarot ml-daily" data-testid="ml-daily" data-card={cardId} data-ai={cached ? 'cached' : ai.status}>
       <div className="ml-tarot-head ml-daily-head">
-        <span className="ml-tarot-sub">Card of the Day・{month}/{day}</span>
+        <span className="ml-tarot-sub">{month} 月 {day} 日</span>
         <h1 className="ml-tarot-question">今日一牌</h1>
         <DeckSwitch className="ml-daily-deck" />
       </div>
@@ -102,7 +102,6 @@ export default function DailyPage() {
                   <span className="ml-fc-roman">{card.roman}</span>
                   <span className="ml-fc-text ml-daily-fctext">
                     <span className="ml-fc-zh">{card.zh}</span>
-                    <span className="ml-fc-en">{card.en}</span>
                   </span>
                 </div>
               </div>

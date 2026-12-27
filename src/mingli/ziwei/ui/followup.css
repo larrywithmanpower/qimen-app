@@ -20,35 +20,22 @@
 /* 輸入列黏在畫面底部（手機在分頁列上方），讀解讀時也找得到 */
 .ml-followup-dock {
   position: sticky; bottom: calc(78px + var(--ml-safe-bottom) + var(--ml-space-2)); z-index: 4;
-  padding: 6px; border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-line); background: var(--ml-nav);
 }
 /* 對話捲到輸入列底下時用底色淡出蓋住，不會字疊字 */
 .ml-followup-dock::before {
   content: ""; position: absolute; inset: -20px -10px -14px; z-index: -1; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--ml-ground) 45%);
 }
-/* 建議問題放在對話尾端靠右（像是你接下來要說的話），不黏底 */
-.ml-followup-sugs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ml-space-2); }
-.ml-followup-sug {
-  min-height: 44px; padding: 0 var(--ml-space-3); border-radius: var(--ml-radius-pill);
-  border: 1px solid var(--ml-line-strong); background: var(--ml-veil); cursor: pointer;
-  color: var(--ml-ink-body); font: inherit; font-size: var(--ml-fs-body-sm);
-}
-.ml-followup-sug:hover { border-color: var(--ml-paper); color: var(--ml-ink); }
-.ml-followup-form { display: flex; align-items: center; gap: var(--ml-space-2); min-width: 0; }
-.ml-followup-input {
-  flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 0 var(--ml-space-4);
-  border: 1px solid var(--ml-line-strong); border-radius: var(--ml-radius-pill); background: var(--ml-veil);
-  color: var(--ml-ink); font-family: var(--ml-font-serif); font-size: var(--ml-fs-body);
-}
-.ml-followup-input::placeholder { color: var(--ml-ink-faint); }
-.ml-followup-input:focus-visible { outline: none; border-color: var(--ml-paper); }
-.ml-followup-send {
-  flex: 0 0 auto; min-width: 64px; min-height: 44px; padding: 0 var(--ml-space-4); border: 0; cursor: pointer;
-  border-radius: var(--ml-radius-pill); background: var(--ml-paper); color: var(--ml-on-paper);
-  font: inherit; font-size: var(--ml-fs-body-sm); font-weight: 700;
-}
-.ml-followup-send:disabled { opacity: .35; cursor: not-allowed; }
+.ml-followup-sugs { justify-content: flex-end; }
+.ml-followup-form { margin-top: 0; }
+/* 塔羅、梅花結果頁：接在解讀下面，輸入框在前、建議問題在後，不黏底 */
+.ml-followup-inline { max-width: none; margin-top: 30px; }
+.ml-followup-inline .ml-followup-thread[hidden] { display: none; }
+.ml-followup-inline .ml-followup-dock { position: static; }
+.ml-followup-inline .ml-followup-dock::before { content: none; }
+.ml-followup-inline .ml-followup-sugs { order: 2; justify-content: flex-start; }
+.ml-followup-inline .ml-followup-clear { order: 3; align-self: flex-start; padding: 0; }
 @media (min-width: 720px) {
   .ml-followup-dock { bottom: calc(var(--ml-safe-bottom) + var(--ml-space-4)); }
+  .ml-followup-inline { margin-top: 46px; padding-top: 34px; border-top: 1px solid var(--ml-v-gold-26); }
 }

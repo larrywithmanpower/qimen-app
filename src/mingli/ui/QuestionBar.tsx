@@ -51,8 +51,8 @@ export default function QuestionBar({ question, canEdit, titleClass, onCommit }:
           }}
         />
         <div className="ml-qedit-actions">
-          <button type="button" className="ml-ghost" data-testid="ml-question-ok" disabled={!draft.trim()} onClick={confirm}>確定</button>
-          {question && <button type="button" className="ml-ghost" data-testid="ml-question-cancel" onClick={cancel}>取消</button>}
+          <button type="button" className="ml-v-ol" data-testid="ml-question-ok" disabled={!draft.trim()} onClick={confirm}>確定</button>
+          {question && <button type="button" className="ml-v-ol" data-testid="ml-question-cancel" onClick={cancel}>取消</button>}
         </div>
         {!question && <p className="ml-qedit-need" data-testid="ml-question-need" role="status">{NEED_QUESTION}</p>}
       </div>
@@ -65,7 +65,7 @@ export default function QuestionBar({ question, canEdit, titleClass, onCommit }:
       {canEdit && (
         <button
           type="button"
-          className="ml-ghost ml-qedit-btn"
+          className="ml-v-ol ml-qedit-btn"
           data-testid="ml-edit-question"
           onClick={() => { setDraft(question); setEditing(true) }}
         >

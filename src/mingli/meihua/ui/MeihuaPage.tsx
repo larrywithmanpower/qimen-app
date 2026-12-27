@@ -3,17 +3,18 @@ import type { ReactNode } from 'react'
 import { Solar } from 'lunar-javascript'
 import './meihua.css'
 import { burstAt, lightTrigrams, prefersReduced, setRealm } from '../../ui/fx'
-import QuestionBar, { NEED_QUESTION } from '../../ui/QuestionBar'
+import QuestionBar from '../../ui/QuestionBar'
 import { session, updateSession } from '../../ui/session'
 import { clipContext, clipQuestion, meihuaFacts, proxyUrl } from '../../ai'
 import ContextField from '../../ui/ContextField'
 import { Bagua } from '../../ui/Bagua'
 import FollowupPanel from '../../ziwei/ui/FollowupPanel'
 import { useFollowup } from '../../ui/useFollowup'
-import { AiHelpLine, AiLimitLine, AiLoading, AiRefusalView } from '../../ui/AiReadingView'
+import { AiParagraphs, Basis, ResultAdvice, ResultFoot, ResultHead } from '../../ui/ResultParts'
+import { IMAGES, bgOf } from '../../ui/images'
 import { useAiReading } from '../../ui/useAiReading'
 import { useSaveRecord } from '../../ui/useSaveRecord'
-import ComboPicker from '../../ui/ComboPicker'
+import { linePlain, mutualPlain, plainHeadline, plainParagraphs, relationPlain, seasonPlain, tiYongPlain } from '../plain'
 import { castByNumbers, castByTime, lunarNumbersOf, templateReading } from '../engine'
 import type { MeihuaResult } from '../engine'
 
@@ -42,20 +43,37 @@ const yaoY = (k: number) => 300 - k * 52 - (k > 2 ? 14 : 0)
 interface Cast {
   res: MeihuaResult
   info: string
+  // 起卦當下的時間；報數起卦也記（算季節用）
+  at: Date
   key: number
 }
 
-// 讀解頁左上的小卦象：靜態，不做動畫
-function MiniHex({ res }: { res: MeihuaResult }) {
+// 結果頁三個卦（現在、過程、結果）的爻線：由上往下畫，會變的那一爻是紅色
+function Lines({ lines, moving }: { lines: number[]; moving: number | null }) {
   return (
-    <svg className="ml-minihex" viewBox="0 0 60 66" aria-hidden="true">
-      {res.lines.map((v, k) => {
-        const y = 60 - k * 10 - (k > 2 ? 3 : 0)
-        const d = v ? `M6 ${y} L54 ${y}` : `M6 ${y} L25 ${y} M35 ${y} L54 ${y}`
-        return <path key={k} className={`ml-minihex-line${k === res.moving - 1 ? ' ml-moving' : ''}`} d={d} />
-      })}
-    </svg>
+    <div className="ml-mres-hx" aria-hidden="true">
+      {[...lines].map((v, k) => <i key={k} data-yang={v === 1} data-moving={k + 1 === moving} />).reverse()}
+    </div>
   )
+}
+// 互卦：下面三爻取 2、3、4，上面三爻取 3、4、5
+const mutualLines = (l: number[]) => [l[1], l[2], l[3], l[2], l[3], l[4]]
+
+// 起卦時間寫成國曆＋農曆
+const castTime = (d: Date) => {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 ${two(d.getHours())}:${two(d.getMinutes())}，農曆${lunarLine(d).split(' ').slice(1).join('').replace('冬月', '十一月').replace('臘月', '十二月')}`
+}
+
+// 動爻的爻辭跟後端同一份知識卡，用到才載入
+async function loadLine(name: string, moving: number): Promise<string> {
+  const [{ default: raw }, { parseCardsText }] = await Promise.all([
+    import('../../../../functions/gemini-proxy/cards/meihua.txt?raw'),
+    import('../../../../functions/gemini-proxy/cards-text.js'),
+  ])
+  const { cards } = parseCardsText(raw, 'meihua')
+  const card = cards.find((c) => c.when.hexagram === name && c.when.line === moving)
+  return card ? linePlain(card.text, moving) : ''
 }
 
 export default function MeihuaPage({ params }: { params: URLSearchParams }) {
@@ -91,12 +109,12 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
   const numsMsg = numsOk ? '' : aStr.trim() === '' || bStr.trim() === '' ? '兩個數字都要填，1～9999 的整數' : '只能填 1～9999 的整數'
 
   // 起卦：六爻由下往上寫，寫完下卦亮下卦、寫完上卦亮上卦，右側逐行浮現
-  const run = (res: MeihuaResult, info: string) => {
+  const run = (res: MeihuaResult, info: string, at: Date) => {
     clearTimers()
     lightTrigrams([])
     setRead(false)
     castKey.current += 1
-    setCast({ res, info, key: castKey.current })
+    setCast({ res, info, at, key: castKey.current })
     if (prefersReduced()) {
       lightTrigrams([res.lower, res.upper])
       setShown(ROW_KEYS.length)
@@ -131,11 +149,12 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
     if (!question) return
     if (way === 'numbers') {
       if (a === null || b === null) return
-      run(castByNumbers(a, b, { at: castDate() }), `報數 ${a}、${b}`)
+      const at = castDate()
+      run(castByNumbers(a, b, { at }), `報數 ${a}、${b}`, at)
       return
     }
     const date = castDate()
-    run(castByTime(date), lunarLine(date))
+    run(castByTime(date), lunarLine(date), date)
   }
 
   useEffect(() => {
@@ -152,12 +171,21 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     if (question && pa !== null && pb !== null && !autoRan.current) {
       autoRan.current = true
-      run(castByNumbers(pa, pb, { at: castDate() }), `報數 ${pa}、${pb}`)
+      const at = castDate()
+      run(castByNumbers(pa, pb, { at }), `報數 ${pa}、${pb}`, at)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question])
 
   const res = cast?.res ?? null
+  const [line, setLine] = useState({ key: 0, text: '' })
+  const wantLine = read ? cast : null
+  useEffect(() => {
+    if (!wantLine) return
+    let alive = true
+    loadLine(wantLine.res.name, wantLine.res.moving).then((text) => { if (alive) setLine({ key: wantLine.key, text }) })
+    return () => { alive = false }
+  }, [wantLine])
   const reading = res ? templateReading(res) : null
   // 送 AI、追問、存紀錄共用同一份盤面
   const facts = useMemo(() => (res ? meihuaFacts(res) : null), [res])
@@ -205,7 +233,7 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
         ['體用', (
           <>
             <span className="ml-nb">{`體${res.ti}${res.tiElement}・用${res.yong}${res.yongElement}`}</span>{' '}
-            <span className="ml-nb">{reading.paragraphs[1].basis.replace('體用 ', '')}</span>
+            <span className="ml-nb">{relationPlain(res).split('，')[0]}</span>
           </>
         )],
       ]
@@ -217,14 +245,13 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
   }
 
   return (
-    <section className="ml-view ml-meihua" data-testid="ml-meihua" data-read={read} data-record={recordId ?? ''}>
-      <div className="ml-mboard">
+    <section className="ml-v ml-meihua" data-testid="ml-meihua" data-read={read} data-record={recordId ?? ''}>
+      <div className="ml-mboard" hidden={read}>
         <div className="ml-mhead">
-          <span className="ml-mh-sub">梅花易數・{way === 'time' ? '時間起卦' : '報數起卦'}</span>
           <QuestionBar
             question={question}
             canEdit={!cast}
-            titleClass="ml-mh-question"
+            titleClass="ml-v-h1 ml-mh-question"
             onCommit={(q) => { updateSession({ question: q }); setQuestion(q) }}
           />
           {proxyUrl() !== '' && (
@@ -234,9 +261,9 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
         <div className="ml-ritual ml-mritual" data-testid="ml-mritual">
         {/* 裝飾圖單獨一層裁切，內容區不裁切，版面檢查才看得到字有沒有被切 */}
         <div className="ml-decor" aria-hidden="true"><Bagua /></div>
-        <div className="ml-how" role="group" aria-label="起卦方式">
-          <button type="button" className="ml-chip" data-testid="ml-method-time" aria-pressed={way === 'time'} onClick={() => setWay('time')}>時間起卦</button>
-          <button type="button" className="ml-chip" data-testid="ml-method-numbers" aria-pressed={way === 'numbers'} onClick={() => setWay('numbers')}>報數起卦</button>
+        <div className="ml-v-sg ml-how" role="group" aria-label="起卦方式">
+          <button type="button" data-testid="ml-method-time" aria-pressed={way === 'time'} onClick={() => setWay('time')}>時間起卦</button>
+          <button type="button" data-testid="ml-method-numbers" aria-pressed={way === 'numbers'} onClick={() => setWay('numbers')}>報數起卦</button>
         </div>
         {way === 'numbers' && (
           <div className="ml-nums">
@@ -301,12 +328,11 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
             )}
           </div>
         </div>
-        {!question && <p className="ml-cast-info" data-testid="ml-cast-need">{NEED_QUESTION}</p>}
         {cast && <p className="ml-cast-info" data-testid="ml-cast-info">{cast.info}</p>}
         <div className="ml-mtools">
           <button
             type="button"
-            className={cast ? 'ml-ghost' : 'ml-cta'}
+            className={cast ? 'ml-v-ol' : 'ml-v-btn ml-cta'}
             data-testid="ml-cast"
             disabled={!cast && (!question || (way === 'numbers' && !numsOk))}
             onClick={(e) => (cast ? resetCast() : doCast(e.currentTarget))}
@@ -314,60 +340,72 @@ export default function MeihuaPage({ params }: { params: URLSearchParams }) {
             {cast ? '重新起卦' : '起卦'}
           </button>
           {cast && complete && !read && (
-            <button type="button" className="ml-cta" data-testid="ml-to-reading" onClick={toRead}>看解讀</button>
+            <button type="button" className="ml-v-btn ml-cta" data-testid="ml-to-reading" onClick={toRead}>看解讀</button>
           )}
         </div>
         </div>
       </div>
 
-      {res && reading && read && (
-        <div className="ml-mreading" data-testid={tpl ? 'ml-reading' : undefined}>
-          <button type="button" className="ml-ghost ml-back-hex" data-testid="ml-back-hex" onClick={() => { setRead(false); window.scrollTo(0, 0) }}>返回卦象</button>
-          <div className="ml-read-head">
-            <MiniHex res={res} />
-            <div className="ml-read-head-text">
-              <span className="ml-read-gua">{res.name} → {res.changed.name}</span>
-              <span className="ml-read-q">{question}</span>
+      {cast && res && reading && read && (
+        <div className="ml-res ml-mres" data-testid={tpl ? 'ml-reading' : undefined}>
+          <div className="ml-mres-bg" style={bgOf(IMAGES.meihuaBg)} aria-hidden="true" />
+          <div className="ml-mres-top">
+            <ResultHead question={question} context={clipContext(context)} ai={ai} verdict={plainHeadline(res)}>
+              <p className="ml-mres-tr"><em data-testid="ml-res-level" data-good={res.tone === '吉'}>{res.level}</em>{res.trend}</p>
+            </ResultHead>
+            <ResultAdvice text={ai.status === 'ok' ? ai.reading.advice : undefined} />
+            <div className="ml-mres-gua">
+              <div className="ml-mres-gs">
+                {([['現在', res.name, '本卦', res.lines, res.moving], ['過程', res.mutual.name, '互卦', mutualLines(res.lines), null], ['結果', res.changed.name, '變卦', res.lines.map((v, k) => (k + 1 === res.moving ? 1 - v : v)), res.moving]] as const).map(([when, name, kind, lines, moving]) => (
+                  <div key={kind} data-testid="ml-res-gua" data-k={kind}>
+                    <small className="ml-v-gd">{when}</small>
+                    <Lines lines={[...lines]} moving={moving} />
+                    <h3>{name}</h3>
+                    <p className="ml-v-mu">{kind}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="ml-mres-nt">紅色是會變的那一爻，它一動，現在就變成結果。</p>
             </div>
           </div>
-          {ai.status === 'loading' && <AiLoading />}
+          {ai.status === 'ok' && <AiParagraphs reading={ai.reading} />}
+          {tpl && (
+            <>
+              <div className="ml-res-ps ml-mres-ps">
+                {plainParagraphs(res).map((p) => (
+                  <section className="ml-res-p" key={p.title}>
+                    <h2 className="ml-v-h2">{p.title}</h2>
+                    <p>{p.text}</p>
+                    <Basis text={p.basis} />
+                  </section>
+                ))}
+              </div>
+              <p className="ml-note">範例解讀，正式版由 AI 依卦義規則卡撰寫</p>
+            </>
+          )}
+          <h2 className="ml-v-h2 ml-mres-dh">卦的細節</h2>
+          <dl className="ml-mres-dt" data-testid="ml-res-detail">
+            <div><dt>起卦時間</dt><dd>{castTime(cast.at)}{cast.info.startsWith('報數') && `，用${cast.info}起卦`}</dd></div>
+            <div><dt>互卦</dt><dd>{mutualPlain(res)}</dd></div>
+            <div><dt>體用</dt><dd>{tiYongPlain(res)}</dd></div>
+            <div><dt>動爻</dt><dd>{line.key === cast.key && line.text ? line.text : `${YAO_NAMES[res.moving - 1]}爻`}</dd></div>
+            {seasonPlain(res) && <div><dt>時令</dt><dd>{seasonPlain(res)}</dd></div>}
+          </dl>
+          <button type="button" className="ml-v-link ml-back-hex" data-testid="ml-back-hex" onClick={() => { setRead(false); window.scrollTo(0, 0) }}>返回卦象</button>
           {ai.status === 'ok' && (
             <FollowupPanel
               entries={followup.entries}
               status={followup.status}
               refusal={followup.refusal}
               canAsk
-              questionInHeader
+              inline
+              placeholder="接著這一題問"
               suggestions={['動爻在說什麼？', '那我該怎麼做？', '要注意什麼？']}
               onSend={followup.send}
               onClear={followup.clear}
             />
           )}
-          {ai.status === 'refused' && <AiRefusalView refusal={ai.refusal} />}
-          {ai.status === 'fail' && ai.limited && <AiLimitLine />}
-          {ai.status === 'fail' && <AiHelpLine />}
-          {tpl && (
-            <>
-              <div className="ml-mverdict">
-                <div>
-                  <div className="ml-mverdict-k">一句話</div>
-                  <div className="ml-mverdict-v">{reading.verdict}</div>
-                </div>
-                <span className="ml-seal ml-seal-sm" data-len={res.level.length} aria-hidden="true">{res.level}</span>
-              </div>
-              <div className="ml-mparas">
-                {reading.paragraphs.map((p, k) => (
-                  <div className="ml-mpara" key={p.title} style={{ animationDelay: `${0.15 + k * 0.18}s` }}>
-                    <h2 className="ml-mpara-title">{p.title}</h2>
-                    <p className="ml-mpara-text">{p.text}</p>
-                    <span className="ml-mbasis" data-testid="ml-basis">依據：{p.basis}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="ml-mnote">範例解讀，正式版由 AI 依卦義規則卡撰寫</p>
-            </>
-          )}
-          {proxyUrl() !== '' && <ComboPicker fromId={recordId} kind="meihua" />}
+          <ResultFoot kind="meihua" ai={ai} recordId={recordId} againText="重新起卦" onAgain={resetCast} />
         </div>
       )}
     </section>
