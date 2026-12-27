@@ -1,5 +1,5 @@
 import type { Page, Route } from 'playwright/test'
-import { BASE, SIZES, checkContrast, checkLayout, expect, prepare, test } from './checks'
+import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, prepare, test } from './checks'
 
 // 八字的判斷、白話與 AI 解讀（虛構生辰；AI 一律用 page.route 假的回應）
 const MOCK_URL = '/__mock-ai'
@@ -155,6 +155,66 @@ test('沒有設定 AI 網址：整段 AI 不出現，其他照常', async ({ pag
   await page.goto(CHART.low)
   await expect(page.getByTestId('ml-bz-judge')).toBeVisible()
   await expect(page.getByTestId('ml-bz-ai')).toHaveCount(0)
+})
+
+test('手機捲動：沒有內容永遠被底部選單蓋住（命盤每一列、各段、AI 解讀與追問、頁尾）', async ({ page }) => {
+  await setup(page, (b) => ({ body: b.mode === 'followup' ? { followup: { action: 'answer', text: '先把手上的事做完', basis: ['月支七殺'], cards: card } } : reading(b.tone) }))
+  await go(page)
+  await page.getByTestId('ml-followup-input').fill('那我該怎麼做')
+  await page.getByTestId('ml-followup-send').click()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  // 實際捲過去，畫面上那一點摸得到的是內容本身，不是選單
+  const blocks = page.locator('.ml-bz-table tr, .ml-bz-judge tr, .ml-bz-step[data-now], .ml-bz-say p, .ml-bz-scene-t, .ml-ai-para, [data-testid=ml-followup-item], [data-testid=ml-followup-input], [data-testid=ml-bz-clear], .ml-main a')
+  const n = await blocks.count()
+  expect(n).toBeGreaterThan(25)
+  for (let i = 0; i < n; i++) {
+    const seen = await blocks.nth(i).evaluate((el) => {
+      el.scrollIntoView({ block: 'center' })
+      const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return el.contains(hit) ? '' : `${el.className} ${el.textContent!.slice(0, 20)} 被 ${hit?.className} 蓋住`
+    })
+    expect(seen).toBe('')
+  }
+  // 捲到最底：最後一行字也在選單上面
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const gap = await page.evaluate(() => document.querySelector('.ml-tabbar')!.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll('.ml-main *')]
+    .filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim())).map((e) => e.getBoundingClientRect().bottom)))
+  expect(gap).toBeGreaterThanOrEqual(8)
+})
+
+test('新介面：四格選單停在命盤，八字／紫微／星盤可切換；改生日帶著舊資料，改完重新排', async ({ page }) => {
+  await page.goto(`${BASE}#/bazi`)
+  await fillBirth(page, { date: '1990-05-15', clock: '08:30', gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(page.getByTestId('ml-bz-head')).toBeVisible()
+  await expect(page.locator('.ml-tabbar [aria-current=page]')).toHaveAttribute('href', '#/me')
+  await expect(page.getByTestId('ml-me-bazi')).toHaveAttribute('aria-current', 'page')
+  await page.getByTestId('ml-bz-redo').click()
+  await expect(page.getByTestId('ml-birth-form')).toHaveAttribute('data-date', '1990-05-15')
+  await fillBirth(page, { date: '1941-01-01', clock: '00:30' })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(page.getByTestId('ml-bz-who')).toContainText('1941 年 1 月 1 日 00:30')
+  await expect(page.getByTestId('ml-bz-judge-strength').locator('.ml-bz-val')).toHaveText('弱')
+  await page.getByTestId('ml-me-ziwei').click()
+  await expect(page.getByTestId('ml-who')).toContainText('1941 年 1 月 1 日')
+  await page.getByTestId('ml-me-bazi').click()
+  await expect(page.getByTestId('ml-bz-who')).toContainText('1941 年 1 月 1 日')
+})
+
+test('文昌、月老都是大圖，靠邊那側貼齊畫面邊緣', async ({ page }) => {
+  for (const w of [390, 820, 1440]) {
+    await page.setViewportSize({ width: w, height: 900 })
+    await page.goto(CHART.low)
+    for (const id of ['work', 'love']) {
+      const img = page.getByTestId(`ml-bz-${id}`).locator('img')
+      await img.scrollIntoViewIfNeeded()
+      await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThanOrEqual(600)
+      const r = (await img.boundingBox())!
+      expect(r.height).toBeGreaterThanOrEqual(430)
+      if (id === 'work' || w === 390) expect(Math.abs(r.x)).toBeLessThan(1)
+      if (id === 'love' || w === 390) expect(Math.abs(r.x + r.width - w)).toBeLessThan(1)
+    }
+  }
 })
 
 for (const size of SIZES) {

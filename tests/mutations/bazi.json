@@ -252,27 +252,27 @@
  {
   "id": "BU3",
   "desc": "排盤時把生日送出去",
-  "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "    setPerson(await updatePerson({",
-  "replace": "    void fetch(`/x?d=${date}`).catch(() => {})\n    setPerson(await updatePerson({",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "onSaved(await updatePerson({ date, gender, cityId, ...time }))",
+  "replace": "void fetch(`/x?d=${date}`).catch(() => {})\n    onSaved(await updatePerson({ date, gender, cityId, ...time }))",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
  },
  {
   "id": "BU4",
   "desc": "排盤時沒存生辰",
-  "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "setPerson(await updatePerson({ date, gender, ...time }))",
-  "replace": "setPerson(mergePerson(person, { date, gender, ...time }))",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "onSaved(await updatePerson({ date, gender, cityId, ...time }))",
+  "replace": "onSaved({ ...person, date, gender, cityId, clock: null, timeIndex: null, ...time } as Person)",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
  },
  {
   "id": "BU5",
-  "desc": "已帶入時間仍再問一次",
-  "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "const askTime = !carried || carried.timeIndex === null",
-  "replace": "const askTime = true",
+  "desc": "已存的時間沒有帶進填生日頁",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "useState(isClock(person?.clock) ? person!.clock! : '')",
+  "replace": "useState('')",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
  },
@@ -606,6 +606,42 @@
   "file": "src/mingli/bazi/BaziAi.tsx",
   "find": "kind: 'bazi', question, facts, tone, context: clean } : null",
   "replace": "kind: 'bazi', question: question + location.hash, facts, tone, context: clean } : null",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU19",
+  "desc": "文昌換回 160px 小圖",
+  "file": "src/mingli/ui/images.ts",
+  "find": "/mingli/east/wenchang-full.webp",
+  "replace": "/mingli/east/wenchang.webp",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU20",
+  "desc": "手機頁尾沒留底部選單的位置",
+  "file": "src/mingli/ui/ui.css",
+  "find": "calc(var(--ml-space-6) + 78px + var(--ml-safe-bottom))",
+  "replace": "0px",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU21",
+  "desc": "改生日按了沒反應",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "onClick={state.redo}>改生日",
+  "replace": ">改生日",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU22",
+  "desc": "切換列標錯頁",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "<ChartTabs now=\"bazi\" />",
+  "replace": "<ChartTabs now=\"ziwei\" />",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  }
