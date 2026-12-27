@@ -108,6 +108,14 @@ for (const size of SIZES) {
 // ───────── 填生日：農曆 ─────────
 test.describe('填生日', () => {
   test.use({ viewport: { width: 390, height: 844 } })
+  test('還沒到的日子不能送出，並說明原因', async ({ page }) => {
+    await page.goto(`${BASE}#/birth`)
+    await fillBirth(page, { date: '2026-11-28', clock: '08:15', gender: '女' }) // 今天是 11-27
+    await expect(page.getByText('這一天還沒到')).toBeVisible()
+    await expect(page.getByTestId('ml-make-chart')).toBeDisabled()
+    await fillBirth(page, { date: '2026-11-27' })
+    await expect(page.getByTestId('ml-make-chart')).toBeEnabled()
+  })
   test('農曆：真的有閏月才出現「是閏 X 月」，換算出的國曆直接顯示，存檔存國曆；生日不出現在任何請求', async ({ page }) => {
     const seen: string[] = []
     page.on('request', (r) => seen.push(`${decodeURIComponent(r.url())}\n${r.postData() ?? ''}`))
