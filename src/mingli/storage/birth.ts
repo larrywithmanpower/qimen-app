@@ -1,6 +1,6 @@
 // 生辰：八字、紫微、本命星盤共用同一份，只存在這台裝置的 IndexedDB，不碰 localStorage、不送任何網路請求
 // 舊版紫微（ml-birth）、星盤（ml-natal）各存各的：讀不到新的共用資料時從這兩筆合併，舊的兩筆原樣留著，按「清除」才一起刪
-import { delMany, get, set } from 'idb-keyval'
+import { get, set } from 'idb-keyval'
 import type { Gender } from '../ziwei/engine'
 import { TIMES, timeIndexOf } from './times'
 import { renewMark, wipeSaved } from './wipe'
@@ -139,10 +139,5 @@ export async function choosePerson(pick: Person): Promise<PersonStore> {
 
 // 清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄、八字的 AI 解讀與追問
 export async function clearPerson(): Promise<void> {
-  await wipeSaved()
-  try {
-    await delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
-  } catch {
-    // 沒有可清的東西
-  }
+  await wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
 }

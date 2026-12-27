@@ -211,8 +211,8 @@
   "id": "B27",
   "desc": "清除時漏掉舊版星盤資料",
   "file": "src/mingli/storage/birth.ts",
-  "find": "delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])",
-  "replace": "delMany([PERSON_KEY, BIRTH_KEY])",
+  "find": "wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])",
+  "replace": "wipeSaved([PERSON_KEY, BIRTH_KEY])",
   "test": "src/mingli/storage"
  },
  {
@@ -714,8 +714,8 @@
   "id": "BK1",
   "desc": "刪除生日沒有清掉八字解讀",
   "file": "src/mingli/storage/birth.ts",
-  "find": "  await wipeSaved()\n",
-  "replace": "",
+  "find": "  await wipeSaved([PERSON_KEY,",
+  "replace": "  await (async (_: string[]) => {})([PERSON_KEY,",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -1264,5 +1264,30 @@
   "find": "  if (all[exact]) return exact\n  if (o.context) return null\n",
   "replace": "  if (o.context) return all[exact] ? exact : null\n",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK67",
+  "desc": "「主要是」又被當成假設句",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "(?<![主需重必首次想])要是",
+  "replace": "要是",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK68",
+  "desc": "主詞漏了「自己的力量」",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "(?:整體|自己的)力量",
+  "replace": "整體力量",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK69",
+  "desc": "生日跟刪除記號分兩步刪（Playwright）",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "      births.forEach((k) => s.delete(k))\n",
+  "replace": "      s.transaction.addEventListener('complete', () => { void transact((x) => births.forEach((k) => x.delete(k))) })\n",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
  }
 ]

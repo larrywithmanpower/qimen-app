@@ -1,15 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => new Map<string, unknown>())
-vi.mock('idb-keyval', () => ({
-  get: async (k: string) => structuredClone(db.get(k)),
-  set: async (k: string, v: unknown) => { db.set(k, structuredClone(v)) },
-  del: async (k: string) => { db.delete(k) },
-  delMany: async (ks: string[]) => { ks.forEach((k) => db.delete(k)) },
-  keys: async () => [...db.keys()],
-  createStore: () => undefined,
-}))
+vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 
+import { db } from './fakeDb'
 import { choosePerson, clearPerson, loadPerson, mergeLegacy, mergePerson, natalBirthOf, personText, updatePerson, ziweiBirthOf } from '../birth'
 
 const BIRTH = { solarDate: '1990-05-15', timeIndex: 4, gender: '女' }

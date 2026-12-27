@@ -31,13 +31,15 @@ export const transact = (work: (s: IDBObjectStore) => void): Promise<void> =>
   })
 
 const PREFIXES = ['ml-bazi-ai:', 'ml-followup:']
-// 按「刪除生日」：八字的解讀與追問、紫微的對話全部清掉（包含改生日之前那幾份）
-export async function wipeSaved(): Promise<void> {
+// 按「刪除生日」：八字的解讀與追問、紫微的對話全部清掉（包含改生日之前那幾份）。
+// births 是存生日的 key，要在同一個 transaction 刪：分兩步的話，中間打開的分頁會拿到新記號配舊生日，之後又寫得進去
+export async function wipeSaved(births: string[] = []): Promise<void> {
   wipeListeners.forEach((fn) => fn())
   mark = null
   try {
     await transact((s) => {
       s.put(`${Date.now()}-${Math.random()}`, WIPED)
+      births.forEach((k) => s.delete(k))
       const all = s.getAllKeys()
       all.onsuccess = () => all.result.forEach((k) => { if (typeof k === 'string' && PREFIXES.some((p) => k.startsWith(p))) s.delete(k) })
     })

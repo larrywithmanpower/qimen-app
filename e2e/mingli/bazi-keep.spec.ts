@@ -510,6 +510,31 @@ test('兩個分頁：一頁刪除生日，另一頁等著的解讀、追問、�
   expect((await storedKeys(page)).filter((k) => k.includes('1990'))).toEqual([])
 })
 
+test('刪除生日：記號、生日、八字解讀、紫微對話同一刻一起變，中間讀不到「新記號＋舊生日」', async ({ page }) => {
+  const { hold, held } = await holdWrites(page, 'ml-bazi-wiped')
+  await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await putStored(page, { 'ml-birth': { solarDate: PERSON.date, timeIndex: 4, gender: '女' }, 'ml-natal': { date: PERSON.date, time: '08:30', cityId: 'taipei' }, 'ml-followup:1990-05-15|女|4': [] })
+  const mine = (ks: string[]) => ks.filter((k) => /^ml-(person|birth|natal|bazi-|followup:)/.test(k)).map((k) => k.replace(/:.*/, ':')).sort()
+  expect(mine(await storedKeys(page))).toEqual(['ml-bazi-ai:', 'ml-birth', 'ml-followup:', 'ml-natal', 'ml-person'])
+  await hold(true)
+  await page.getByTestId('ml-bz-clear').click()
+  await expect.poll(held).toBe(1)
+  // 刪除還沒完成就先排隊讀：資料庫一放行，讀到的就是完成那一刻的樣子
+  await page.evaluate(() => new Promise<void>((queued) => {
+    const req = indexedDB.open('keyval-store')
+    req.onsuccess = () => {
+      const all = req.result.transaction('keyval').objectStore('keyval').getAllKeys()
+      ;(window as unknown as { __snap: Promise<string[]> }).__snap = new Promise((done) => { all.onsuccess = () => done(all.result.map(String)) })
+      queued()
+    }
+  }))
+  await hold(false)
+  expect(mine(await page.evaluate(() => (window as unknown as { __snap: Promise<string[]> }).__snap))).toEqual(['ml-bazi-wiped'])
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+})
+
 test('兩個分頁：一頁重新解讀後，另一頁拿舊的追問，不會蓋掉新的解讀', async ({ page }) => {
   const ai = await setup(page)
   await go(page).click()
