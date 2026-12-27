@@ -287,6 +287,24 @@ test('重新整理後：同一題的解讀還在、按鈕是「重新解讀」�
   expect(readings).toHaveLength(2)
 })
 
+test('被婉拒後改了近況或問題：婉拒的訊息收起來、可以再問；改回去還是看得到，不重叫', async ({ page }) => {
+  const { readings } = await setup(page, [json(answer('回答'))], json({ refusal: { kind: 'selfharm', message: '先照顧自己，安心專線 1925 隨時有人在。' } }))
+  await page.goto(`${BASE}${HASH}`)
+  const btn = page.getByTestId('ml-ai-ziwei-btn'), refused = page.getByTestId('ml-ai-refusal')
+  await btn.click()
+  await expect(refused).toContainText('1925')
+  await expect(btn).toHaveCount(0)
+  await page.getByTestId('ml-context-open').click()
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await expect(btn).toBeVisible()
+  await expect(refused).toHaveCount(0)
+  await page.getByTestId('ml-context-input').fill('')
+  await expect(refused).toContainText('1925')
+  await page.getByTestId('ml-ziwei-question').fill('適合換工作嗎')
+  await expect(btn).toBeVisible()
+  expect(readings).toHaveLength(1)
+})
+
 test('舊版存的對話串（沒有近況欄位）：照樣讀得到，一筆不少，同一題顯示「重新解讀」', async ({ page }) => {
   const { readings } = await setup(page, [json(answer('回答'))])
   await page.goto(BASE)

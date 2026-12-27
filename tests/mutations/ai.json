@@ -567,11 +567,11 @@
  },
  {
   "id": "A65",
-  "desc": "畫面：紫微改近況不清掉解讀（key 不含近況，Playwright）",
+  "desc": "畫面：紫微改近況後，婉拒還擋著不能再問（key 不含近況，Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
   "find": "JSON.stringify([q.trim(), clipContext(context) ?? '', f])",
   "replace": "JSON.stringify([q.trim(), f])",
-  "test": "e2e/mingli/followup-more.spec.ts",
+  "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
  {
