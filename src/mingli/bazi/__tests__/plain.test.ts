@@ -41,10 +41,10 @@ describe('說話的分寸', () => {
       expect(rowOf(p, 'strength').text).not.toContain('兩種看法')
     }
   })
-  it('喜忌每一張都有「參考」的標示與理由，不寫定論', () => {
+  it('格局、喜忌每一張都有「參考」的標示與理由，不寫定論', () => {
     for (const c of charts) {
+      expect(plainOf(c).rows.filter((r) => r.ref).map((r) => r.id)).toEqual(['pattern', 'like'])
       const like = rowOf(plainOf(c), 'like')
-      expect(like.ref).toBe(true)
       expect(like.text).toContain('參考')
       expect(like.basis.length).toBeGreaterThan(5)
       expect(like.text).not.toMatch(/你的用神|一定要/)

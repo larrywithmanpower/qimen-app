@@ -1,5 +1,5 @@
 // 把判斷結果寫成使用者看得懂的話：全部用規則組出來，不叫 AI、不扣次數
-// 說話的分寸：強弱把握低就說「兩種看法都有」並講兩種看法各看到什麼；喜忌一律是「參考」
+// 說話的分寸：強弱把握低就說「兩種看法都有」並講兩種看法各看到什麼；格局、喜忌一律是「參考」
 import { ELEMENTS, elementOf, hiddenStems, tenGod } from './engine'
 import type { BaziChart, Element, PillarKey } from './engine'
 import { GROUPS, fullBureau, groupOf, judge, leadGroup, mainElement, rootOf, strengthWithoutBureau } from './judge'
@@ -88,7 +88,7 @@ function patternBasis(pillars: string[], j: BaziJudgement): string {
 
 function patternRow(pillars: string[], j: BaziJudgement): Row {
   const other = j.pattern.rule && !j.followTarget && j.certainty.pattern.level === '低' ? '。有的算法會取到別的格' : ''
-  const row = { id: 'pattern', label: '格局', basis: patternBasis(pillars, j) + other } as const
+  const row = { id: 'pattern', label: '格局', ref: true, basis: patternBasis(pillars, j) + other } as const
   const { name, status, sub } = j.pattern
   if (!name) return { ...row, value: '少了時辰，還不能確定', text: '格局看的是月份的主題，不同時辰會有不同結果，先不下結論。' }
   const extra = j.followKind === '假從' ? `另一種看法不這樣算，會看成${sub!.map(patternLabel).join('、')}。` : j.followTarget ? '' : (STATUS_WORDS[status!] ? `以本站的算法看，${STATUS_WORDS[status!]}` : '')
