@@ -36,6 +36,8 @@ export function baziFacts(chart: BaziChart, p: Plain, topic: Topic, luck: Gz | u
   const j = p.judgement, day = p.pillars[2][0], rated = j.like.length > 0
   const run = (s: Gz, level: string) => ({ ganzhi: s.stem + s.branch, stemGod: tenGod(day, s.stem), branchGod: tenGod(day, hiddenStems(s.branch)[0]), ...(rated && { level }) })
   const y = yearFlow(p, current, year)
+  // marks 是今年跟現在這步大運的沖合；選了別步就不送，免得 AI 講成跟選的那步的關係
+  const same = !!luck && !!current && luck.stem === current.stem && luck.branch === current.branch
   const flags = [j.flags?.sealHeavy && '印重身輕', j.flags?.oneElement && '一方秀氣', j.patternUse && '祿刃用官'].filter(Boolean)
   const strength = p.rows.find((r) => r.id === 'strength')!
   return {
@@ -51,7 +53,7 @@ export function baziFacts(chart: BaziChart, p: Plain, topic: Topic, luck: Gz | u
     gods: godAmounts(chart),
     flags,
     ...(luck && { luck: run(luck, stepFlow(p, luck).level) }),
-    year: { ...run(year, 'final' in y ? y.final : y.level), ...('withLuck' in y && { marks: y.withLuck }) },
+    year: { ...run(year, 'final' in y ? y.final : y.level), ...(same && 'withLuck' in y && { marks: y.withLuck }) },
   }
 }
 

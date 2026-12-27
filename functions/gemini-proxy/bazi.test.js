@@ -61,12 +61,23 @@ describe('送出去的資料', () => {
       const now = factsOf(d, t, g).facts;
       for (let i = 0; i < 9; i++) {
         const { chart, facts } = factsOf(d, t, g, '個性', i);
-        expect(facts.year).toEqual(now.year);
+        expect({ ...facts.year, marks: 0 }).toEqual({ ...now.year, marks: 0 });
         expect(facts.luck.ganzhi).toBe(chart.luck[i].stem + chart.luck[i].branch);
         if (facts.luck.level !== now.luck?.level) differ++;
       }
     }
     expect(differ).toBeGreaterThan(20); // 真的有大運好壞不同的情況，不是剛好一樣
+  });
+  it('今年的 marks 是跟現在那步比的：選現在那步才送，選別步、沒選都不送', () => {
+    let have = 0;
+    for (const [d, t, g] of CHARTS.slice(0, 60)) {
+      const { chart, facts } = factsOf(d, t, g);
+      if (!facts.luck) { expect(facts.year).not.toHaveProperty('marks'); continue; }
+      expect(Array.isArray(facts.year.marks)).toBe(true);
+      if (facts.year.marks.length) have++;
+      chart.luck.forEach((s, i) => { if (s.stem + s.branch !== facts.luck.ganzhi) expect(factsOf(d, t, g, '個性', i).facts.year).not.toHaveProperty('marks'); });
+    }
+    expect(have).toBeGreaterThan(10);
   });
   it('語氣只有吉、平，不送凶', () => {
     expect(new Set(CHARTS.map(([d, t, g]) => baziTone(factsOf(d, t, g).facts)))).toEqual(new Set(['吉', '平']));
@@ -204,12 +215,13 @@ describe('盤面核對：正確的不誤報', () => {
   const GOOD = [
     ...HIGH.slice(0, 5).map((f) => [f, goodHigh(f)]),
     [LOW, '日主是庚金。強弱接近中和，兩種看法都有：偏強的看法看到天干有同伴幫忙，偏弱的看法看到月份不幫忙。'],
+    [LOW, '日主強弱的把握不高，日主強弱是偏強還是偏弱，兩種看法都有。'],
     [LOW, '有人認為你偏強，也有人認為你偏弱，兩種看法都有。月支坐七殺（壓力和挑戰），所以取七殺格。'],
     [LOW, '日支是偏印（獨特的想法），年柱天干是比肩。這十年走丁丑大運，正官和正印一起來，步調可以放慢。'],
     [LOW, '丁丑大運裡，今年丙午是七殺，壓力會多一點，先把事情排順序。你有強項，也有弱點，不用一次扛完。'],
     [LOW, '不管你偏強還是偏弱，先挑一件事開口請人幫忙。喜忌只當參考：水是可以參考的方向。流年丙午。'],
   ];
-  it('10 份', () => expect(GOOD).toHaveLength(10));
+  it('11 份', () => expect(GOOD).toHaveLength(11));
   it.each(GOOD.map(([f, t], i) => [i + 1, f, t]))('第 %i 份', (_i, f, t) => {
     expect(chartProblems('bazi', f, t)).toEqual([]);
   });
@@ -231,6 +243,8 @@ describe('盤面核對：故意寫錯的全部抓到', () => {
     ['強弱', h, `你的命格偏${flip}`],
     ['強弱', h, `整體力量${flip}，要調整步調`],
     ['強弱（把握低寫成肯定）', LOW, '你身強，撐得住'],
+    ['強弱（把握低寫成肯定）', LOW, '日主強弱是偏弱，需要幫手'],
+    ['強弱（把握低寫成肯定）', LOW, '日主庚金強弱判斷是偏強'],
     ['強弱（把握低寫成肯定）', LOW, '日主偏弱，需要幫手。這張盤有兩種看法。'],
     ['格局', LOW, '取正官格，適合守規矩的地方'],
     ['格局', h, `這是${other(GODS.slice(2), [h.pattern.name])}格`],
@@ -288,6 +302,8 @@ describe('盤面核對：問工作的常見寫法', () => {
     '火可以幫你中和冬天的寒氣，午休出去走一走。',
     '你是己土，身弱不代表能力差，只是要多找支援。',
     '日主強弱要看整張盤，這裡只當參考。',
+    '日主強弱的把握不高，先當參考。',
+    '日主強弱：偏弱，先找幫手。',
     '日主己土強弱判斷是偏弱，工作上多找幫手。',
     '命格的強弱只是起點，先看手上有什麼資源。',
     '先弄清楚自己的力量強弱，再決定接多少案子。',
@@ -297,6 +313,9 @@ describe('盤面核對：問工作的常見寫法', () => {
     '日主己土偏強，工作上可以一個人扛。',
     '你身強，撐得住大案子。',
     '日主強弱分明，日主偏強，可以一個人扛。',
+    '日主己土強弱判斷是偏強，可以一個人扛。',
+    '日主強弱偏強，先做再說。',
+    '日主的強弱判定為偏強。',
     '身強弱點就少，放手去做。',
     '你的力量偏強，先做再說。',
     '你很強的，撐得住。',
@@ -328,6 +347,12 @@ describe('盤面核對：問工作的常見寫法', () => {
     expect(BAD.length).toBeGreaterThanOrEqual(15);
   });
   it.each(GOOD)('講對不擋：%s', (t) => expect(chartProblems('bazi', facts, t)).toEqual([]));
+  it('日主強弱的說法：前端也一樣，講對的收、講錯的退', () => {
+    const raw = (text) => ({ verdict: '先看一件事', tone: baziTone(facts), risk: 'none', paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: [{ id: 'x', title: 'x', source: 'x' }] }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
+    const about = (list) => list.filter((t) => t.includes('強弱'));
+    for (const t of about(GOOD)) expect(validateAiReading('bazi', facts, baziTone(facts), raw(t)), t).not.toBeNull();
+    for (const t of about(BAD)) expect(validateAiReading('bazi', facts, baziTone(facts), raw(t)), t).toBeNull();
+  });
   it.each(BAD)('講錯要擋：%s', (t) => expect(chartProblems('bazi', facts, t).length).toBeGreaterThan(0));
   it('類別只會是固定的幾個名稱，寫日誌才不會帶到內容', () => {
     const types = new Set(BAD.flatMap((t) => chartIssues('bazi', facts, t).map((i) => i.type)));
