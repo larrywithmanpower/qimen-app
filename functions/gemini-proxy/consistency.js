@@ -166,6 +166,17 @@ const LINK = '(?:\\s|的|是|為|走|到|在|逢|「|：|:)*';
 const RUN = '(?:大運|運(?!勢|氣|程|途|用|作|轉))';
 const AND = '(?:、|和|與|跟|及)';
 
+// 「偏強、偏弱兩種看法都有」「偏強和偏弱都說得通」：兩邊並列才是真的兩種看法。
+// 「偏強，不是偏弱」是下了結論；並列完又說「其實偏強」也是
+const sentenceAfter = (text, i) => text.slice(i).split(/[。；！？\n]/)[0];
+function bothViews(first, rest) {
+  if (!/^[偏太很]?[強弱]/.test(first)) return false;
+  const other = `身?[偏太很]?${first.includes('強') ? '弱' : '強'}`;
+  const pair = new RegExp(`^(?:、|／|/|和|與|跟|及|以及)${other}[^，]{0,6}(?:兩種|兩邊|兩個|都|皆|之間)(?!不)`).test(rest)
+    || new RegExp(`^也?(?:說得通|講得通|有道理|可以)，${other}也`).test(rest);
+  return pair && !/(?:其實|應該|而是|傾向|更像|比較|還是|更|是)(?:算|是|會|像|接近)*身?[偏太很]?[強弱](?!的)/.test(rest);
+}
+
 function baziProblems(facts, text) {
   const out = [];
   let type = '十神';
@@ -230,6 +241,7 @@ function baziProblems(facts, text) {
       if (m[0].startsWith('身') && /^(、|和|與)?身[強弱]/.test(tail)) continue;
       // 火來中和冬天的寒氣：動詞，不是強弱
       if (got === '中和' && /^(掉|一下|了|這|那|冬|夏|寒|壓|冷|過)/.test(tail)) continue;
+      if (low && bothViews(m[1], sentenceAfter(text, m.index + m[0].length))) continue;
       if (low) { if (!(got === '中和' && base === '中和')) say(m[0], '把握低，兩種看法都有'); }
       else if (got !== base && !(base === '從強' && got === '強') && !(base === '從弱' && got === '弱')) say(m[0], base);
     }
