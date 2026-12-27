@@ -146,3 +146,31 @@ it('全部名稱都是繁體（1900～2026 每 17 天取一天）', () => {
     expect(JSON.stringify(at(d, null, '男')), d).not.toMatch(simplified)
   }
 })
+
+// 30 案不會剛好用到每一格，這裡把口訣表每一格都跑到：連續 400 天 × 12 時辰，逐柱比對，並確認每格都出現過
+describe('神煞口訣每一格都對', () => {
+  const NOBLE: Record<string, string> = { 甲: '丑未', 戊: '丑未', 庚: '丑未', 乙: '子申', 己: '子申', 丙: '亥酉', 丁: '亥酉', 壬: '卯巳', 癸: '卯巳', 辛: '寅午' }
+  const SCHOLAR: Record<string, string> = { 甲: '巳', 乙: '午', 丙: '申', 丁: '酉', 戊: '申', 己: '酉', 庚: '亥', 辛: '子', 壬: '寅', 癸: '卯' }
+  // [三合局, 驛馬, 桃花, 華蓋]
+  const GROUPS = [['申子辰', '寅', '酉', '辰'], ['寅午戌', '申', '卯', '戌'], ['巳酉丑', '亥', '午', '丑'], ['亥卯未', '巳', '子', '未']]
+  const group = (b: string) => GROUPS.find(([g]) => g.includes(b))!
+  const charts = Array.from({ length: 400 }, (_, i) => new Date(Date.UTC(1990, 2, 1 + i)).toISOString().slice(0, 10))
+    .flatMap((date) => Array.from({ length: 12 }, (_, timeIndex) => buildBazi({ date, time: null, timeIndex, gender: '女' })))
+
+  it.each(['天乙貴人', '文昌', '驛馬', '桃花', '華蓋'])('%s', (star) => {
+    const seen = new Set<string>()
+    let wrong = 0
+    for (const { pillars } of charts) {
+      const day = pillars[2].stem, bases = [pillars[0].branch, pillars[2].branch]
+      for (const p of pillars) {
+        const keys = star === '天乙貴人' ? (NOBLE[day].includes(p.branch) ? [day] : [])
+          : star === '文昌' ? (SCHOLAR[day] === p.branch ? [day] : [])
+            : bases.filter((b) => group(b)[{ 驛馬: 1, 桃花: 2, 華蓋: 3 }[star]!] === p.branch)
+        keys.forEach((k) => seen.add(k + p.branch))
+        if (p.stars.includes(star) !== keys.length > 0) wrong++
+      }
+    }
+    expect(wrong).toBe(0)
+    expect(seen.size).toBe(star === '天乙貴人' ? 20 : star === '文昌' ? 10 : 12)
+  })
+})

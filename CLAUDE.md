@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案概述
 
-「星墨命理」：塔羅（三張牌陣）、梅花易數、紫微斗數的解讀 PWA。React 19 + Vite + TypeScript，部署於 Firebase Hosting（https://mingli-yuxuan.web.app/ ，專案 qimen-app-487007、site `mingli-yuxuan`，base path `/`）。程式全在 `src/mingli/`，舊的奇門 AI 大師已移除，`#/qimen` 與其他未知網址一律導回首頁 `#/`。
+「星墨命理」：塔羅（三張牌陣）、梅花易數、紫微斗數的解讀 PWA，另有四柱八字排盤（只排盤、不解讀）。React 19 + Vite + TypeScript，部署於 Firebase Hosting（https://mingli-yuxuan.web.app/ ，專案 qimen-app-487007、site `mingli-yuxuan`，base path `/`）。程式全在 `src/mingli/`，舊的奇門 AI 大師已移除，`#/qimen` 與其他未知網址一律導回首頁 `#/`。
 
 ## 常用指令
 
@@ -15,7 +15,7 @@ npm run lint         # ESLint
 npm run test:unit    # vitest：排盤／牌序對答案、AI 檢查、gemini-proxy 後端
 npm run test:ui      # Playwright 命理畫面測試（playwright.mingli.config.ts，一律 headless）
 npm test             # 上面兩者
-npm run test:mutation   # 故意改錯測試：node tests/mutation.mjs [組別]，例如 ai、tarot、meihua、ziwei、ui
+npm run test:mutation   # 故意改錯測試：node tests/mutation.mjs [組別]，例如 ai、tarot、meihua、ziwei、bazi、ui
 npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測試通過 → 帶正式代理網址 build → firebase hosting deploy（本機不跑測試）
 ```
 
@@ -23,8 +23,10 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 
 ## 架構
 
-- 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`：`/` 首頁、`/tarot`、`/meihua`、`/ziwei`、`/records`、`/accuracy`、`/me`。
+- 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`：`/` 首頁、`/tarot`、`/meihua`、`/ziwei`、`/bazi`、`/records`、`/accuracy`、`/me`。
 - 排盤引擎都是純函式：`tarot/engine.ts`（同一牌序編號洗出同一副牌）、`meihua/engine.ts`、`ziwei/engine.ts`（包 iztro，流派設定寫死）。
+- 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`，不叫 AI。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
+- 生辰：八字、紫微、本命星盤共用 `storage/birth.ts` 的一份（IndexedDB key `ml-person`）；欄位 null＝還沒問過、`'unknown'`＝使用者不知道，頁面只問缺的欄位（`ui/BirthKit.tsx`）。舊版 `ml-birth`、`ml-natal` 讀得到就合併、原樣保留；兩份生日不同時請使用者選，另一份留著可換回。「清除」三個 key 一起刪。
 - 問題：首頁輸入後存在 `ui/session.ts`；塔羅、梅花頁可用 `ui/QuestionBar.tsx` 在抽牌／起卦前修改。沒有問題不能開始，範例問題只當 placeholder。紫微問題可空。
 - 樣式：色碼只准寫在 `styles/tokens.css`，class 一律 `ml-` 開頭（`__tests__/static.test.ts` 會檢查）。
 
