@@ -30,7 +30,10 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
   const [topic, setTopic] = useState<Topic>(() => TOPICS.find((t) => t === asked?.topic) ?? '個性')
   // 在別頁改過的近況：先留著，看完上次的結果再讓使用者換過去
   const [newer, setNewer] = useState(() => (asked && (asked.context ?? '') !== (clipContext(session.context) ?? '') ? session.context : null))
+  const [swapped, setSwapped] = useState(0) // 按「改用新的近況」才換一個輸入框；自己打字時不可以換，焦點和選字會斷
   const [context, setContext] = useState(newer === null ? session.context : asked?.context ?? '')
+  // 使用者一動欄位，之前在別頁改的那份就作廢，不能再拿來蓋掉剛打的
+  const changeContext = (v: string) => { setContext(v); updateSession({ context: v }); setNewer(null) }
   const clean = clipContext(context)
   const facts = baziFacts(chart, plain, topic, luck, year, current), tone = baziTone(facts), question = TOPIC_QUESTION[topic]
   const ai = useBaziReading({ birth: birthKey(person), topic, luck: luck ? luck.stem + luck.branch : '', year: year.stem + year.branch, context: clean })
@@ -58,7 +61,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
           <button key={t} type="button" data-testid={`ml-bz-topic-${t}`} aria-pressed={t === topic} disabled={loading} onClick={() => setTopic(t)}>{t}</button>
         ))}
       </div>
-      <ContextField key={newer === null ? 'now' : 'asked'} value={context} canEdit={!loading} onChange={(v) => { setContext(v); updateSession({ context: v }) }} />
+      <ContextField key={swapped} value={context} canEdit={!loading} onChange={changeContext} />
       {loading && <AiLoading />}
       {!loading && refusal && <AiRefusalView refusal={refusal} />}
       {!loading && issue && !refusal && (
@@ -70,7 +73,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
       {!loading && newer !== null && (
         <div className="ml-bz-again" data-testid="ml-bz-ai-newer">
           <p className="ml-bz-note">這是你上次問的結果。你後來{newer.trim() ? `把近況改成「${newer.trim()}」` : '把近況清空了'}，要用新的再問，按這裡。</p>
-          <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-use-newer" onClick={() => { setContext(newer); updateSession({ context: newer }); setNewer(null) }}>改用新的近況</button>
+          <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-use-newer" onClick={() => { changeContext(newer); setSwapped(swapped + 1) }}>改用新的近況</button>
         </div>
       )}
       {!loading && saved && (

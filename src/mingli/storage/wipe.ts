@@ -79,18 +79,22 @@ export async function wipeSaved(births: string[] = []): Promise<boolean> {
     const all = s.getAllKeys()
     all.onsuccess = () => all.result.forEach((k) => { if (typeof k === 'string' && PREFIXES.some((p) => k.startsWith(p))) s.delete(k) })
   }
-  let gone = true
+  let gone = true, next: Mark
   try {
-    await transact((s) => { newMark(s); remove(s) })
+    await transact((s) => { next = newMark(s); remove(s) })
   } catch {
     // 空間滿了，記號寫不進去會連刪除一起取消：改成只刪（不需要空間）。舊記號也刪掉，拿著它的分頁就寫不回來；
-    // 補寫記號緊接著排隊，不等刪完才送，中間不留空檔給別的分頁
+    // 補寫記號緊接著排隊，不等刪完才送，中間不留空檔給別的分頁。
+    // 補寫用 readMark（沒有記號才寫）：要是連刪除都失敗，舊記號還在，就原樣不動
     const removed = erase((s) => { s.delete(WIPED); remove(s) })
-    const marked = transact(newMark).catch(() => {}) // 還是寫不進去也算刪成功
+    const marked = readMark() // 還是寫不進去也算刪成功
     gone = await removed
-    await marked
+    next = await marked
   }
-  mark = null
-  if (gone) wipeListeners.forEach((fn) => fn())
+  // 沒刪成功：命盤還在畫面上，手上的記號不換，否則會拿到別的分頁刪除之後的記號，把生日寫回來
+  if (gone) {
+    mark = Promise.resolve(next)
+    wipeListeners.forEach((fn) => fn())
+  }
   return gone
 }

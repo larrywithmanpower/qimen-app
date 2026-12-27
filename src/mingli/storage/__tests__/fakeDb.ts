@@ -12,8 +12,16 @@ export const fakeIdb = () => {
       const todo: (() => void)[] = []
       const ask = (read: () => unknown) => { const r: { result?: unknown; onsuccess?: () => void } = {}; todo.push(() => { r.result = read(); r.onsuccess?.() }); return r }
       const s = { transaction: null, get: (k: string) => ask(() => structuredClone(db.get(k))), getAllKeys: () => ask(() => [...db.keys()]), put: (v: unknown, k: string) => { if (broken.put > 0) { broken.put--; throw new DOMException('full', 'QuotaExceededError') } db.set(k, structuredClone(v)) }, delete: (k: string) => { if (broken.del) throw new DOMException('no', 'UnknownError'); db.delete(k) } }
-      cb(s)
-      while (todo.length) todo.shift()!()
+      // 中間丟錯就整個取消，跟真的一樣
+      const before = new Map(db)
+      try {
+        cb(s)
+        while (todo.length) todo.shift()!()
+      } catch (e) {
+        db.clear()
+        before.forEach((v, k) => db.set(k, v))
+        throw e
+      }
     })
     queue = job.catch(() => {})
     return job

@@ -362,6 +362,42 @@ for (const [mode, seen, words] of [['refuse', 'ml-ai-refusal', '1925'], ['limit'
   })
 }
 
+test('回到上次的結果後自己改近況：提示收掉、打的字不會被舊的蓋掉、焦點不跳', async ({ page }) => {
+  const ai = await setup(page)
+  const field = page.getByTestId('ml-context-input'), newer = page.getByTestId('ml-bz-ai-newer')
+  await page.getByTestId('ml-context-open').click()
+  await field.fill('近況甲')
+  ai.mode = 'hold'
+  await go(page).click()
+  await expect.poll(() => ai.held.length).toBe(1)
+  await page.goto(`${BASE}#/tarot`)
+  await page.getByTestId('ml-context-input').fill('近況乙')
+  await ai.held[0]('ok')
+  await page.goto(`${BASE}#/bazi`)
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(field).toHaveValue('近況甲')
+  await expect(newer).toContainText('近況乙')
+  await field.focus()
+  await field.press('ControlOrMeta+a')
+  // 記住這個輸入框：重新掛載的話就不是同一個了
+  const same = await field.elementHandle()
+  let typed = ''
+  for (const ch of '近況丙丁') {
+    await page.keyboard.insertText(ch)
+    typed += ch
+    await expect(field).toHaveValue(typed)
+    await expect(field).toBeFocused()
+    expect(await same!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(newer).toHaveCount(0)
+  }
+  await page.getByTestId('ml-me-ziwei').click()
+  await expect(page.getByTestId('ml-context-input')).toHaveValue('近況丙丁')
+  await page.getByTestId('ml-me-bazi').click()
+  await ready(page)
+  await expect(field).toHaveValue('近況丙丁')
+  await expect(newer).toHaveCount(0)
+})
+
 test('帶近況問過，重新整理後近況空白：看得到那份和提醒；重新解讀後只剩新的那一份，追問也換掉', async ({ page }) => {
   const ai = await setup(page)
   await page.getByTestId('ml-context-open').click()
@@ -745,6 +781,35 @@ test('全新裝置、記號永遠寫不進去：一頁刪除生日，另一頁�
   await expect(other.getByTestId('ml-followup-item')).toHaveCount(1)
   expect(await birthKeys(page)).toEqual([])
 })
+
+for (const alone of [false, true]) {
+  test(`刪除失敗的那一頁再解讀、追問：${alone ? '沒有人刪掉，照常存' : '別的分頁刪成功了，寫不回來'}`, async ({ page, context }) => {
+    await breakable(page)
+    const ai = await setup(page)
+    await expect(go(page)).toBeVisible()
+    const other = await context.newPage()
+    await prepare(other)
+    await wire(other, ai)
+    await other.goto(`${BASE}#/bazi`)
+    await expect(go(other)).toBeVisible()
+    await setBad(page, { full: 99, stuck: true })
+    await page.getByTestId('ml-bz-clear').click()
+    await expect(page.getByTestId('ml-clear-failed')).toBeVisible()
+    await setBad(page, { full: 0, stuck: false })
+    if (!alone) {
+      await other.getByTestId('ml-bz-clear').click()
+      await expect(other.getByTestId('ml-birth-form')).toBeVisible()
+    }
+    await go(page).click()
+    await expect(reading(page)).toBeVisible()
+    await follow(page, '再問一題')
+    await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+    expect((await birthKeys(page)).map((k) => k.split(':')[0])).toEqual(alone ? ['ml-bazi-ai', 'ml-person'] : [])
+    if (!alone) return
+    await page.reload()
+    await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  })
+}
 
 test('存不進裝置：問了就切走，回來看得到解讀，AI 只叫 1 次；看過之後不會一直跳回那個主題', async ({ page }) => {
   // 寫解讀的 transaction 一律失敗

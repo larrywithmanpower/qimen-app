@@ -5,7 +5,7 @@ vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 import { broken, db } from './fakeDb'
 import { choosePerson, clearPerson, loadPerson, mergeLegacy, mergePerson, natalBirthOf, personText, updatePerson, ziweiBirthOf } from '../birth'
 import { addEntry } from '../followup'
-import { WIPED, onWipe, renewMark } from '../wipe'
+import { WIPED, onWipe, pageMark, renewMark } from '../wipe'
 
 const BIRTH = { solarDate: '1990-05-15', timeIndex: 4, gender: '女' }
 const NATAL = { date: '1990-05-15', time: '08:30', cityId: 'taipei' }
@@ -156,6 +156,27 @@ describe('讀寫（IndexedDB）', () => {
       expect(await clearPerson()).toBe(true)
       expect(await addEntry(KEYS[4], entry, other)).toBeNull()
       expect([...db.keys()]).toEqual([])
+    })
+    for (const [name, put] of [['空間滿', 2], ['記號其實寫得進去', 0]] as const) {
+      it(`沒刪成功（${name}）→ 沒有人刪掉時照樣存得進去；別的分頁刪掉後就寫不回來`, async () => {
+        await loadPerson()
+        broken.del = true
+        broken.put = put
+        expect(await clearPerson()).toBe(false)
+        broken.put = 0
+        expect(await addEntry(KEYS[4], entry, await pageMark())).toHaveLength(1)
+        // 別的分頁刪掉：全部清空，換上新的記號
+        db.clear()
+        db.set(WIPED, '別的分頁的新記號')
+        expect(await addEntry(KEYS[4], entry, await pageMark())).toBeNull()
+        expect(left()).toEqual([])
+      })
+    }
+    it('刪成功、重填生日之後，別的分頁又刪掉 → 也寫不回來', async () => {
+      await clearPerson()
+      db.set(WIPED, '別的分頁的新記號')
+      expect(await addEntry(KEYS[4], entry, await pageMark())).toBeNull()
+      expect(left()).toEqual([])
     })
     it('連刪除都失敗 → 回報沒刪成功，不通知畫面清掉；好了再按就刪掉', async () => {
       const told = vi.fn()
