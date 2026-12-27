@@ -1238,7 +1238,7 @@
   "desc": "填充詞改回會越試越久的寫法",
   "file": "functions/gemini-proxy/consistency.js",
   "find": "  const ok = new Uint8Array(c.length + 1);\n",
-  "replace": "  const ok = new Uint8Array(c.length + 1);\n  for (const i of starts) new RegExp(`^(?:${FILL_WORDS.join('|')})*$`).test(c.slice(i, i + 48) + '。');\n",
+  "replace": "  const ok = new Uint8Array(c.length + 1);\n  if (c.startsWith('你算是算是')) for (const i of starts) new RegExp(`^(?:${FILL_WORDS.join('|')})*$`).test(c.slice(i, i + 52) + '。');\n",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
