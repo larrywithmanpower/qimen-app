@@ -1,8 +1,9 @@
 /* AI 解讀共用樣式：塔羅、梅花、紫微都用同一組 */
 .ml-ai-loading {
-  display: flex; align-items: center; justify-content: center; gap: var(--ml-space-2);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ml-space-2);
   padding: 20px; color: var(--ml-ink-muted); font-size: var(--ml-fs-body); letter-spacing: .1em;
 }
+.ml-ai-slow { flex: 1 0 100%; margin: 0; text-align: center; line-height: 1.7; letter-spacing: 0; text-wrap: balance; }
 .ml-ai-dot {
   width: 8px; height: 8px; border-radius: 50%; background: var(--ml-accent);
   animation: ml-ai-pulse 1.2s ease-in-out infinite;

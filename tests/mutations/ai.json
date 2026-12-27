@@ -51,8 +51,8 @@
   "id": "A7",
   "desc": "後端：日誌記下使用者的問題",
   "file": "functions/gemini-proxy/handler.js",
-  "find": "console.warn('reading format rejected', { kind, attempt, problem, unknownCards, stopReason: out?.stopReason });",
-  "replace": "console.warn('reading format rejected', { kind, attempt, problem, unknownCards, stopReason: out?.stopReason, question });",
+  "find": "unknownCards, stopReason: out?.stopReason });",
+  "replace": "unknownCards, stopReason: out?.stopReason, question });",
   "test": "functions/gemini-proxy"
  },
  {
@@ -374,8 +374,8 @@
   "id": "A42",
   "desc": "追問：送給 Claude 的是解讀用的 schema",
   "file": "functions/gemini-proxy/handler.js",
-  "find": "await claude(followupSystemPrompt(kind), user, followupSchema(kind))",
-  "replace": "await claude(followupSystemPrompt(kind), user)",
+  "find": "[followupSystemPrompt(kind), followupSchema(kind)]",
+  "replace": "[followupSystemPrompt(kind)]",
   "test": "functions/gemini-proxy"
  },
  {
@@ -493,8 +493,8 @@
   "id": "A56",
   "desc": "後端：追問 system prompt 一律用紫微版",
   "file": "functions/gemini-proxy/handler.js",
-  "find": "await claude(followupSystemPrompt(kind), user, followupSchema(kind))",
-  "replace": "await claude(followupSystemPrompt('ziwei'), user, followupSchema(kind))",
+  "find": "[followupSystemPrompt(kind), followupSchema(kind)]",
+  "replace": "[followupSystemPrompt('ziwei'), followupSchema(kind)]",
   "test": "functions/gemini-proxy"
  },
  {
@@ -627,5 +627,45 @@
   "replace": "bottom: var(--ml-space-4)",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "A72",
+  "desc": "前端：等待上限改回 30 秒",
+  "file": "src/mingli/ai.ts",
+  "find": "AI_TIMEOUT_MS = 70_000",
+  "replace": "AI_TIMEOUT_MS = 30_000",
+  "test": "src/mingli/__tests__/ai.test.ts"
+ },
+ {
+  "id": "A73",
+  "desc": "後端：重寫時沒告訴 AI 哪裡不合",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "if (issues) user += retryNote(issues);",
+  "replace": "",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "A74",
+  "desc": "後端：日誌記下跟盤面不合的句子",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "issues.map((i) => i.type)",
+  "replace": "issues.map((i) => i.message)",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "A75",
+  "desc": "後端：第二次不看剩多少時間",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "const timeoutMs = deadline - now();",
+  "replace": "const timeoutMs = AI_BUDGET_MS;",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "A76",
+  "desc": "後端：叫 AI 沒有時間上限",
+  "file": "functions/gemini-proxy/claude.js",
+  "find": "signal: AbortSignal.timeout(timeoutMs)",
+  "replace": "signal: new AbortController().signal",
+  "test": "functions/gemini-proxy/claude.test.js"
  }
 ]

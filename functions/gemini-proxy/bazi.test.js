@@ -7,7 +7,7 @@ import { plainOf } from '../../src/mingli/bazi/plain';
 import { validateAiReading, validateFollowup } from '../../src/mingli/ai';
 import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
 import { parseCardsText } from './cards-text.js';
-import { chartProblems } from './consistency.js';
+import { chartIssues, chartProblems } from './consistency.js';
 import { FOLLOWUP_SCHEMA_SIMPLE, buildUserMessage, followupSchema, followupSystemPrompt } from './prompt.js';
 import { checkReading, validateRequest } from './validate.js';
 
@@ -222,5 +222,86 @@ describe('盤面核對：故意寫錯的全部抓到', () => {
     const f = CHARTS.filter((c) => c[1] === null).map(([d, t, g]) => factsOf(d, t, g).facts)[0];
     expect(chartProblems('bazi', f, '時柱是正官').length).toBe(1);
     expect(chartProblems('bazi', { ...f, pattern: { name: null } }, '取正官格')).toEqual(['寫了「正官格」，盤上是格局還不能確定']);
+  });
+});
+
+// 線上這張虛構盤（1941-01-01 00:30 女）問工作兩次都失敗：第一次的回答沒過盤面核對。
+// 這裡放問工作時常見的寫法：講對的不可以擋、講錯的要擋。偏弱（把握高）、偏財格、庚辰大運、丙午流年
+describe('盤面核對：問工作的常見寫法', () => {
+  const { facts } = factsOf('1941-01-01', '00:30', '女', '工作');
+  const GOOD = [
+    '日主己土偏弱，工作上先找對夥伴，再把事情分批接。',
+    '月柱是劫財坐偏財，取偏財格，適合看市場、談合作。',
+    '年柱天干是傷官，年支是劫財，想法多、同事間競爭也多。',
+    '月支和時支都是偏財（流動的機會），正官在時柱，責任感放在後面發揮。',
+    '年干、年支是傷官、劫財，點子多，也容易跟同事比較。',
+    '月柱和時柱有劫財、偏財、正官，機會多，競爭也多。',
+    '今年在庚辰大運裡，想突破的念頭會比較強。',
+    '今年走庚辰大運的後段，先把手上的案子收好。',
+    '這十年走到丙午年，貴人和學習的機會多一點。',
+    '這十年庚辰大運帶傷官（表達和突破），想換做法很正常。',
+    '今年丙午運勢順一些，正印（學習和貴人）與偏印（獨特的想法）一起來。',
+    '流年支是偏印，適合進修；流年干是正印，有前輩願意帶你。',
+    '這十年傷官格外活躍，說話留三分會更順。',
+    '今年正印格外有幫助，可以找一位前輩固定請教。',
+    '你比較強的是找機會，比較弱的是一個人從頭扛到尾。',
+    '先補你偏弱的地方，例如把流程寫下來。',
+    '可以先幫你強化人脈，再談新的合作。',
+    '你強撐太久反而會漏掉細節，早一點開口分工。',
+    '比身強的人更需要休息，接案前先看自己的時間。',
+    '這是偏財格，不是正財格，收入多半跟機會有關。',
+    '火可以幫你中和冬天的寒氣，午休出去走一走。',
+    '你是己土，身弱不代表能力差，只是要多找支援。',
+  ];
+  const BAD = [
+    '日主己土偏強，工作上可以一個人扛。',
+    '你身強，撐得住大案子。',
+    '你的力量偏強，先做再說。',
+    '你很強的，撐得住。',
+    '你偏強的盤，適合單打獨鬥。',
+    '你偏強的命，適合單打獨鬥。',
+    '整體力量中和，不用特別找幫手。',
+    '月柱是正官坐偏財，適合守規矩的公司。',
+    '年支是偏印，想法獨特。',
+    '年干、年支是劫財、傷官，競爭多。',
+    '月柱和時柱有正印、偏財，貴人多。',
+    '正官在月柱，主管很看重你。',
+    '日支坐偏財，手上機會多。',
+    '日主是戊土，做事穩重。',
+    '你的日主屬金，做事果斷。',
+    '取正財格，適合固定薪水。',
+    '這是傷官格，適合創意工作。',
+    '不是偏財格，而是七殺格。',
+    '這十年走辛巳大運，先求穩。',
+    '這十年是庚辰，今年庚辰運勢也順。',
+    '今年走庚辰，想法多。',
+    '今年丁未年，步調放慢。',
+    '今年在辛巳大運裡，先求穩。',
+    '這十年走正印，適合進修。',
+    '今年是傷官，說話要留意。',
+  ];
+  it('正確、錯誤各至少 15 句', () => {
+    expect(facts).toMatchObject({ strength: { base: '弱', certainty: '高' }, pattern: { name: '偏財' }, luck: { ganzhi: '庚辰' }, year: { ganzhi: '丙午' } });
+    expect(GOOD.length).toBeGreaterThanOrEqual(15);
+    expect(BAD.length).toBeGreaterThanOrEqual(15);
+  });
+  it.each(GOOD)('講對不擋：%s', (t) => expect(chartProblems('bazi', facts, t)).toEqual([]));
+  it.each(BAD)('講錯要擋：%s', (t) => expect(chartProblems('bazi', facts, t).length).toBeGreaterThan(0));
+  it('類別只會是固定的幾個名稱，寫日誌才不會帶到內容', () => {
+    const types = new Set(BAD.flatMap((t) => chartIssues('bazi', facts, t).map((i) => i.type)));
+    expect([...types].sort()).toEqual(['十神', '日主', '強弱', '格局', '大運', '流年'].sort());
+  });
+  // 放寬的句型換到 200 張盤再測：對的不擋；把十神、干支、強弱換成別的就要擋
+  it('200 張盤：同樣的句型，講對的都過、換錯的都擋', () => {
+    for (const [d, t, g] of CHARTS) {
+      const { facts: f } = factsOf(d, t, g, '工作');
+      const [y, m] = [at(f, '年'), at(f, '月')], yr = f.year, lk = f.luck;
+      const ok = [`年干、年支是${y.stemGod}、${y.branchGod}`, `年柱和月柱有${y.branchGod}、${m.stemGod}、${m.branchGod}`, `流年支是${yr.branchGod}`, `今年${yr.ganzhi}運勢`, ...(lk ? [`今年在${lk.ganzhi}大運裡`, `這十年走到${yr.ganzhi}年`] : [])];
+      const out = other(GODS, [y.stemGod, y.branchGod, m.stemGod, m.branchGod]);
+      const bad = [`年干、年支是${out}、${y.branchGod}`, `年柱和月柱有${m.stemGod}、${out}`, '今年辛亥運勢', ...(lk && lk.ganzhi !== '辛亥' ? ['今年在辛亥大運裡', `這十年走到辛亥，步調放慢`] : [])];
+      if (f.strength.certainty === '高' && ['強', '弱'].includes(f.strength.base)) bad.push(`日主${f.dayMaster.stem}${f.dayMaster.element}偏${f.strength.base === '強' ? '弱' : '強'}`);
+      for (const s of ok) expect(chartProblems('bazi', f, s), s).toEqual([]);
+      for (const s of bad) expect(chartProblems('bazi', f, s).length, s).toBeGreaterThan(0);
+    }
   });
 });

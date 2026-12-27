@@ -188,10 +188,10 @@ describe('追問 prompt 與 schema', () => {
   it('FOLLOWUP_SCHEMA 全部欄位 required', () => {
     expect(FOLLOWUP_SCHEMA.required.sort()).toEqual(Object.keys(FOLLOWUP_SCHEMA.properties).sort());
   });
-  it('舊請求只用兩個參數呼叫 claude', async () => {
+  it('一般解讀不換 schema（用 callClaude 預設的）', async () => {
     const { call, claude } = setup([{ verdict: 'v' }]);
     await call({ kind: 'ziwei', question: '', facts: FACTS, tone: '平' });
-    expect(claude.mock.calls[0]).toHaveLength(2);
+    expect(claude.mock.calls[0][2]).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import { test, expect } from './checks'
-import { BASE, DEFAULT_QUESTION, checkLayout, prepare } from './checks'
+import { BASE, DEFAULT_QUESTION, checkLayout, prepare, settled } from './checks'
 
 // 2026-11-30 首頁 v2：上方「墨・東方／星・西方」切換；墨＝神明主題報告＋梅花紫微，星＝今日一牌＋星座＋塔羅；兩面都能問一件事
 test.use({ viewport: { width: 390, height: 844 } })
@@ -14,6 +14,14 @@ test.beforeEach(async ({ page }) => {
 const toStar = async (page: import('playwright/test').Page) => {
   await page.getByTestId('ml-side-star').click()
   await expect(page.getByTestId('ml-home')).toHaveAttribute('data-side', 'star')
+}
+
+// 等畫面真的停穩：另一面拿掉了、字型到了、沒有動畫在跑。不用秒數猜，電腦忙的時候才不會誤判
+const still = async (page: import('playwright/test').Page) => {
+  await expect(page.locator('.ml-hm-track')).toBeVisible()
+  await expect(page.locator('.ml-hm-track')).not.toHaveAttribute('data-moving')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await settled(page)
 }
 
 test('預設在墨：梅花、紫微方法卡在，奇門不是按鈕；12 個星座頭像都連到該星座今日運勢', async ({ page }) => {
@@ -129,10 +137,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, {
   test(`${size.width}×${size.height} 墨、星兩面版面檢查都沒有問題`, async ({ page }) => {
     await page.setViewportSize(size)
     await page.reload()
-    await page.waitForTimeout(800)
+    await still(page)
     expect(await checkLayout(page)).toEqual([])
     await toStar(page)
-    await page.waitForTimeout(1100)
+    await still(page)
     expect(await checkLayout(page)).toEqual([])
   })
 }
@@ -154,15 +162,36 @@ test('一般動態：墨跡約 0.95 秒、內容左右滑 0.8 秒', async ({ pag
 
 test('西切東也有滑動：先停在星那面，再往右滑回墨', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // 首頁用計時器收掉滑動；換成假時鐘，電腦忙的時候計時器才不會搶在滑動前面跑完
+  const t0 = new Date('2026-06-01T12:00:00+08:00').getTime()
+  await page.clock.install({ time: t0 })
+  await page.reload()
   await toStar(page)
   await expect(page.locator('.ml-hm-track')).not.toHaveAttribute('data-moving')
+  await page.clock.pauseAt(t0 + 3600_000)
+  // 滑動一開始就停住，直接量它在開頭、中間、結尾的位置：不靠每隔幾毫秒量一次，電腦再忙結果都一樣
+  await page.locator('.ml-hm-track').evaluate((el) => {
+    el.addEventListener('transitionrun', (e) => {
+      const slide = e.target === el && el.getAnimations()[0]
+      if (!slide) return
+      slide.pause()
+      const xs = [0, 0.5, 1].map((p) => { slide.currentTime = 800 * p - (p === 1 ? 0.01 : 0); return new DOMMatrix(getComputedStyle(el).transform).m41 })
+      ;(window as unknown as { __slide: number[] }).__slide = xs
+      slide.currentTime = 0
+      slide.play()
+    }, { once: true })
+  })
   await page.getByTestId('ml-side-ink').click()
-  const xs: number[] = []
-  for (let i = 0; i < 8; i++) { xs.push(await page.locator('.ml-hm-track').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41)); await page.waitForTimeout(90) }
-  // 一開始在星那面（往左推了一整個畫面寬），之後一路往右回到 0
+  await page.clock.runFor(100)
+  const xs = await (await page.waitForFunction(() => (window as unknown as { __slide?: number[] }).__slide)).jsonValue() as number[]
+  // 一開始在星那面（往左推了一整個畫面寬），中間在半路，最後回到 0
   expect(xs[0]).toBeLessThan(-300)
-  expect(xs[xs.length - 1]).toBeGreaterThan(xs[0] + 300)
-  expect(xs.some((x) => x < -10 && x > xs[0] + 10)).toBe(true)
+  expect(xs[1]).toBeGreaterThan(xs[0] + 10)
+  expect(xs[1]).toBeLessThan(-10)
+  expect(Math.abs(xs[2])).toBeLessThan(1)
+  await expect(page.getByTestId('ml-home')).toHaveAttribute('data-side', 'ink')
+  await page.clock.runFor(1000)
+  await expect(page.locator('.ml-hm-track')).not.toHaveAttribute('data-moving')
 })
 
 test('舊網址 #/qimen 與未知網址一律導回首頁', async ({ page }) => {

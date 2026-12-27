@@ -6,8 +6,8 @@ const MOCK_URL = '/__mock-ai'
 const url = (d = '1990-05-15', t = '08:30') => `${BASE}#/bazi?d=${d}&t=${t}&g=女`
 const CHART = { low: url(), high: url('1941-01-01', '00:30'), noHour: url('1990-05-15', 'unknown'), follow: url('1967-06-08', '14:30'), falseFollow: url('1942-12-04', '06:30') }
 const card = [{ id: 'B題-工作', title: '看工作先看什麼', source: '本站整理' }]
-const reading = (tone: string, text = '月支坐七殺，壓力是動力。') => ({
-  verdict: '先挑一件事做完', tone, paragraphs: [{ title: '工作', text, basis: ['月支主氣是七殺'], cards: card }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2099-01-01' },
+const reading = (tone: string, text = '月支坐七殺，壓力是動力。', basis = '月支主氣是七殺') => ({
+  verdict: '先挑一件事做完', tone, paragraphs: [{ title: '工作', text, basis: [basis], cards: card }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2099-01-01' },
 })
 type Body = { kind: string; question: string; tone: string; mode?: string; context?: string; facts: Record<string, unknown> & { topic: string; luck: { ganzhi: string } }; history?: { q: string; a: string }[] }
 type Reply = (b: Body) => { status?: number; body: unknown }
@@ -43,6 +43,7 @@ test('一打開就有結論、五列判斷、這十年與今年、工作、感�
     await expect(page.getByTestId(`ml-bz-judge-${id}`)).toContainText('依據')
   }
   await expect(page.getByTestId('ml-bz-judge-like').locator('th')).toHaveText('喜忌參考')
+  await expect(page.getByTestId('ml-bz-judge-pattern').locator('th')).toHaveText('格局參考')
   await expect(page.getByTestId('ml-bz-school')).toHaveText('強弱以《滴天髓闡微》的看法為主，各家判法不同。')
   await expect(page.getByTestId('ml-bz-say-step')).toContainText('這十年')
   await expect(page.getByTestId('ml-bz-say-step')).toContainText('丁是正官')
@@ -108,6 +109,51 @@ test('AI 寫錯盤面、把握低卻寫成肯定的強：不採用', async ({ pa
     await expect(page.getByTestId('ml-ai-reading')).toHaveCount(0)
     await page.reload()
   }
+})
+
+// 時間用假時鐘快轉，後端的回應由測試決定什麼時候放行
+async function slowSetup(page: Page) {
+  await page.clock.install({ time: new Date('2026-06-01T12:00:00+08:00') })
+  await setup(page, () => ({ body: {} }), CHART.high)
+  const waiting: Route[] = []
+  await page.route(`**${MOCK_URL}`, (route) => (route.request().method() === 'GET' ? route.fallback() : void waiting.push(route)))
+  await page.getByTestId('ml-bz-topic-工作').click()
+  await go(page)
+  await expect.poll(() => waiting.length).toBe(1)
+  const release = (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reading((route.request().postDataJSON() as Body).tone, '月支坐偏財，機會多。', '月支主氣是偏財')) })
+  return { waiting, release }
+}
+
+test('後端 50 秒才回：超過 20 秒多一句「還在寫」，回來後照樣顯示解讀', async ({ page }) => {
+  const { waiting, release } = await slowSetup(page)
+  await page.clock.fastForward(15_000)
+  await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+  await expect(page.getByTestId('ml-ai-slow')).toHaveCount(0)
+  await page.clock.fastForward(6_000)
+  await expect(page.getByTestId('ml-ai-slow')).toContainText('還在寫')
+  expect(await checkLayout(page)).toEqual([])
+  expect(await checkContrast(page, '.ml-bz-ai')).toEqual([])
+  await page.clock.fastForward(29_000)
+  await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+  await release(waiting[0])
+  await expect(page.getByTestId('ml-ai-reading')).toContainText('月支坐偏財')
+  await expect(page.getByTestId('ml-bz-ai-error')).toHaveCount(0)
+  await expect(page.getByTestId('ml-ai-loading')).toHaveCount(0)
+})
+
+test('後端一直不回：到上限停下來顯示失敗，再按一次可以重試', async ({ page }) => {
+  const { waiting, release } = await slowSetup(page)
+  await page.clock.fastForward(65_000)
+  await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+  await page.clock.fastForward(6_000)
+  await expect(page.getByTestId('ml-bz-ai-error')).toContainText('AI 暫時無法解讀')
+  await expect(page.getByTestId('ml-ai-loading')).toHaveCount(0)
+  await go(page)
+  await expect.poll(() => waiting.length).toBe(2)
+  await expect(page.getByTestId('ml-ai-slow')).toHaveCount(0)
+  await release(waiting[1])
+  await expect(page.getByTestId('ml-ai-reading')).toBeVisible()
+  await expect(page.getByTestId('ml-bz-ai-error')).toHaveCount(0)
 })
 
 test('婉拒：顯示後端的話，不出現失敗字樣', async ({ page }) => {
