@@ -167,105 +167,50 @@ const RUN = '(?:大運|運(?!勢|氣|程|途|用|作|轉))';
 const AND = '(?:、|和|與|跟|及)';
 
 // ───────── 強弱的結論 ─────────
-// 一個小句一個小句看，拿不準就不算。先把跟命盤強弱無關的詞、中性的「強弱」換掉，剩下的強、弱才看
-const OTHER_WORDS = /強(?:調|項|化|迫|求|處|制|烈|撐|硬|壯|韌|忍|行|勢|大|過|於)|弱(?:點|項|勢|化|小|於|過)|(?:加|增|補|勉|堅|頑|倔|逞|好)強|(?:減|削|示)弱|身強體壯/g;
-const LEVEL = '(?:[偏太很較極]?(?:強旺|衰弱|強|弱)|從[強弱]|中和)';
-const NOT_LEVEL = new RegExp(`(?:而)?(?:並不是|不是|並非|而非|不算|不屬於)身?${LEVEL}`, 'g');
-// 轉述、假設、解釋名詞：不是在下結論
-// 短的詞要排除夾在別的詞裡的：沒有人、無所謂、有意思、主要是、若干、不可能、不但、名副其實
-const UNSURE = /看法|說法|算法|角度|(?<![沒所])有人|說得通|講得通|有道理|接近|是否|不一定|未必|(?<!無)所謂|是指|(?<![有好])意思/;
-const MAYBE = /(?<!不)可能|也許|或許/; // 只有在結論前面才算保留：「日主偏強可能讓你太衝」還是下了結論
-const VIEWS = /兩種(?:看法|說法)/;
-const TURN = /(?<![不非])但(?!凡)|不過|可是|然而|(?<!副)其實|實際上|事實上|整體來說/; // 講完兩種看法，又轉回來選一邊
-const SUPPOSE = /如果|(?<![主需重必首次想])要是|假如|假設|(?<![宛恍])若(?!干)|不管|無論|不論/;
-// 主詞與結論中間、句子開頭可以夾的字
-// 不寫成一條「(詞|詞|…)*」的規則：詞與詞會重疊（算是＝算＋是），重複的字會讓它越試越久。改成從主詞往後一個字一個字走，每個位置只看一次
-const LINK_VERBS = ['是', '為', '就是', '屬', '屬於', '算', '算是'];
-const NOUNS = ['判斷', '判定', '程度', '結論', '結果', '狀態', '情況', '力量'];
-export const FILL_WORDS = [...LINK_VERBS, '〔〕', '的〔〕', ...NOUNS, ...NOUNS.map((w) => `的${w}`),
-  '但', '不過', '可是', '然而', '反而', '而', '最後', '判', '相當', '所以', '因此', '我', '認為', '覺得', '其實', '實際上', '事實上', '本身', '自己', '整體', '應該', '大致',
-  '來說', '來看', '看起來', '看來', '還是', '仍', '仍然', '又', '也', '確實', '明顯', '比較', '更', '傾向', '主要', '身', '一個', '這種', '典型', ' ', '　', '：', ':'];
-const byFirst = (words) => { const m = new Map(); for (const w of words) m.set(w[0], [...(m.get(w[0]) ?? []), w]); return m; };
-const FILL_BY_FIRST = byFirst(FILL_WORDS);
-const CHART = '日主|命格|命盤|命局|八字|這張盤|(?:整體|自己的)力量|〔〕';
-const BODY = '(?<![本自單全])身(?![體邊上心分])';
-const HAS_CHART = new RegExp(`${CHART}|${BODY}`);
-const SUBJECT = new RegExp(`(${CHART})|你|${BODY}`, 'g');
-// 後面接「的＋名詞」多半在形容別的東西；「偏強的盤、偏強的命」還是在說命盤
-// 先認定是哪個詞再看後面（(?=(詞))\1 不會退回去）：不然「強旺的時候」擋下後會只抓「強」
-const LEVEL_AT = new RegExp(`(?=(${LEVEL}))\\1(?!的(?!盤|命|$))`, 'y');
-// 「你是身強的人、這張盤屬於偏強的類型」也是結論；「身強的人適合衝」是在講別人，所以這一種主詞要是你，或命盤後面有「是、屬於」
-const KIND_AT = new RegExp(`(${LEVEL})的(?:這種|那種|那一種)?(?:人(?![際脈緣生家手力氣格])|類型|體質|狀態|一[類型種])`, 'y');
-
-const LEVEL_ONLY = new RegExp(`(${LEVEL})`, 'y');
-
-// 從 starts 出發，只經過填充詞走得到的位置（ok[i] 是 1）
-function reach(c, starts, own) {
-  const ok = new Uint8Array(c.length + 1);
-  for (const i of starts) ok[i] = 1;
-  for (let i = 0; i < c.length; i++) {
-    if (!ok[i]) continue;
-    for (const w of FILL_BY_FIRST.get(c[i]) ?? []) if (c.startsWith(w, i)) ok[i + w.length] = 1;
-    if (own && c[i] === own) ok[i + 1] = 1;
-    if (own && STEMS.includes(c[i]) && c[i + 1] === own) ok[i + 2] = 1;
-  }
-  return ok;
-}
-// 走得到的位置裡第一個接著 re 的地方
-function firstAt(c, ok, re) {
-  for (let i = 0; i < c.length; i++) {
-    if (!ok[i]) continue;
-    re.lastIndex = i;
-    const m = re.exec(c);
-    if (m) return { level: m[1], end: i + m[1].length };
-  }
-  return null;
-}
-// 小句裡的結論 { level, end }。says：主詞在這個小句裡；carried：承接前面的主詞，從句首開始
-function findLevel(c, own, says, carried) {
-  const any = [], you = [], chart = [];
-  if (says) for (const m of c.matchAll(SUBJECT)) {
-    const end = m.index + m[0].length;
-    any.push(end);
-    if (m[0] === '你') you.push(end); else if (m[1]) chart.push(end);
-  }
-  if (carried) { any.push(0); chart.push(0); }
-  if (any.length === 0) return null;
-  const plain = firstAt(c, reach(c, any, own), LEVEL_AT);
-  if (plain) return plain;
-  const from = reach(c, chart, own);
-  for (let i = 0; i < c.length; i++) if (from[i]) for (const w of LINK_VERBS) if (c.startsWith(w, i)) you.push(i + w.length);
-  return firstAt(c, reach(c, you, own), KIND_AT);
-}
+// 只抓明確下結論的小句：開頭到強弱之間只有主詞與填充詞，強弱後面就收尾。中間或後面有任何認不得的字，一律放過
+// 漏掉一句沒關係，誤判會多花一次 AI；所以漏判才補詞，誤判時不要加例外，改成少認一點
+const LEVEL = '強旺|衰弱|從[強弱]|中和|[偏太很較極]?[強弱]';
+// 照順序認詞，長的在前面。代號：S 主詞、v 是／屬於／算、L 強弱，填充詞拿掉，認不得的字原樣留著
+const WORDS = [
+  ['S', '(?:日主|命格|命盤|命局|八字|這張盤|(?:整體|自己的)力量|強弱(?!點)|你|身)的?'],
+  ['L', LEVEL],
+  ['v', '就?是|屬於?|算是?|判?為'],
+  ['', '看起來|看來|來[說看]|說到底|^.*看得出|綜合|整體|因為|所以|以|但|不過|可是|然而|反而|而|最後|判[斷定]?|我|認為|覺得|其實|實際上|事實上|本身|自己|應該|大致|還是|仍然?|又|也|確實|明顯|比較|相當|更|傾向|主要|程度|結論|結果|狀態|情況|力量|一個|這種|典型|[ 　：:]'],
+];
+const WORD = new RegExp(WORDS.map(([, w]) => `(${w})`).join('|'), 'g');
+// 強弱後面可以接的：結束、「的盤、的命」、「而不是偏弱」、「弱點…」、「可能會…」、「比較準」
+const CLAIM = /^(?=[ov]*S)[Sov]*L(?:的?$|的[盤命]$|不vL|L點|可能|準$)/;
+const KIND = /^(?=[So]*v)[Sov]*L的(?:這種|那種)?(?:人|類型|體質|狀態)$/; // 你是身強的人
+const CARRIED = /^[ov]*L$/; // 前面的小句講過命盤：「日主不弱，反而偏強」
+const BOTH = /^[Sov]*L.*L都說得通$/;
+const TURN = /^(?:但|不過|可是|然而|其實|實際上|事實上|整體)/; // 講完兩種看法，又轉回來選一邊
+const SUPPOSE = /如果|假[如設]|倘若|^(?:要是|若)|不管|[無不]論/;
 
 // 回傳每個下了結論的小句 { text, level }；level 是強、弱、中和、從強、從弱，「both」是說強弱兩邊都對
-// day：日主的天干、五行。火、水單獨出現是另一個主詞，跟日主同一個五行才算在講日主
+// day：日主的天干、五行。火、水單獨出現是另一個主詞，跟日主同一個五行（代號 o）才算在講日主
 function levelClaims(text, day) {
   const out = [];
-  const own = str(day?.element);
+  const own = new RegExp(`[${STEMS}]?${str(day?.element) || '$^'}`, 'g');
   for (const sentence of text.split(/[。！？\n]/)) {
     const found = [];
-    let supposed = false; // 「如果身強…，身弱…」整句都是假設
-    const views = VIEWS.test(sentence); // 整句在講兩種看法：後面用「但、其實」選了一邊才算結論
-    let told = false, turned = false;
-    let subject = false; // 前面的小句講過命盤的主詞，後面「但其實偏強」才接得上
+    let told = false, views = false;
     for (const raw of sentence.split(/[，,；]/)) {
-      const c = raw.replace(/[「」『』]/g, '').replace(OTHER_WORDS, '□').replace(/強弱(?!□)|弱強/g, '〔〕');
-      const no = c.indexOf('不是'), eitherOr = no >= 0 && c.includes('就是', no + 2), rest = eitherOr ? c : c.replace(NOT_LEVEL, '');
-      const both = /強/.test(rest) && /弱/.test(rest);
-      if (SUPPOSE.test(c) && /強|弱/.test(c)) supposed = true;
-      const turn = told && TURN.test(rest);
-      turned ||= turn;
-      const m = both || supposed || UNSURE.test(rest) ? null : findLevel(rest, own, !views || turned, views ? turn : subject);
-      if (m && MAYBE.test(rest.slice(0, m.end))) continue;
-      if (m && !(m.level === '中和' && !rest.endsWith('中和'))) found.push({ text: raw, level: /^從|中和/.test(m.level) ? m.level : m.level.includes('強') ? '強' : '弱' });
-      else if (both && !views && /說得通/.test(rest)) found.push({ text: raw, level: 'both' });
-      told ||= VIEWS.test(c);
-      if (!subject) subject = HAS_CHART.test(c) || firstAt(c, reach(c, [...c.matchAll(/你/g)].map((y) => y.index + 1), ''), LEVEL_ONLY) !== null;
+      if (SUPPOSE.test(raw) && /[強弱]/.test(raw)) break; // 「如果身強…，身弱…」後面都還是假設
+      let level = '';
+      const code = raw.replace(/[「」『』]/g, '').replace(own, 'o').replace(WORD, (w, ...m) => {
+        const kind = WORDS[m.findIndex((x) => x !== undefined)][0];
+        if (kind === 'L') level ||= w;
+        return kind;
+      });
+      views ||= /兩種[看說]法/.test(raw);
+      const carried = (told || views) && CARRIED.test(code) && (code.includes('o') || /^[偏從]/.test(level));
+      if (views && !TURN.test(raw)) continue; // 正在列兩種看法
+      if (BOTH.test(code)) found.push({ text: raw, level: 'both' });
+      else if (carried || CLAIM.test(code) || KIND.test(code)) found.push({ text: raw, level: /^從|中和/.test(level) ? level : level.includes('強') ? '強' : '弱' });
+      told ||= code.includes('S');
     }
-    // 前後小句各講一邊（從月份看弱，從天干看強）：也是兩種看法並列
-    if (['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push({ text: sentence, level: 'both' });
-    else out.push(...found);
+    // 前後小句各講一邊（從月份看弱，從天干看強）：看不出選哪邊，放過
+    if (!['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push(...found);
   }
   return out;
 }

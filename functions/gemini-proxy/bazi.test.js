@@ -7,7 +7,7 @@ import { plainOf } from '../../src/mingli/bazi/plain';
 import { validateAiReading, validateFollowup } from '../../src/mingli/ai';
 import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
 import { parseCardsText } from './cards-text.js';
-import { FILL_WORDS, chartIssues, chartProblems } from './consistency.js';
+import { chartIssues, chartProblems } from './consistency.js';
 import { FOLLOWUP_SCHEMA_SIMPLE, buildUserMessage, followupSchema, followupSystemPrompt } from './prompt.js';
 import { createHandler } from './handler.js';
 import { checkReading, validateRequest } from './validate.js';
@@ -330,6 +330,11 @@ describe('盤面核對：問工作的常見寫法', () => {
   // 強弱：第四次 review 的 6 句，加上改寫前就寫好、沒看過程式才寫的 52 句
   const STRONG = HIGH.find((f) => f.strength.base === '強');
   const LEVEL_OK = [
+    [facts, '日主偏弱，遇到比你強的人，先借力'],
+    [facts, '身強代表能扛，身弱代表要借力'],
+    [facts, '身強要洩，身弱要補，你是後者'],
+    [facts, '你沒有身強'],
+    [facts, '你身強力壯'],
     [facts, '日主強旺的時候適合衝，但你現在需要休息'],
     [facts, '日主太強的時候、身強旺的時候都適合衝'],
     [STRONG, '日主衰弱的時候適合休息'],
@@ -385,6 +390,7 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '日主是強是弱，兩派的看法不一樣。'],
   ];
   const LEVEL_BAD = [
+    [facts, '身強，適合衝'],
     [facts, '日主強旺，適合衝'],
     [STRONG, '日主衰弱，適合休息'],
     [facts, '你的日主主要是偏強'],
@@ -615,8 +621,8 @@ describe('重複的字不會越比越久', () => {
   };
   const pairs = (words) => words.flatMap((a, i) => [a, ...words.slice(i + 1).map((b) => a + b)]);
   const run = (heads, words, tail = '', kind = 'bazi', facts = f) => heads.flatMap((h) => pairs(words).map((w) => h + w.repeat(Math.ceil(2000 / w.length)) + tail)).filter((t) => slow(kind, facts, t)).map((t) => t.slice(0, 20));
+  const FILL_WORDS = '是 就是 為 判為 屬 屬於 算 算是 強弱 的強弱 判斷 判定 程度 結論 結果 狀態 情況 力量 的判斷 但 不過 可是 然而 反而 而 最後 判 相當 所以 因此 因為 我 認為 覺得 其實 實際上 事實上 本身 自己 自己的力量 整體 應該 大致 來說 來看 看得出 看起來 看來 還是 仍 仍然 又 也 確實 明顯 比較 更 傾向 主要 身 你 日主 一個 這種 典型 偏強 弱 ： 　'.split(' ');
   it('強弱：每個填充詞、任兩個詞', () => {
-    expect(FILL_WORDS.length).toBeGreaterThan(50);
     expect(run(['你', '日主'], [...FILL_WORDS, '己', '土', '的', '的人'])).toEqual([]);
     expect(run(['你', '日主'], FILL_WORDS.slice(0, 12), '偏強的地方')).toEqual([]);
   }, 60_000);
