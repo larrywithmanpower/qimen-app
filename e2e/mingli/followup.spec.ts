@@ -1,6 +1,6 @@
 import { pendingWhenGone, test, watchWrites, expect } from './checks'
 import type { Page, Route } from 'playwright/test'
-import { BASE, checkLayout, prepare } from './checks'
+import { BASE, checkLayout, getStored, prepare, putStored } from './checks'
 import { buildChart } from '../../src/mingli/ziwei/engine'
 
 // 紫微解讀完繼續追問。用 page.route 攔截代理網址，依 request body 的 mode 區分解讀與追問
@@ -228,8 +228,8 @@ test('重新整理後整串還在，輸入框還在且能接著問；新解讀�
   expect(fups[1].history).toHaveLength(2)
   expect(fups[1].history[0].q).toBe('整體運勢')
   expect(fups[1].history[1].q).toBe('第一問')
-  // 再按一次「AI 解讀這張盤」：新解讀接在後面
-  await page.getByTestId('ml-ai-ziwei-btn').click()
+  // 按「重新解讀」：新解讀接在後面，舊的留著
+  await page.getByTestId('ml-ai-ziwei-again').click()
   await expect(page.getByTestId('ml-ai-reading')).toHaveCount(2)
   await expect(page.getByTestId('ml-followup-thread').locator(':scope > *').last().getByTestId('ml-ai-reading')).toHaveCount(1)
   await page.reload()
@@ -251,6 +251,89 @@ test('「清除對話」清掉整串，重新整理也不會回來', async ({ pa
   await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
   await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
   await expect(page.getByTestId('ml-followup-input')).toHaveCount(0)
+})
+
+test('重新整理後：同一題的解讀還在、按鈕是「重新解讀」、不叫 AI；換一層、換問題、寫了近況才出現「問」', async ({ page }) => {
+  const { readings } = await setup(page, [json(answer('回答'))])
+  await openWithReading(page)
+  const btn = page.getByTestId('ml-ai-ziwei-btn'), again = page.getByTestId('ml-ai-ziwei-again')
+  await expect(again).toHaveText('重新解讀')
+  await page.reload()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(1)
+  await expect(again).toBeVisible()
+  await expect(btn).toHaveCount(0)
+  // 在問題欄按 Enter 不會重叫
+  await page.getByTestId('ml-ziwei-question').press('Enter')
+  await page.getByTestId('ml-layer-yearly').click()
+  await expect(btn).toBeVisible()
+  await page.getByTestId('ml-layer-natal').click()
+  await expect(again).toBeVisible()
+  await page.getByTestId('ml-ziwei-question').fill('適合換工作嗎')
+  await expect(btn).toBeVisible()
+  await page.getByTestId('ml-ziwei-question').fill('')
+  await expect(again).toBeVisible()
+  await page.getByTestId('ml-context-open').click()
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await expect(btn).toBeVisible()
+  expect(readings).toHaveLength(1)
+  // 帶近況問過，重新整理後近況空白，一樣認得；存的東西沒有近況原文
+  await btn.click()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(2)
+  await expect(again).toBeVisible()
+  expect(JSON.stringify(await getStored(page, 'ml-followup:1990-07-05|男|4'))).not.toContain('剛搬家')
+  await page.reload()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(2)
+  await expect(again).toBeVisible()
+  expect(readings).toHaveLength(2)
+})
+
+test('舊版存的對話串（沒有近況欄位）：照樣讀得到，一筆不少，同一題顯示「重新解讀」', async ({ page }) => {
+  const { readings } = await setup(page, [json(answer('回答'))])
+  await page.goto(BASE)
+  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBeGreaterThan(0)
+  const old = [{ type: 'reading', q: '', layer: 'yearly', date: '2026-04-20', reading: READING }, { type: 'followup', q: '舊的追問', layer: 'yearly', date: '2026-04-20', result: answer('舊的回答').followup }]
+  await putStored(page, { 'ml-followup:1990-07-05|男|4': old })
+  await page.clock.setFixedTime(new Date('2026-06-01T12:00:00+08:00'))
+  await page.goto(`${BASE}${HASH}`)
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-item')).toContainText('舊的回答')
+  await expect(page.getByTestId('ml-ai-ziwei-btn')).toBeVisible() // 本命那一層還沒問過
+  await page.getByTestId('ml-layer-yearly').click()
+  await expect(page.getByTestId('ml-ai-ziwei-again')).toBeVisible() // 同一個流年問過了，換一天也認得
+  await page.getByTestId('ml-layer-monthly').click()
+  await expect(page.getByTestId('ml-ai-ziwei-btn')).toBeVisible()
+  expect(readings).toHaveLength(0)
+  expect(await getStored(page, 'ml-followup:1990-07-05|男|4')).toEqual(old)
+})
+
+test.describe('解讀失敗過', () => {
+  test.use({ consoleAllow: [/status of 502/] })
+  test('切層、切分頁來回 10 次：不按按鈕就不再叫 AI', async ({ page }) => {
+    const { readings } = await setup(page, [json(answer('回答'))], json({ error: 'x' }, 502))
+    await page.goto(BASE)
+    await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBeGreaterThan(0)
+    await putStored(page, { 'ml-person': { current: { date: '1990-07-05', clock: '08:15', timeIndex: 4, gender: '男', cityId: 'taipei' }, others: [] } })
+    await page.goto(`${BASE}#/ziwei`)
+    const btn = page.getByTestId('ml-ai-ziwei-btn')
+    await btn.click()
+    await expect(page.getByTestId('ml-ai-error')).toBeVisible()
+    await page.getByTestId('ml-layer-yearly').click()
+    await btn.click()
+    await expect(page.getByTestId('ml-ai-error')).toBeVisible()
+    for (let i = 0; i < 10; i++) {
+      for (const l of ['natal', 'monthly', 'yearly', 'natal']) {
+        await page.getByTestId(`ml-layer-${l}`).click()
+        await expect(btn).toBeVisible()
+      }
+      if (i % 2) {
+        await page.getByTestId('ml-me-bazi').click()
+        await expect(page.getByTestId('ml-bz-judge')).toBeVisible()
+        await page.getByTestId('ml-me-ziwei').click()
+        await expect(btn).toBeVisible()
+      }
+    }
+    expect(readings).toHaveLength(2)
+  })
 })
 
 test('「清除對話」：畫面清掉的時候，存的已經刪完', async ({ page }) => {

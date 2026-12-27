@@ -456,7 +456,8 @@ const clipBy = (s: string, n: number) => [...s].slice(0, n).join('')
 
 // 對話串裡的一筆：解讀（按「AI 解讀這張盤」成功的那份）或追問
 export type ThreadEntry =
-  | { type: 'reading'; q: string; layer: AiFocus; date: string; reading: AiReading }
+  // ctx：問的時候補充近況的雜湊（不存原文）；舊的存檔沒有這欄
+  | { type: 'reading'; q: string; layer: AiFocus; date: string; reading: AiReading; ctx?: string }
   | { type: 'followup'; q: string; layer: AiFocus; date: string; result: FollowupResult }
 
 // 取整串最後 8 筆給後端當上下文：reading 的 q 空的寫「整體運勢」、a 是一句話＋各段文字；followup 的 a 是回答（recompute 是那句說明）

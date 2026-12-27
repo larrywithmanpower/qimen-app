@@ -70,17 +70,18 @@ export function useZiweiFollowup(opts: Options) {
     }
   }, [])
 
-  const add = useCallback((key: string, e: ThreadEntry) => {
+  const add = useCallback(async (key: string, e: ThreadEntry) => {
     if (keyRef.current !== key) return
     const next = capThread([...entriesRef.current, e])
     entriesRef.current = next
-    patch(key, { entries: next })
-    void saveThread(key, next)
+    // 存好才顯示：看到就馬上重新整理也還在，不用再叫一次 AI
+    await saveThread(key, next)
+    if (keyRef.current === key) patch(key, { entries: entriesRef.current })
   }, [patch])
 
   // 解讀成功後加進串尾
-  const addReading = useCallback((e: Extract<ThreadEntry, { type: 'reading' }>) => {
-    if (keyRef.current) add(keyRef.current, e)
+  const addReading = useCallback(async (e: Extract<ThreadEntry, { type: 'reading' }>) => {
+    if (keyRef.current) await add(keyRef.current, e)
   }, [add])
 
   const clear = useCallback(async () => {
@@ -121,7 +122,7 @@ export function useZiweiFollowup(opts: Options) {
         return false
       }
       const result: FollowupResult = res
-      add(key, { type: 'followup', q: question, layer, date, result })
+      await add(key, { type: 'followup', q: question, layer, date, result })
       if (result.action !== 'recompute' || attempt === 1) break
       layer = result.target.focus
       date = result.target.date
