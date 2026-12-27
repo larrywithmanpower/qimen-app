@@ -48,7 +48,7 @@ export default function HoroscopePage({ params }: { params: URLSearchParams }) {
         document.body,
       )}
       <div className="ml-zhead">
-        <span className="ml-tarot-sub">Daily Horoscope・{mo}/{d}</span>
+        <span className="ml-tarot-sub">{mo} 月 {d} 日</span>
         <h1 className="ml-tarot-question" data-testid="ml-horo-title">{name}座・今天</h1>
         <p className="ml-z-hint">{SIGN_DATES[SIGN_IDS.indexOf(sign)]}出生</p>
       </div>

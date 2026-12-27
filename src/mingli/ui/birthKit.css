@@ -1,8 +1,4 @@
-/* 共用生辰：帶入提示、選哪一份（八字、紫微、星盤三頁都用） */
-.ml-bk-carried {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--ml-space-2); padding: 14px 16px;
-  border: 1px solid var(--ml-line); border-radius: var(--ml-radius-control); background: var(--ml-veil);
-}
+/* 共用生辰：選哪一份（八字、紫微、星盤三頁都用） */
 .ml-bk-line { margin: 0; font-size: 15px; line-height: 1.7; color: var(--ml-ink-soft); }
 .ml-bk-line b { color: var(--ml-ink); }
 .ml-bk-choose { display: flex; flex-direction: column; gap: var(--ml-space-4); max-width: 560px; width: 100%; padding-top: var(--ml-space-4); }

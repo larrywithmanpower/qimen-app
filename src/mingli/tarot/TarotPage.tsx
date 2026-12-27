@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import '../ui/tarot.css'
 import { burstAt, prefersReduced, setRealm } from '../ui/fx'
-import QuestionBar, { NEED_QUESTION } from '../ui/QuestionBar'
+import QuestionBar from '../ui/QuestionBar'
 import { session, updateSession } from '../ui/session'
 import { CARDS } from './cards'
 import { backSmSrc, backSrc, faceSrc, useDeck } from './cardArt'
@@ -11,10 +11,9 @@ import { clipContext, clipQuestion, proxyUrl, tarotFacts } from '../ai'
 import ContextField from '../ui/ContextField'
 import FollowupPanel from '../ziwei/ui/FollowupPanel'
 import { useFollowup } from '../ui/useFollowup'
-import { AiHelpLine, AiLimitLine, AiLoading, AiRefusalView } from '../ui/AiReadingView'
+import { AiParagraphs, Basis, ResultAdvice, ResultFoot, ResultHead } from '../ui/ResultParts'
 import { useAiReading } from '../ui/useAiReading'
 import { useSaveRecord } from '../ui/useSaveRecord'
-import ComboPicker from '../ui/ComboPicker'
 import { drawThree, nextSeed, SEED_RANGE, seedFrom, shuffle, templateReading } from './engine'
 
 // 抽牌儀式區後面慢轉的星盤（金色細線、羅馬數字 12 宮）
@@ -43,7 +42,7 @@ export function Astrolabe() {
   )
 }
 
-const SLOT_LABELS = [['過去', 'Past'], ['現在', 'Present'], ['接下來', 'Future']] as const
+const SLOTS = ['過去', '現在', '接下來'] as const
 
 // 每個牌位的進度：空 → 飛行中 → 蓋著 → 翻面 → 牌面揭露
 type Phase = 'empty' | 'flying' | 'back' | 'flipped' | 'revealed'
@@ -293,145 +292,137 @@ export default function TarotPage({ seedParam }: { seedParam: string | null }) {
     followups: followup.entries.filter((e) => e.type === 'followup'),
   })
 
+  const restart = () => { reset(freshSeed(question)); window.scrollTo(0, 0) }
+
   return (
-    <section className="ml-view ml-tarot" data-testid="ml-tarot" data-read={read} data-ai={ai.status} data-record={recordId ?? ''}>
-      <div className="ml-tarot-board">
+    <section className="ml-v ml-tarot" data-testid="ml-tarot" data-read={read} data-ai={ai.status} data-record={recordId ?? ''}>
+      <div className="ml-tarot-board" hidden={read}>
         <div className="ml-tarot-head">
-          <div className="ml-tarot-subrow">
-            <span className="ml-tarot-sub">The Three-Card Spread</span>
-            <a className="ml-tarot-daily" href="#/daily" data-testid="ml-tarot-daily">看今日一牌</a>
-          </div>
-          <QuestionBar question={question} canEdit={picks.length === 0 && !busy} titleClass="ml-tarot-question" onCommit={commitQuestion} />
+          <QuestionBar question={question} canEdit={picks.length === 0 && !busy} titleClass="ml-v-h1 ml-tarot-question" onCommit={commitQuestion} />
           {proxyUrl() !== '' && (
             <ContextField value={context} canEdit={picks.length === 0 && !busy} onChange={(v) => { setContext(v); updateSession({ context: v }) }} />
           )}
+          <a className="ml-v-link ml-tarot-daily" href="#/daily" data-testid="ml-tarot-daily">看今日一牌</a>
         </div>
         <div className="ml-ritual ml-tritual" data-testid="ml-tritual">
-        {/* 裝飾圖單獨一層裁切，內容區不裁切，版面檢查才看得到字有沒有被切 */}
-        <div className="ml-decor" aria-hidden="true">
-          <Astrolabe />
-          <span className="ml-tw ml-tw1" />
-          <span className="ml-tw ml-tw2" />
-          <span className="ml-tw ml-tw3" />
-        </div>
-        <div className="ml-slots">
-          {SLOT_LABELS.map(([zh, en], i) => {
-            const phase = phases[i]
-            const slotCard = picks[i] === undefined ? null : deck[picks[i]]
-            const card = slotCard ? CARDS[slotCard.index] : null
-            return (
-              <div className="ml-slot" key={zh} data-testid="ml-slot" data-card={(phase === 'flipped' || phase === 'revealed') && card ? card.zh : ''}>
-                <div
-                  className="ml-well"
-                  data-filled={phase !== 'empty' && phase !== 'flying'}
-                  ref={(el) => { wellRefs.current[i] = el }}
-                  onPointerMove={tilt}
-                  onPointerLeave={untilt}
-                >
-                  {slotCard && card && phase !== 'empty' && phase !== 'flying' && (
-                    <div className={`ml-tcard${phase === 'flipped' || phase === 'revealed' ? ' ml-flipped' : ''}${phase === 'revealed' ? ' ml-revealed' : ''}`}>
-                      <div className="ml-tcard-inner">
-                        <div className="ml-cb"><img src={backSrc(art)} alt="" draggable={false} /></div>
-                        <div className="ml-face">
-                          <div className={`ml-face-art${slotCard.reversed ? ' ml-rev' : ''}`}>
-                            <img src={faceSrc(card.index, art)} alt="" draggable={false} />
-                            <span className="ml-fc-roman">{card.roman}</span>
-                            <span className="ml-fc-text">
-                              <span className="ml-fc-zh">{card.zh}</span>
-                              <span className="ml-fc-en">{card.en}</span>
-                            </span>
+          {/* 裝飾圖單獨一層裁切，內容區不裁切，版面檢查才看得到字有沒有被切 */}
+          <div className="ml-decor" aria-hidden="true"><Astrolabe /></div>
+          <div className="ml-slots">
+            {SLOTS.map((zh, i) => {
+              const phase = phases[i]
+              const slotCard = picks[i] === undefined ? null : deck[picks[i]]
+              const card = slotCard ? CARDS[slotCard.index] : null
+              const open = phase === 'flipped' || phase === 'revealed'
+              return (
+                // 翻完牌後牌位的測試標記交給結果頁那三張
+                <div className="ml-slot" key={zh} data-testid={read ? undefined : 'ml-slot'} data-card={open && card ? card.zh : ''}>
+                  <div
+                    className="ml-well"
+                    data-filled={phase !== 'empty' && phase !== 'flying'}
+                    ref={(el) => { wellRefs.current[i] = el }}
+                    onPointerMove={tilt}
+                    onPointerLeave={untilt}
+                  >
+                    {!read && slotCard && card && phase !== 'empty' && phase !== 'flying' && (
+                      <div className={`ml-tcard${open ? ' ml-flipped' : ''}${phase === 'revealed' ? ' ml-revealed' : ''}`}>
+                        <div className="ml-tcard-inner">
+                          <div className="ml-cb"><img src={backSrc(art)} alt="" draggable={false} /></div>
+                          <div className="ml-face">
+                            <div className={`ml-face-art ml-face-plain${slotCard.reversed ? ' ml-rev' : ''}`}>
+                              <img src={faceSrc(card.index, art)} alt="" draggable={false} />
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                  <div className="ml-slot-label">
+                    <span className="ml-v-gd">{zh}</span>
+                    <span className="ml-slot-name">{open && card && slotCard ? `${card.zh} ${slotCard.reversed ? '逆位' : '正位'}` : ''}</span>
+                  </div>
                 </div>
-                <div className="ml-slot-label">
-                  <span className="ml-slot-zh">{zh}</span>
-                  <span className="ml-slot-en">{en}</span>
-                </div>
+              )
+            })}
+          </div>
+          {question && <p className="ml-tarot-hint">{lifted !== null ? `再點一次確定抽這張・還要抽 ${3 - picks.length} 張` : picks.length === 0 ? '點牌堆任一張，抽三張' : `再抽 ${3 - picks.length} 張・點牌堆任一張`}</p>}
+          <div className="ml-tools">
+            <button type="button" className="ml-v-ol" data-testid="ml-shuffle" disabled={!question} onClick={shuffleDeck}>洗牌</button>
+            {!read && <span className="ml-seed" data-testid="ml-seed">牌序 No. {pad(seed)}</span>}
+            {!read && <DeckSwitch />}
+          </div>
+          <div
+            className={`ml-fan${picks.length >= 3 || busy || !question ? ' ml-locked' : ''}`}
+            data-testid="ml-fan"
+            ref={fanRef}
+            onScroll={syncOffset}
+            style={{ '--ml-step': `${STEP}px`, '--ml-n': deck.length - 1 } as CSSProperties}
+            role="group"
+            aria-label="牌堆，點一張浮起，再點一次抽出"
+          >
+            <div className="ml-fan-span">
+              <div className="ml-fan-stage" ref={stageRef}>
+                {deck.map((_, k) => (
+                  <button
+                    key={`${seed}-${k}`}
+                    type="button"
+                    className="ml-fan-card"
+                    data-testid="ml-fan-card"
+                    aria-label={`第 ${k + 1} 張牌`}
+                    disabled={!question}
+                    data-lifted={lifted === k}
+                    aria-pressed={lifted === k}
+                    style={{ '--ml-i': k, visibility: picks.includes(k) ? 'hidden' : 'visible' } as CSSProperties}
+                    onClick={(e) => tapCard(k, e.currentTarget)}
+                  >
+                    <span className="ml-cb"><img src={backSmSrc(art)} alt="" draggable={false} /></span>
+                  </button>
+                ))}
               </div>
-            )
-          })}
-        </div>
-        <div className="ml-tools">
-          {read ? (
-            <button type="button" className="ml-ghost" data-testid="ml-again" onClick={() => reset(freshSeed(question))}>重新抽</button>
-          ) : (
-            <button type="button" className="ml-ghost" data-testid="ml-shuffle" disabled={!question} onClick={shuffleDeck}>洗牌</button>
-          )}
-          <span className="ml-seed" data-testid="ml-seed">牌序 No. {pad(seed)}</span>
-          <DeckSwitch />
-        </div>
-        {!read && <p className="ml-tarot-hint">{!question ? NEED_QUESTION : lifted !== null ? `再點一次確定抽這張・還要抽 ${3 - picks.length} 張` : picks.length === 0 ? '點牌堆任一張，抽三張' : `再抽 ${3 - picks.length} 張・點牌堆任一張`}</p>}
-        <div
-          className={`ml-fan${picks.length >= 3 || busy || !question ? ' ml-locked' : ''}`}
-          data-testid="ml-fan"
-          ref={fanRef}
-          onScroll={syncOffset}
-          style={{ '--ml-step': `${STEP}px`, '--ml-n': deck.length - 1 } as CSSProperties}
-          hidden={read}
-          role="group"
-          aria-label="牌堆，點一張浮起，再點一次抽出"
-        >
-          <div className="ml-fan-span">
-            <div className="ml-fan-stage" ref={stageRef}>
-              {deck.map((_, k) => (
-                <button
-                  key={`${seed}-${k}`}
-                  type="button"
-                  className="ml-fan-card"
-                  data-testid="ml-fan-card"
-                  aria-label={`第 ${k + 1} 張牌`}
-                  disabled={!question}
-                  data-lifted={lifted === k}
-                  aria-pressed={lifted === k}
-                  style={{ '--ml-i': k, visibility: picks.includes(k) ? 'hidden' : 'visible' } as CSSProperties}
-                  onClick={(e) => tapCard(k, e.currentTarget)}
-                >
-                  <span className="ml-cb"><img src={backSmSrc(art)} alt="" draggable={false} /></span>
-                </button>
-              ))}
             </div>
           </div>
         </div>
-        </div>
       </div>
-      {drawn && ai.status === 'loading' && <AiLoading />}
-      {drawn && ai.status === 'ok' && (
-        <FollowupPanel
-          entries={followup.entries}
-          status={followup.status}
-          refusal={followup.refusal}
-          canAsk
-          questionInHeader
-          suggestions={['現在那張再講細一點', '那我該怎麼做？', '要注意什麼？']}
-          onSend={followup.send}
-          onClear={followup.clear}
-        />
-      )}
-      {drawn && ai.status === 'refused' && <AiRefusalView refusal={ai.refusal} />}
-      {reading && ai.status === 'fail' && ai.limited && <AiLimitLine />}
-      {reading && ai.status === 'fail' && <AiHelpLine />}
-      {reading && (ai.status === 'idle' || ai.status === 'fail') && (
-        <div className="ml-reading" data-testid="ml-reading">
-          <div className="ml-verdict" data-testid="ml-verdict">
-            <div className="ml-verdict-k">一句話</div>
-            <div className="ml-verdict-v">{reading.verdict}</div>
-          </div>
-          <div className="ml-paras">
-            {reading.paragraphs.map((p, k) => (
-              <div className="ml-para" key={p.title} style={{ animationDelay: `${0.15 + k * 0.18}s` }}>
-                <h2 className="ml-para-title">{p.title}</h2>
-                <p className="ml-para-text">{p.text}。</p>
-                <span className="ml-basis" data-testid="ml-basis">依據：{p.basis}</span>
-              </div>
+
+      {drawn && reading && (
+        <div className="ml-res ml-tres" data-testid={ai.status === 'idle' || ai.status === 'fail' ? 'ml-reading' : undefined}>
+          <ResultHead question={question} context={clipContext(context)} ai={ai} verdict={`${reading.verdict}。`} />
+          <div className="ml-tres-grid" data-ai={ai.status === 'ok'}>
+            {drawn.map((c, k) => (
+              <figure className="ml-tres-fig" data-testid="ml-slot" data-card={c.card.zh} style={{ '--ml-k': k } as CSSProperties} key={c.index}>
+                <div className={`ml-face-art ml-face-plain${c.reversed ? ' ml-rev' : ''}`}><img src={faceSrc(c.index, art)} alt={`${c.card.zh}${c.reversed ? '逆位' : '正位'}`} /></div>
+                <figcaption><small className="ml-v-gd">{SLOTS[k]}</small><br />{c.card.zh}<br /><span className="ml-v-mu">{c.reversed ? '逆位' : '正位'}</span></figcaption>
+              </figure>
+            ))}
+            {/* 可以這樣做：手機在三張牌下面，電腦在結論下面（用 CSS 排順序） */}
+            <ResultAdvice text={ai.status === 'ok' ? ai.reading.advice : undefined} />
+            {ai.status !== 'refused' && drawn.map((c, k) => (
+              <section className="ml-tres-tx" style={{ '--ml-k': k } as CSSProperties} key={c.index}>
+                <h2 className="ml-v-h2"><small className="ml-v-gd">{SLOTS[k]}</small>{c.card.zh}<span><i>，</i>{c.reversed ? '逆位' : '正位'}</span></h2>
+                <p>{reading.paragraphs[k].text}。</p>
+                {/* AI 的各段自己有依據，這裡只在用牌義說明時列 */}
+                {(ai.status === 'idle' || ai.status === 'fail') && <Basis text={reading.paragraphs[k].basis} />}
+              </section>
             ))}
           </div>
-          <p className="ml-note">範例解讀，正式版由 AI 依牌義規則卡撰寫</p>
+          {ai.status === 'ok' && <AiParagraphs reading={ai.reading} />}
+          {(ai.status === 'idle' || ai.status === 'fail') && <p className="ml-note">範例解讀，正式版由 AI 依牌義規則卡撰寫</p>}
+          {ai.status === 'ok' && (
+            <FollowupPanel
+              entries={followup.entries}
+              status={followup.status}
+              refusal={followup.refusal}
+              canAsk
+              inline
+              placeholder="接著這一題問"
+              suggestions={['現在那張再講細一點', '那我該怎麼做？', '要注意什麼？']}
+              onSend={followup.send}
+              onClear={followup.clear}
+            />
+          )}
+          <ResultFoot kind="tarot" ai={ai} recordId={recordId} againText="重新抽" onAgain={restart} />
+          <div className="ml-res-tools"><span className="ml-seed" data-testid="ml-seed">牌序 No. {pad(seed)}</span><DeckSwitch /></div>
         </div>
       )}
-      {drawn && proxyUrl() !== '' && <ComboPicker fromId={recordId} kind="tarot" />}
     </section>
   )
 }

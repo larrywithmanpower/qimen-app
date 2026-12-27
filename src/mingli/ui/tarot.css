@@ -1,16 +1,19 @@
 /* 塔羅頁（西方：月光銀，金只畫在牌框細線）。顏色一律走 tokens */
-.ml-tarot { --ml-cw: 58px; gap: 22px; padding-top: var(--ml-space-2); }
-.ml-tarot-board { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.ml-tarot-head { display: flex; flex-direction: column; gap: 6px; }
-.ml-tarot-sub { font-family: var(--ml-font-west); font-style: italic; font-weight: 500; font-size: var(--ml-fs-card-title); letter-spacing: .08em; color: var(--ml-star); }
-.ml-tarot-question { margin: 0; font-family: var(--ml-font-serif); font-size: var(--ml-fs-title); font-weight: 700; letter-spacing: .04em; line-height: 1.4; }
-/* 抽牌儀式區：深藍綠夜空，金色星盤慢轉 */
+.ml-tarot { --ml-cw: 62px; display: flex; flex-direction: column; }
+.ml-tarot-board { flex: 1 1 auto; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding-top: 8px; }
+.ml-tarot-board[hidden] { display: none; }
+.ml-tarot-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ml-tarot-question { font-family: var(--ml-font-serif); font-weight: 900; font-size: 27px; margin: 0; }
+/* 今日一牌、星座運勢頁首的日期 */
+.ml-tarot-sub { font-size: var(--ml-fs-body-sm); color: var(--ml-ink-muted); }
+
+/* 抽牌儀式區：夜色底，細線星盤慢轉（少發光、少漸層） */
 .ml-tritual {
   position: relative; display: flex; flex-direction: column; gap: 18px;
-  margin-inline: calc(-1 * var(--ml-gutter)); padding: 28px var(--ml-gutter) 24px;
+  margin-inline: -20px; padding: 24px 20px;
 }
 .ml-tritual > :not([aria-hidden="true"]) { position: relative; z-index: 1; }
-.ml-astro { position: absolute; left: 50%; top: 42%; width: min(130%, 620px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: .32; }
+.ml-astro { position: absolute; left: 50%; top: 42%; width: min(130%, 620px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; opacity: .22; }
 .ml-astro-spin { transform-box: fill-box; transform-origin: center; animation: ml-astro-rot 140s linear infinite; }
 @keyframes ml-astro-rot { to { transform: rotate(360deg); } }
 .ml-astro-ring { fill: none; stroke: var(--ml-west-gold); stroke-width: .6; }
@@ -30,8 +33,9 @@
   border: 1px dashed var(--ml-star-line); perspective: 900px;
 }
 .ml-well[data-filled="true"] { border-color: transparent; }
-.ml-slot-label { display: flex; flex-direction: column; align-items: center; font-size: var(--ml-fs-label); color: var(--ml-ink-muted); letter-spacing: .2em; }
-.ml-slot-en { font-family: var(--ml-font-west); font-style: italic; letter-spacing: .06em; color: var(--ml-ink-faint); }
+.ml-slot-label { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 16px; line-height: 1.5; }
+/* 先留一行的位置，翻牌時版面不跳 */
+.ml-slot-name { min-height: 1.5em; font-size: 15px; white-space: nowrap; }
 
 /* 牌：背面、正面、立體翻轉 */
 .ml-tcard {
@@ -80,10 +84,6 @@
   font-family: var(--ml-font-serif); font-weight: 900; font-size: 14cqw; line-height: 1.1;
   color: var(--ml-ink); text-shadow: 0 0 6px var(--ml-night-blue);
 }
-.ml-fc-en {
-  max-width: 100%; font-family: var(--ml-font-west); font-style: italic; font-size: 7.5cqw; line-height: 1.15;
-  color: var(--ml-card-sub);
-}
 /* 箔面反光：水墨插畫上太強會把米白洗成淡紫，只留一點 */
 .ml-face::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .35;
@@ -125,7 +125,7 @@
   .ml-fan-card { transition: none; }
 }
 
-/* 解讀 */
+/* 解讀（今日一牌用） */
 .ml-reading { display: flex; flex-direction: column; gap: var(--ml-space-4); max-width: 680px; width: 100%; margin: 6px auto 0; min-width: 0; }
 .ml-verdict {
   padding: 20px 22px; border-radius: var(--ml-radius-card); border: 1px solid var(--ml-accent);
@@ -133,10 +133,6 @@
 }
 .ml-verdict-k { font-size: var(--ml-fs-caption); letter-spacing: .3em; color: var(--ml-accent); }
 .ml-verdict-v { margin-top: 6px; font-family: var(--ml-font-serif); font-size: var(--ml-fs-title); font-weight: 900; letter-spacing: .08em; }
-.ml-paras { display: flex; flex-direction: column; gap: var(--ml-space-4); }
-.ml-para { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ml-space-2); padding: 0 var(--ml-space-1) 14px; border-bottom: 1px solid var(--ml-line); animation: ml-view-in .8s both; }
-.ml-para-title { margin: 0; font-family: var(--ml-font-serif); font-size: var(--ml-fs-card-title); font-weight: 700; }
-.ml-para-text { margin: 0; font-size: var(--ml-fs-body); line-height: 1.85; color: var(--ml-ink-body); }
 .ml-basis {
   display: inline-block; padding: 3px 10px; border-radius: var(--ml-radius-tag); border: 1px solid var(--ml-silver-line);
   background: var(--ml-accent-soft); color: var(--ml-accent); font-size: var(--ml-fs-caption);
@@ -146,53 +142,66 @@
 /* 手機：牌堆往下延伸到分頁列後面，只露出上半截 */
 @media (max-width: 719px) {
   .ml-tarot { --ml-bar: calc(78px + var(--ml-safe-bottom)); }
-  .ml-tarot[data-read="false"] .ml-tarot-board { flex: 1 1 auto; }
+  .ml-tarot-board .ml-tritual { flex: 1 1 auto; margin-bottom: -28px; }
   .ml-tarot-board .ml-fan {
     margin-top: auto;
     height: calc(var(--ml-cw) * 2.9 + var(--ml-bar) - 23px);
-    margin-bottom: calc(-1 * (var(--ml-space-6) + var(--ml-bar)));
+    margin-bottom: calc(-24px - var(--ml-bar));
   }
   .ml-tarot-board .ml-fan-card { bottom: calc(var(--ml-bar) - 23px); }
+  .ml-slots { gap: 10px; }
+  .ml-tritual { gap: 14px; padding-top: 18px; }
+  .ml-well { max-width: 96px; }
 }
-
-/* 手機抽完：問題在上，深色區縮小只放三張牌與工具列，解讀緊接在下 */
-@media (max-width: 719px) {
-  .ml-tarot[data-read="true"] .ml-tritual { padding-block: 18px 14px; gap: 12px; }
-  .ml-tarot[data-read="true"] .ml-slots { max-width: 270px; gap: var(--ml-space-2); }
-  .ml-tarot[data-read="true"] .ml-slot-label { display: none; }
-  .ml-tarot[data-read="true"] .ml-tarot-question { font-size: var(--ml-fs-card-title); }
-  .ml-tarot[data-read="true"] .ml-tarot-sub { font-size: var(--ml-fs-label); }
-}
-
-/* 平板直式：置中，三段解讀並排 */
 @media (min-width: 720px) {
-  .ml-tritual { margin-inline: 0; border-radius: 32px; padding: 32px; }
-  .ml-tarot { --ml-cw: 74px; }
+  .ml-tarot { --ml-cw: 78px; }
+  .ml-tarot-board { padding-top: 20px; gap: 26px; }
+  .ml-tarot-question { font-size: 46px; }
+  .ml-tritual { margin-inline: 0; border-radius: 12px; padding: 32px; }
   .ml-fan { --ml-deg: 2.8deg; }
-  .ml-tarot-head { align-items: center; text-align: center; }
-  .ml-slots { gap: var(--ml-space-6); max-width: 640px; }
-  .ml-reading { max-width: none; }
-  .ml-paras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ml-space-6); align-items: start; }
+  .ml-slots { gap: var(--ml-space-6); max-width: 620px; }
 }
 
-/* 電腦：抽完左牌陣右解讀 */
-@media (min-width: 1100px) {
-  .ml-tarot[data-read="true"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ml-space-6); align-items: center; }
-  .ml-tarot[data-read="true"] .ml-tarot-head { align-items: flex-start; text-align: left; }
-  .ml-tarot[data-read="true"] .ml-slots { margin: 0; }
-  .ml-tarot[data-read="true"] .ml-tools { justify-content: flex-start; }
-  .ml-tarot[data-read="true"] .ml-reading { margin: 0; max-width: 560px; }
-  .ml-tarot[data-read="true"] .ml-paras { display: flex; flex-direction: column; gap: var(--ml-space-4); }
-  /* AI 對話會越來越長：牌陣固定在左邊，右邊捲對話 */
-  .ml-tarot[data-read="true"][data-ai="ok"] { align-items: start; }
-  .ml-tarot[data-read="true"][data-ai="ok"] .ml-tarot-board { position: sticky; top: var(--ml-space-6); }
+/* 結果：三張牌＋三段。手機牌一排在上、說明一段段往下；電腦每張牌旁邊就是說明 */
+.ml-tres-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; margin-top: 22px; }
+.ml-tres-fig { min-width: 0; text-align: center; }
+.ml-tres-fig figcaption { margin-top: 6px; }
+.ml-tres-fig small { font-size: 15px; }
+.ml-face-plain { position: relative; inset: auto; width: 100%; height: 100%; -webkit-mask-image: none; mask-image: none; border-radius: 7px; overflow: hidden; }
+.ml-face-plain::after { content: none; }
+.ml-tres-fig .ml-face-plain { height: auto; aspect-ratio: 110 / 184; box-shadow: 0 10px 24px var(--ml-v-shadow); }
+.ml-tres-grid > .ml-res-do { grid-column: 1 / -1; }
+.ml-tres-tx { grid-column: 1 / -1; padding: 16px 0; border-bottom: 1px solid var(--ml-v-gold-20); min-width: 0; }
+.ml-tres-tx h2 small { font-family: var(--ml-font-sans); font-size: 15px; font-weight: 400; margin-right: 10px; }
+.ml-tres-tx h2 i { font-style: normal; }
+/* AI 有各段解讀時，手機的牌名已經寫在牌下面，不再重複一次 */
+@media (max-width: 1099px) {
+  .ml-tres-grid[data-ai="true"] .ml-tres-tx { display: none; }
 }
-
-/* 頁首副標旁的今日一牌入口 */
-.ml-tarot-subrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ml-space-2); }
-.ml-tarot-daily { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--ml-fs-body-sm); color: var(--ml-star); text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 720px) {
-  .ml-tarot-subrow { justify-content: center; gap: var(--ml-space-4); }
+  .ml-tres-grid > .ml-res-do { grid-row: 1; margin-bottom: 42px; }
+  .ml-tres-fig figcaption { font-size: 19px; }
+  .ml-tres-fig .ml-face-plain { max-width: 190px; margin-inline: auto; border-radius: 10px; }
+}
+@media (max-width: 1099px) and (min-width: 720px) {
+  .ml-tres-tx { border-top: 1px solid var(--ml-v-gold-20); border-bottom: 0; }
+}
+@media (min-width: 1100px) {
+  .ml-tres::before {
+    content: ""; position: absolute; left: 50%; top: 150px; width: 100vw; height: 560px; transform: translateX(-50%); pointer-events: none;
+    background: radial-gradient(700px 260px at 50% 50%, var(--ml-v-night-40), transparent);
+  }
+  .ml-tres > * { position: relative; }
+  .ml-tres-grid { grid-template-columns: repeat(3, 150px minmax(0, 1fr)); column-gap: 22px; row-gap: 0; margin-top: 10px; }
+  .ml-tres-grid:has(> .ml-res-do) { margin-top: 0; }
+  .ml-tres-fig { grid-row: 2; grid-column: calc(var(--ml-k) * 2 + 1); }
+  .ml-tres-fig .ml-face-plain { width: 150px; max-width: none; height: 252px; box-shadow: 0 16px 36px var(--ml-v-shadow); }
+  .ml-tres-fig figcaption { display: none; }
+  .ml-tres-tx { grid-row: 2; grid-column: calc(var(--ml-k) * 2 + 2); padding: 0 18px 0 0; border: 0; }
+  .ml-tres-tx h2 { margin-bottom: 10px; }
+  .ml-tres-tx h2 small { display: block; font-size: 17px; font-weight: 700; line-height: 1.45; }
+  .ml-tres-tx h2 i { display: none; }
+  .ml-tres-tx h2 span { font: 400 16px var(--ml-font-sans); color: var(--ml-v-muted); margin-left: 8px; }
 }
 
 /* 牌面風格切換：星空／水墨（塔羅頁放在洗牌那一行，不另佔一行） */

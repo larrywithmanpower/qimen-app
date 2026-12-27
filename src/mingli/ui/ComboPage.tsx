@@ -70,23 +70,23 @@ export default function ComboPage({ params }: { params: URLSearchParams }) {
   const question = done?.question ?? pair?.m.question ?? ''
 
   return (
-    <section className="ml-view ml-combo-page" data-testid="ml-combo-page" data-record={ok?.done?.id ?? savedId ?? ''}>
-      <span className="ml-combo-sub">梅花＋塔羅・合併解讀</span>
+    <section className="ml-v ml-combo-page" data-testid="ml-combo-page" data-record={ok?.done?.id ?? savedId ?? ''}>
+      <p className="ml-v-mu">梅花、塔羅兩種合看</p>
       {loaded.status === 'missing' && (
         <div className="ml-combo-missing" data-testid="ml-combo-missing">
           <p>找不到這兩筆紀錄，可能已經刪掉了，或是在別台裝置算的（紀錄只存在算的那台裝置）。</p>
-          <a className="ml-ghost" href="#/records">看我的紀錄</a>
+          <a className="ml-v-ol" href="#/records">看我的紀錄</a>
         </div>
       )}
       {ok && (
         <>
-          <h1 className="ml-combo-title" data-testid="ml-combo-question">{question}</h1>
+          <h1 className="ml-v-h1 ml-combo-title" data-testid="ml-combo-question">{question}</h1>
           <div className="ml-combo-sources">
             <a className="ml-combo-src" href="#/records" data-testid="ml-combo-src-m">
-              <span className="ml-rec-tag">梅花</span>{info?.meihuaTitle}・{info?.meihuaLevel}
+              <span className="ml-v-gd">梅花</span>{info?.meihuaTitle}・{info?.meihuaLevel}
             </a>
             <a className="ml-combo-src" href="#/records" data-testid="ml-combo-src-t">
-              <span className="ml-rec-tag">塔羅</span>{info?.tarotTitle}
+              <span className="ml-v-gd">塔羅</span>{info?.tarotTitle}
             </a>
           </div>
           {info && normQuestion(question) !== normQuestion(info.tarotQuestion) && (

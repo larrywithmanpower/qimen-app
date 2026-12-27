@@ -1,6 +1,6 @@
 import { test, expect } from './checks'
 import type { Page } from 'playwright/test'
-import { BASE, DEFAULT_QUESTION, askQuestion, checkContrast, checkLayout, pickDate, prepare } from './checks'
+import { BASE, DEFAULT_QUESTION, askQuestion, checkContrast, checkLayout, fillBirth, pickDate, prepare } from './checks'
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,15 +19,13 @@ async function openForm(page: Page) {
   await expect(page.getByTestId('ml-birth-form')).toBeVisible()
 }
 
-async function fill(page: Page, time: string) {
-  await pickDate(page, DATE)
-  await page.getByTestId(time).click()
-  await page.getByTestId('ml-gender-男').click()
+async function fill(page: Page, time: { hour?: number; unknown?: boolean }) {
+  await fillBirth(page, { date: DATE, ...time, gender: '男' })
 }
 
 test('填 1990-07-05 辰時男：十二宮主星與命宮等於 buildChart', async ({ page }) => {
   await openForm(page)
-  await fill(page, `ml-time-${TIME_INDEX}`)
+  await fill(page, { hour: TIME_INDEX })
   await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-chart')).toBeVisible()
 
@@ -41,12 +39,12 @@ test('填 1990-07-05 辰時男：十二宮主星與命宮等於 buildChart', asy
   const soul = page.locator('[data-testid="ml-palace"][data-soul="true"]')
   await expect(soul).toHaveCount(1)
   await expect(soul).toHaveAttribute('data-branch', facts.soulBranch)
-  await expect(page.getByTestId('ml-soul')).toContainText(`命主 ${facts.soul}・身主 ${facts.body}`)
+  await expect(page.getByTestId('ml-soul')).toContainText(`命主${facts.soul}，身主${facts.body}`)
 })
 
 test('不知道時辰：13 張候選卡，點一張進盤再回清單', async ({ page }) => {
   await openForm(page)
-  await fill(page, 'ml-time-unknown')
+  await fill(page, { unknown: true })
   await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-candidate')).toHaveCount(13)
 
@@ -69,24 +67,25 @@ test('不知道時辰：13 張候選卡，點一張進盤再回清單', async ({
 
 test('點一宮說明卡更新；輸入頁、命盤版面檢查沒有問題', async ({ page }) => {
   await openForm(page)
-  await fill(page, `ml-time-${TIME_INDEX}`)
+  await fill(page, { hour: TIME_INDEX })
   expect(await checkLayout(page)).toEqual([])
   await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-chart')).toBeVisible()
 
   const facts = buildChart({ solarDate: DATE, timeIndex: TIME_INDEX, gender: '男' })
   const detail = page.getByTestId('ml-palace-detail')
+  await page.locator(`[data-testid="ml-palace"][data-branch="${facts.soulBranch}"]`).click()
   await expect(detail).toHaveAttribute('data-branch', facts.soulBranch)
   await expect(detail).toContainText('命宮')
-  await expect(detail).toContainText('範例說明，正式版由 AI 依星曜規則卡撰寫')
   // 宮位說明卡的字要看得清楚（改淺底後曾是深底深字）
   expect(await checkContrast(page, '.ml-pdetail')).toEqual([])
 
+  await page.getByTestId('ml-palace-close').click()
   const other = facts.palaces.find((p) => p.branch === '午')!
   await page.locator('[data-testid="ml-palace"][data-branch="午"]').click()
   await expect(detail).toHaveAttribute('data-branch', '午')
   await expect(detail).toContainText(other.name)
-  await expect(page.getByTestId('ml-basis')).toContainText(`依據：${other.name}`)
+  await expect(page.getByTestId('ml-basis')).toContainText(`依據${other.name}`)
 
   await page.waitForTimeout(1200)
   expect(await checkLayout(page)).toEqual([])
@@ -161,13 +160,13 @@ test('運限：選流年後版面正常，390 寬沒有橫向捲動', async ({ p
 test('運限：按鈕是白話名稱，說明文字跟著分層變，點不同宮講該宮的疊宮名稱', async ({ page }) => {
   await openChart(page)
   const label = page.getByTestId('ml-layerbar')
-  await expect(label).toContainText('想看哪一天的運勢')
+  await expect(label).toContainText('看哪一天')
   // 查詢日 2025-08-10 不是今天：按鈕用「那一年」這類說法，括號內是原名
   const names: [string, string, string][] = [['natal', '一生', '本命'], ['decadal', '那十年', '大限'], ['yearly', '那一年', '流年'], ['monthly', '那個月', '流月'], ['daily', '那一天', '流日']]
   for (const [k, word, orig] of names) {
     const btn = page.getByTestId(`ml-layer-${k}`)
     await expect(btn).toContainText(word)
-    await expect(btn).toContainText(`（${orig}）`)
+    await expect(btn).toHaveAttribute('aria-label', new RegExp(orig))
   }
   await expect(page.getByTestId('ml-layer-age')).toHaveCount(0)
 
@@ -176,12 +175,16 @@ test('運限：按鈕是白話名稱，說明文字跟著分層變，點不同�
   const app = horoscope({ solarDate: fx1.solarDate, timeIndex: fx1Time, gender: fx1.gender }, QDATE)
   for (const k of ['natal', 'decadal', 'yearly', 'monthly', 'daily'] as const) {
     await page.getByTestId(`ml-layer-${k}`).click()
+    // 手機的說明在下方滑出的面板裡：點命宮打開，看完用鍵盤 Esc 關掉
+    await page.locator('[data-testid="ml-palace"][data-soul="true"]').click()
     texts.push((await page.getByTestId('ml-palace-detail').textContent()) ?? '')
     hints.push((await page.getByTestId('ml-layer-hint').textContent()) ?? '')
     if (k !== 'natal') {
       // 說明裡的重心（命宮）宮位 = engine 的值
       await expect(page.getByTestId('ml-palace-detail')).toContainText(`（${app[k].soulBranch}宮）`)
     }
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('ml-palace-sheet')).toHaveCount(0)
   }
   expect(new Set(texts).size).toBe(5)
   expect(new Set(hints).size).toBe(5)
@@ -191,6 +194,9 @@ test('運限：按鈕是白話名稱，說明文字跟著分層變，點不同�
   for (const b of ['子', '午']) {
     await page.locator(`[data-testid="ml-palace"][data-branch="${b}"]`).click()
     await expect(page.getByTestId('ml-palace-detail')).toContainText(`「${app.yearly.palaceNames[b]}」`)
+    // 點面板外面（上方暗處）也能關
+    await page.mouse.click(195, 20)
+    await expect(page.getByTestId('ml-palace-sheet')).toHaveCount(0)
   }
 })
 
@@ -234,14 +240,20 @@ test('運限：選流年後按 AI 解讀，請求 focus 與 facts 只帶流年�
 
 test.describe('電腦版版面', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
-  test('1440 寬：左欄標題與右欄第一張卡片頂端差距小於 40px，沒有橫向捲動', async ({ page }) => {
+  test('1440 寬：左欄標題與右欄命盤並排、頂端差距小於 60px；點宮後左欄換成那一宮，沒有橫向捲動', async ({ page }) => {
     await openChart(page)
     await page.getByTestId('ml-layer-yearly').click()
-    const title = await page.locator('.ml-z-title').boundingBox()
+    const left = await page.locator('.ml-zw-l').boundingBox()
+    const right = await page.getByTestId('ml-layerbar').boundingBox()
+    expect(Math.abs(left!.y - right!.y)).toBeLessThan(60)
+    expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width)
+    await page.locator('[data-testid="ml-palace"][data-branch="午"]').click()
     const card = await page.getByTestId('ml-palace-detail').boundingBox()
-    expect(title).not.toBeNull()
-    expect(card).not.toBeNull()
-    expect(Math.abs(title!.y - card!.y)).toBeLessThan(40)
+    expect(card!.x).toBeGreaterThanOrEqual(left!.x - 1)
+    expect(card!.x + card!.width).toBeLessThanOrEqual(right!.x)
+    await expect(page.getByTestId('ml-palace-sheet')).toHaveCount(0)
+    await page.getByTestId('ml-palace-close').click()
+    await expect(page.getByTestId('ml-palace-detail')).toHaveCount(0)
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(over).toBeLessThanOrEqual(0)
   })

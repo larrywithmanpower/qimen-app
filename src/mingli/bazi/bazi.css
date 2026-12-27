@@ -4,7 +4,6 @@
   --ml-fs-body-sm: .9375rem; --ml-fs-label: .9375rem; --ml-fs-caption: .9375rem;
   gap: var(--ml-space-6); padding-top: var(--ml-space-6);
 }
-.ml-bz-modes { display: grid; grid-template-columns: 1.4fr 1.2fr 1fr; gap: var(--ml-space-2); }
 
 /* 五行色：干支字與五行數量 */
 .ml-bazi [data-wx="wood"] { color: var(--ml-wx-wood); }

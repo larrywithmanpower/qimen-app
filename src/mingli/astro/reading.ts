@@ -1,6 +1,7 @@
 // 本命星盤解說：照盤面挑知識卡，每段附依據字串（星座、度分、宮位直接從盤面產生，不手打）
 import type { NatalChart, PlanetPos, Position, Aspect } from './engine'
 import { SIGN_CARDS, HOUSE_CARDS, ASPECT_CARDS, type AstroCard } from './cards'
+import { tightAspects } from './short'
 
 export interface ReadingItem { key: string; title: string; text: string; basis: string; source: string }
 export interface ReadingSection { key: string; title: string; items: ReadingItem[] }
@@ -39,13 +40,8 @@ export function natalReading(c: NatalChart): ReadingSection[] {
     })
   }
 
-  // 四、最明顯的相位：個人行星（日月水金火）之間、或個人行星跟上升，最多 4 個，越精準越前面
-  // 不知道出生時間時，月亮一天走 13°，相位可能根本不存在，所以不列月亮的相位；當天換星座的行星也不列（星座都不確定）
-  const tight = c.aspects
-    .filter((a) => (isPersonal(a.a) || a.a === 'asc') && (isPersonal(a.b) || a.b === 'asc'))
-    .filter((a) => c.timeKnown || ![a.a, a.b].some((id) => id === 'moon' || id in c.signRange))
-    .sort((x, y) => x.orb - y.orb)
-    .slice(0, 4)
+  // 四、最明顯的相位，最多 4 個（挑選規則在 short.ts 的 tightAspects）
+  const tight = tightAspects(c).slice(0, 4)
   if (tight.length) {
     sections.push({
       key: 'aspects', title: '星星之間的拉扯與合作',
@@ -54,8 +50,6 @@ export function natalReading(c: NatalChart): ReadingSection[] {
   }
   return sections
 }
-
-const isPersonal = (id: Aspect['a']) => (PERSONAL as readonly string[]).includes(id)
 
 type SignKey = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars'
 // 行星星座卡：不知道出生時間、剛好那天換星座 → 兩張都附；月亮不知道時間時不寫度數（一天走 13°）

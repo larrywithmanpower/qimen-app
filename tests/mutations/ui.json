@@ -48,7 +48,8 @@
   "file": "src/mingli/tarot/TarotPage.tsx",
   "find": "String(fan ? fan.scrollLeft / STEP : 0)",
   "replace": "String(38.5)",
-  "test": "e2e/mingli/tarot.spec.ts"
+  "test": "e2e/mingli/tarot.spec.ts",
+  "runner": "playwright"
  },
  {
   "id": "U7",
@@ -83,5 +84,118 @@
   "find": "查得到出處。\" />",
   "replace": "查得到出處，神準。\" />",
   "test": "src/mingli/__tests__/copy.test.ts"
+ },
+ {
+  "id": "U11",
+  "desc": "農曆換國曆忘了閏月（閏五月當成五月）",
+  "file": "src/mingli/ui/lunarDate.ts",
+  "find": "Lunar.fromYmd(y, leap ? -m : m, d).getSolar()",
+  "replace": "Lunar.fromYmd(y, m, d).getSolar()",
+  "test": "src/mingli/__tests__/lunarDate.test.ts"
+ },
+ {
+  "id": "U12",
+  "desc": "紫微白話的依據寫錯宮位地支",
+  "file": "src/mingli/ziwei/ui/plain.ts",
+  "find": "basis: `${gong(name)}在${p.branch}，${basis}`",
+  "replace": "basis: `${gong(name)}在${opposite(facts, p).branch}，${basis}`",
+  "test": "src/mingli/ziwei/__tests__/plain.test.ts"
+ },
+ {
+  "id": "U13",
+  "desc": "梅花白話把體卦寫成用卦",
+  "file": "src/mingli/meihua/plain.ts",
+  "find": "體卦${r.ti}屬${r.tiElement}，${relationPlain",
+  "replace": "體卦${r.yong}屬${r.yongElement}，${relationPlain",
+  "test": "src/mingli/meihua/__tests__/plain.test.ts"
+ },
+ {
+  "id": "U14",
+  "desc": "舊網址 #/accuracy 沒有開在「對答案」",
+  "file": "src/mingli/MingliApp.tsx",
+  "find": "page = <RecordsPage view=\"due\" />",
+  "replace": "page = <RecordsPage />",
+  "test": "e2e/mingli/accuracy.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U15",
+  "desc": "紀錄篩選失效（選塔羅還是全部）",
+  "file": "src/mingli/ui/RecordsPage.tsx",
+  "find": "kind === 'all' ? list : list.filter((r) => r.kind === kind)",
+  "replace": "list",
+  "test": "e2e/mingli/accuracy.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U16",
+  "desc": "有預測的紀錄只留 100 筆（舊資料被丟掉）",
+  "file": "src/mingli/storage/records.ts",
+  "find": "export const TRACKED_MAX = 300",
+  "replace": "export const TRACKED_MAX = 100",
+  "test": "e2e/mingli/upgrade.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U17",
+  "desc": "手機問題欄縮回 32px 高（點擊區太小）",
+  "file": "src/mingli/ui/ask.css",
+  "find": "min-height: 44px; margin: -6px 0; padding: 6px 0;",
+  "replace": "min-height: 32px; padding: 0;",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U18",
+  "desc": "首頁以外的小字變回 12px",
+  "file": "src/mingli/ui/ui.css",
+  "find": "--ml-fs-caption: .9375rem;",
+  "replace": "--ml-fs-caption: .75rem;",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U19",
+  "desc": "前端不檢查「可以這樣做」有沒有絕對化字眼",
+  "file": "src/mingli/ai.ts",
+  "find": "reading.advice ?? '', ",
+  "replace": "",
+  "test": "src/mingli/__tests__/ai.test.ts"
+ },
+ {
+  "id": "U20",
+  "desc": "紫微點宮的滑出說明點外面關不掉",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "if (e.target === e.currentTarget) onClose()",
+  "replace": "void e",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U21",
+  "desc": "星盤的行星符號只推開 6 度，會疊在一起",
+  "file": "src/mingli/astro/wheel.ts",
+  "find": "export const MIN_GAP = 10",
+  "replace": "export const MIN_GAP = 6",
+  "test": "e2e/mingli/astro.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U22",
+  "desc": "問一件事的塔羅牌固定用水墨版，不跟使用者選的牌面",
+  "file": "src/mingli/ui/AskPage.tsx",
+  "find": "const deck = useDeck()",
+  "replace": "const deck = 'ink' as const; void useDeck",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U23",
+  "desc": "紀錄頁的孟婆換回小圖",
+  "file": "src/mingli/ui/images.ts",
+  "find": "mengpo-full.webp",
+  "replace": "mengpo.webp",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
  }
 ]

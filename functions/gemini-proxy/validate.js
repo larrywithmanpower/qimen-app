@@ -83,13 +83,16 @@ export function checkReading(out, tone, allowedCards = [], kind, facts) {
   if (!isObj(pr) || !nonEmpty(pr.claim)) return fail('prediction');
   if (!isIsoDate(pr.dueDate)) return fail('due_date');
   // 絕對化字眼（一定、保證…）視同格式不過
-  const allText = [out.verdict, pr.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n');
+  // advice 選填：沒有或空的就不帶；有就跟其他文字一起檢查
+  const advice = nonEmpty(out.advice) ? out.advice.trim() : null;
+  const allText = [out.verdict, ...(advice ? [advice] : []), pr.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n');
   if (findAbsolute(allText).length > 0) return fail('absolute');
   if (facts !== undefined && chartProblems(kind, facts, allText).length > 0) return fail('chart');
   return {
     reading: {
       verdict: out.verdict,
       tone: out.tone,
+      ...(advice ? { advice } : {}),
       paragraphs,
       prediction: { claim: pr.claim, dueDate: pr.dueDate },
     },

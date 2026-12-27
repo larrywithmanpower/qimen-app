@@ -17,14 +17,14 @@ export default function ContextField({ value, canEdit, onChange }: Props) {
   }
   if (!open) {
     return (
-      <button type="button" className="ml-ghost ml-ctx-open" data-testid="ml-context-open" onClick={() => setOpen(true)}>
-        ＋ 補充你的近況（選填）
+      <button type="button" className="ml-v-ol ml-ctx-open" data-testid="ml-context-open" onClick={() => setOpen(true)}>
+        ＋ 補充近況（可以不填）
       </button>
     )
   }
   return (
     <label className="ml-ctx">
-      <span className="ml-ctx-k">你的近況（選填）</span>
+      <span className="ml-ctx-k">你的近況（可以不填）</span>
       <textarea
         className="ml-ctx-input"
         data-testid="ml-context-input"

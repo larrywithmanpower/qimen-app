@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHandler, taiwanDate } from './handler.js';
+import { READING_TOOL } from './prompt.js';
 
 const ORIGIN = 'https://mingli-yuxuan.web.app';
 const SECRET_Q = '我老闆的秘密問題XYZ';
@@ -472,6 +473,34 @@ describe('內容安全：notice 與規則', () => {
     const { claude, call } = setup();
     await call(fakeReq());
     expect(claude.mock.calls[0][0]).toContain('絕對化字眼');
+  });
+});
+
+describe('可以這樣做（advice，選填）', () => {
+  const withCards = (user) => {
+    const id = /<cards>\n([^｜\n]+)｜/.exec(user)?.[1];
+    return { ...goodReading(), paragraphs: goodReading().paragraphs.map((p) => ({ ...p, cards: [id] })) };
+  };
+  it('schema 有這一欄但不是必填；Claude 有回就去頭尾空白帶給前端', async () => {
+    expect(READING_TOOL.input_schema.properties.advice).toBeTruthy();
+    expect(READING_TOOL.input_schema.required).not.toContain('advice');
+    const { call } = setup({ claudeImpl: async (_s, user) => ({ ...withCards(user), advice: ' 先跟主管約十分鐘 ' }) });
+    const res = await call(fakeReq());
+    expect(res.code).toBe(200);
+    expect(res.body.advice).toBe('先跟主管約十分鐘');
+  });
+  it('沒回或空字串：照樣通過，回應沒有這一欄', async () => {
+    for (const patch of [{}, { advice: '' }, { advice: '  ' }, { advice: 3 }]) {
+      const { call } = setup({ claudeImpl: async (_s, user) => ({ ...withCards(user), ...patch }) });
+      const res = await call(fakeReq());
+      expect(res.code).toBe(200);
+      expect('advice' in res.body).toBe(false);
+    }
+  });
+  it('advice 含絕對化字眼 → 跟其他文字一樣算不過，重叫後仍不過就 502', async () => {
+    const { claude, call } = setup({ claudeImpl: async (_s, user) => ({ ...withCards(user), advice: '今天去談一定會成功' }) });
+    expect((await call(fakeReq())).code).toBe(502);
+    expect(claude).toHaveBeenCalledTimes(2);
   });
 });
 
