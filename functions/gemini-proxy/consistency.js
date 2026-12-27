@@ -166,15 +166,43 @@ const LINK = '(?:\\s|的|是|為|走|到|在|逢|「|：|:)*';
 const RUN = '(?:大運|運(?!勢|氣|程|途|用|作|轉))';
 const AND = '(?:、|和|與|跟|及)';
 
-// 「偏強、偏弱兩種看法都有」「偏強和偏弱都說得通」：兩邊並列才是真的兩種看法。
-// 「偏強，不是偏弱」是下了結論；並列完又說「其實偏強」也是
-const sentenceAfter = (text, i) => text.slice(i).split(/[。；！？\n]/)[0];
-function bothViews(first, rest) {
-  if (!/^[偏太很]?[強弱]/.test(first)) return false;
-  const other = `身?[偏太很]?${first.includes('強') ? '弱' : '強'}`;
-  const pair = new RegExp(`^(?:、|／|/|和|與|跟|及|以及)${other}[^，]{0,6}(?:兩種|兩邊|兩個|都|皆|之間)(?!不)`).test(rest)
-    || new RegExp(`^也?(?:說得通|講得通|有道理|可以)，${other}也`).test(rest);
-  return pair && !/(?:其實|應該|而是|傾向|更像|比較|還是|更|是)(?:算|是|會|像|接近)*身?[偏太很]?[強弱](?!的)/.test(rest);
+// ───────── 強弱的結論 ─────────
+// 一個小句一個小句看，拿不準就不算。先把跟命盤強弱無關的詞、中性的「強弱」換掉，剩下的強、弱才看
+const OTHER_WORDS = /強(?:調|項|化|迫|求|處|制|烈|撐|硬|壯|韌|忍|行|勢|大|過|於)|弱(?:點|項|勢|化|小|於|過)|(?:加|增|補|勉|堅|頑|倔|逞|好)強|(?:減|削|示)弱|身強體壯/g;
+const LEVEL = '(?:[偏太很較極]?(?:強旺|衰弱|強|弱)|從[強弱]|中和)';
+const NOT_LEVEL = new RegExp(`(?:而)?(?:並不是|不是|並非|而非|不算|不屬於)身?${LEVEL}`, 'g');
+// 轉述、假設、解釋名詞：不是在下結論
+const UNSURE = /看法|說法|算法|角度|有人|說得通|講得通|有道理|可能|接近|是否|不一定|未必|也許|或許|所謂|是指|意思/;
+const SUPPOSE = /如果|要是|假如|假設|若|不管|無論|不論/;
+// 主詞與結論中間、句子開頭可以夾的字
+const FILL = `(?:[${STEMS}]?[木火土金水]|的?(?:〔〕|判斷|判定|程度|結論|結果|狀態|情況|力量)|但|不過|可是|然而|反而|而|最後|判|相當|所以|因此|我|認為|覺得|其實|實際上|事實上|本身|自己|整體|應該|大致|來說|來看|看起來|看來|就是|還是|仍然?|又|也|確實|明顯|比較|更|傾向|屬於?|算是?|是|為|身|\\s|，|：|:)*`;
+const CHART = '日主|命格|命盤|命局|八字|這張盤|整體力量|〔〕|(?<![本自單全])身(?![體邊上心分])';
+const TAIL = '(?!的(?!盤|命|$))'; // 後面接「的＋名詞」是在形容別的東西；「偏強的盤、偏強的命」還是在說命盤
+const SAID = new RegExp(`(?:${CHART}|你)${FILL}(${LEVEL})${TAIL}`);
+const CARRIED = new RegExp(`^${FILL}(${LEVEL})${TAIL}`);
+
+// 回傳每個下了結論的小句 { text, level }；level 是強、弱、中和、從強、從弱，「both」是說強弱兩邊都對
+function levelClaims(text) {
+  const out = [];
+  for (const sentence of text.split(/[。！？\n]/)) {
+    const found = [];
+    let supposed = false; // 「如果身強…，身弱…」整句都是假設
+    let subject = false; // 前面的小句講過命盤的主詞，後面「但其實偏強」才接得上
+    for (const raw of sentence.split(/[，,；]/)) {
+      const c = raw.replace(/[「」『』]/g, '').replace(OTHER_WORDS, '□').replace(/強弱(?!□)|弱強/g, '〔〕');
+      const eitherOr = /不是.*就是/.test(c), rest = eitherOr ? c : c.replace(NOT_LEVEL, '');
+      const both = /強/.test(rest) && /弱/.test(rest);
+      if (SUPPOSE.test(c) && /強|弱/.test(c)) supposed = true;
+      const m = both || supposed || UNSURE.test(rest) ? null : rest.match(SAID) ?? (subject ? rest.match(CARRIED) : null);
+      if (m && !(m[1] === '中和' && !rest.endsWith('中和'))) found.push({ text: raw, level: /^從|中和/.test(m[1]) ? m[1] : m[1].includes('強') ? '強' : '弱' });
+      else if (both && /說得通|兩種(?:看法|說法)都/.test(rest)) found.push({ text: raw, level: 'both' });
+      if (new RegExp(`${CHART}|兩種(?:看法|說法)`).test(c) || new RegExp(`你${FILL}${LEVEL}`).test(c)) subject = true;
+    }
+    // 前後小句各講一邊（從月份看弱，從天干看強）：也是兩種看法並列
+    if (['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push({ text: sentence, level: 'both' });
+    else out.push(...found);
+  }
+  return out;
 }
 
 function baziProblems(facts, text) {
@@ -222,29 +250,11 @@ function baziProblems(facts, text) {
   }
 
   type = '強弱';
-  // 3. 強弱：先拿掉「兩種看法」裡的「偏強的看法、有人認為偏弱」這類說明，剩下的才算下結論
-  const base = str(facts.strength?.base);
-  if (base) {
-    const low = facts.strength?.certainty === '低';
-    // 後面緊接另一個字（日主強弱、弱強之分）是中性的說法，不算下結論；「身強弱點就少」還是在說身強
-    // 「日主強弱判斷是偏強」：跳過中間的「強弱（判斷）」，抓後面真正的結論
-    const re = /(?:日主(?:[甲乙丙丁戊己庚辛壬癸][木火土金水])?|身|命格|整體力量|自己的力量|你的力量|你)(?:的?(?:強弱|弱強)(?:的?(?:判斷|判定|程度|結論|結果|狀態|情況))?(?:\s|，|來說|來看|看起來|看來|應該|大致|為|屬|：|:)*)?(?:其實|本身|自己)?(?:就是|是|屬於|算是|算|比較|明顯)*(?:身)?(偏強|偏弱|太強|太弱|很強|很弱|強旺|衰弱|從強|從弱|強|弱|中和)(?!項|點|勢|調|迫|求|處|制|烈|化|撐|硬|壯|韌|忍|行|弱(?!點)|強(?![項調化]))/g;
-    for (const m of text.matchAll(re)) {
-      const got = m[1].startsWith('從') || m[1] === '中和' ? m[1] : m[1].includes('強') ? '強' : '弱';
-      const clause = text.slice(Math.max(0, m.index - 14), m.index), tail = text.slice(m.index + m[0].length, m.index + m[0].length + 8);
-      const quoted = /(看法|算法|角度|一種|另一|有人|如果|要是|假如|不算|不是|不代表|無論|不管|或|還是)[^。；！？]*$/.test(clause) || /^(的看法|的算法|的角度|或|還是|與否|來看)/.test(tail);
-      if (quoted) continue;
-      // 講的是能力、做法，不是命盤強弱：你比較強的是溝通、你很強大
-      if (m[0].startsWith('你') && /^(大|的(是|地方|部分|項目|面向|領域|能力|技能|一面))/.test(tail)) continue;
-      // 拿來比較的別人：比身強的人更需要休息、不看身強身弱
-      if (/(比起?|跟|和|像)$/.test(clause) && /^(的人|的命|的盤|者)/.test(tail)) continue;
-      if (m[0].startsWith('身') && /^(、|和|與)?身[強弱]/.test(tail)) continue;
-      // 火來中和冬天的寒氣：動詞，不是強弱
-      if (got === '中和' && /^(掉|一下|了|這|那|冬|夏|寒|壓|冷|過)/.test(tail)) continue;
-      if (low && bothViews(m[1], sentenceAfter(text, m.index + m[0].length))) continue;
-      if (low) { if (!(got === '中和' && base === '中和')) say(m[0], '把握低，兩種看法都有'); }
-      else if (got !== base && !(base === '從強' && got === '強') && !(base === '從弱' && got === '弱')) say(m[0], base);
-    }
+  // 3. 強弱：把握低時不可以下結論；把握高時結論要跟盤上一樣，也不可以說兩邊都對
+  const base = str(facts.strength?.base), low = facts.strength?.certainty === '低';
+  if (base) for (const { text: said, level } of levelClaims(text)) {
+    if (low) { if (level !== 'both' && !(level === '中和' && base === '中和')) say(said, '把握低，兩種看法都有'); }
+    else if (level !== base && base !== `從${level}`) say(said, base);
   }
 
   type = '格局';
