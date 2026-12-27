@@ -226,5 +226,14 @@
   "replace": "  const failed = ai.status === 'fail' ? null : chartKey\n  useEffect(() => { if (followup.loaded && !answered && failed) send(ask, layer, queryDate, aiFacts) }, [layer])\n  const canAsk = proxyUrl()",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "Z-A7",
+  "desc": "追問存檔時按清除或離開，還會再送一次（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "      // 存檔的時候按了清除或離開：不換層、不再送\n      if (ctrl.signal.aborted || keyRef.current !== key) return false\n",
+  "replace": "",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
  }
 ]

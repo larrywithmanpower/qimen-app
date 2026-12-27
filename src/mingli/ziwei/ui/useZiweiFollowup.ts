@@ -123,6 +123,8 @@ export function useZiweiFollowup(opts: Options) {
       }
       const result: FollowupResult = res
       await add(key, { type: 'followup', q: question, layer, date, result })
+      // 存檔的時候按了清除或離開：不換層、不再送
+      if (ctrl.signal.aborted || keyRef.current !== key) return false
       if (result.action !== 'recompute' || attempt === 1) break
       layer = result.target.focus
       date = result.target.date

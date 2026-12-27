@@ -305,6 +305,50 @@ test('被婉拒後改了近況或問題：婉拒的訊息收起來、可以再�
   expect(readings).toHaveLength(1)
 })
 
+// 後端回「換時間」、存檔卡在一半的時候按清除或離開：不可以再送第二次
+for (const how of ['按清除對話', '離開頁面'] as const) {
+  test(`recompute 存檔還沒完成就${how}：AI 追問只有 1 次，層不變`, async ({ page }) => {
+    // __hold 開著時，寫入對話串的 transaction 一直不結束
+    await page.addInitScript(() => {
+      const w = window as unknown as { __hold: boolean; __held: number }
+      w.__hold = false
+      w.__held = 0
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (v: unknown, k?: IDBValidKey) {
+        const r = put.call(this, v, k)
+        if (w.__hold && String(k).startsWith('ml-followup:')) {
+          w.__held++
+          const wait = () => { if (w.__hold) this.get('x').onsuccess = wait }
+          wait()
+        }
+        return r
+      }
+    })
+    const { fups } = await setup(page, [
+      json({ followup: { action: 'recompute', text: '先幫你切到 2027 年的流年', target: { focus: 'yearly', date: '2027-03-05' } } }),
+      json(answer('不該出現的第二次')),
+    ])
+    await openWithReading(page)
+    const hold = (on: boolean) => page.evaluate((v) => { (window as unknown as { __hold: boolean }).__hold = v }, on)
+    await hold(true)
+    await ask(page, '明年呢')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __held: number }).__held)).toBe(1)
+    if (how === '按清除對話') await page.getByTestId('ml-followup-clear').click()
+    else {
+      await page.evaluate(() => { location.hash = '#/ask' })
+      await expect(page.getByTestId('ml-chart')).toHaveCount(0)
+    }
+    await hold(false)
+    if (how === '按清除對話') {
+      await expect(page.getByTestId('ml-ai-reading')).toHaveCount(0)
+      await page.waitForTimeout(300)
+      await expect(page.getByTestId('ml-layer-natal')).toHaveAttribute('aria-pressed', 'true')
+      expect(await getStored(page, 'ml-followup:1990-07-05|男|4') ?? []).toEqual([])
+    } else await page.waitForTimeout(300)
+    expect(fups).toHaveLength(1)
+  })
+}
+
 test('舊版存的對話串（沒有近況欄位）：照樣讀得到，一筆不少，同一題顯示「重新解讀」', async ({ page }) => {
   const { readings } = await setup(page, [json(answer('回答'))])
   await page.goto(BASE)
