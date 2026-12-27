@@ -49,6 +49,23 @@ describe('前端檢查：結構', () => {
   })
 })
 
+describe('前端檢查：可以這樣做（advice，選填）', () => {
+  const run = (advice?: unknown) => validateAiReading('tarot', tarot.facts, tarot.tone, { ...make({ tone: tarot.tone }), ...(advice === undefined ? {} : { advice }) })
+  it('線上後端還沒更新（沒有這一欄）照樣通過，結果也沒有這一欄', () => {
+    const r = run()
+    expect(r).not.toBeNull()
+    expect(r!.advice).toBeUndefined()
+  })
+  it('有就去頭尾空白帶出來；空的當作沒有', () => {
+    expect(run(' 先寫下三件事 ')!.advice).toBe('先寫下三件事')
+    expect(run('  ')!.advice).toBeUndefined()
+  })
+  it('提到沒抽到的牌、絕對化字眼 → 整份不採用', () => {
+    expect(run(`把「${otherCard}」放在桌上`)).toBeNull()
+    expect(run('今天去談一定會成功')).toBeNull()
+  })
+})
+
 describe('前端檢查：知識卡 cards', () => {
   const t = () => tarot.tone
   const withCards = (cards: unknown) => ({ ...make({ tone: t() }), paragraphs: [{ title: 'a', text: 'b', basis: ['x'], cards }] })

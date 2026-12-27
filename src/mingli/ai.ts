@@ -51,6 +51,8 @@ export const AI_NOTICE_TEXT: Record<AiNotice, string> = {
 export interface AiReading {
   verdict: string
   tone: AiTone
+  // 可以這樣做（選填）：線上後端還沒更新時沒有這一欄，畫面整列不顯示
+  advice?: string
   paragraphs: AiParagraph[]
   prediction: { claim: string; dueDate: string }
   notice?: AiNotice[]
@@ -319,10 +321,11 @@ export function validateAiReading(kind: AiKind, facts: Obj, tone: AiTone, raw: u
   const pr = asObj(o.prediction)
   if (!nonEmpty(pr.claim) || !isIsoDate(pr.dueDate)) return null
   const reading: AiReading = { verdict: o.verdict, tone, paragraphs, prediction: { claim: pr.claim, dueDate: pr.dueDate } }
+  if (nonEmpty(o.advice)) reading.advice = o.advice.trim()
   const notice = asArr(o.notice).filter((n): n is AiNotice => AI_NOTICES.includes(n as AiNotice))
   if (notice.length > 0) reading.notice = [...new Set(notice)]
 
-  const text = [reading.verdict, reading.prediction.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
+  const text = [reading.verdict, reading.advice ?? '', reading.prediction.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
   return textAllowed(kind, facts, text) ? reading : null
 }
 
