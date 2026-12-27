@@ -40,12 +40,16 @@ test('先排星盤 → 紫微自動帶入生日與時辰，只差選性別', asy
   await page.getByTestId('ml-astro-make').click()
   await expect(page.getByTestId('ml-astro-asc')).not.toBeEmpty()
   await page.getByTestId('ml-me-ziwei').click()
-  await expect(page.getByTestId('ml-prefill-note')).toBeVisible()
-  await expect(page.getByTestId('ml-time-7')).toHaveAttribute('aria-pressed', 'true') // 14 點＝未時
+  // 生辰共用一份：帶入的內容用文字列出，只剩性別要選
+  await expect(page.getByTestId('ml-prefill-note')).toContainText('1975 年 7 月 1 日・14:20')
+  await expect(page.getByTestId('ml-time-7')).toHaveCount(0)
   await expect(page.getByTestId('ml-make-chart')).toBeDisabled()
   await page.getByTestId('ml-gender-女').click()
   await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-me')).toHaveAttribute('data-phase', 'chart')
+  // 14:20＝未時：重新輸入時的整張表單裡，未時是按下的
+  await page.getByTestId('ml-redo').click()
+  await expect(page.getByTestId('ml-time-7')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('先排紫微 → 星盤自動帶入生日，提示紫微填的時辰，時間要自己填', async ({ page }) => {
