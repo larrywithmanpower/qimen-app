@@ -432,6 +432,8 @@
 .ml-hm-mimg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-b)); }
 .ml-hm-star .ml-hm-mimg::after { background: linear-gradient(180deg, transparent 45%, var(--ml-hm-mcard-star-b)); }
 @media (min-width: 720px) { .ml-hm-mimg { height: 104px; } }
+/* 東方第三張卡（四柱八字）：兩欄底下橫跨整排 */
+.ml-hm-mcard-row { grid-column: 1 / -1; }
 @media (hover: hover) {
   .ml-hm-mimg img { transition: transform .6s var(--ml-hm-ease); }
   .ml-hm-mcard:not([aria-disabled]):hover .ml-hm-mimg img { transform: scale(1.06); }

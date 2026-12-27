@@ -335,6 +335,11 @@ export default function Home() {
                 <div className="ml-hm-duo">
                   {mcard('ink', 'meihua', '/mingli/east/meihua.webp', '一件事接下來會怎樣，按一下就起卦')}
                   {mcard('ink', 'ziwei', '/mingli/east/ziwei.webp', '排出命盤，十二宮看人生各面向')}
+                  <a className="ml-hm-mcard ml-hm-mcard-row" href="#/bazi" data-testid={tid('ink', 'ml-go-bazi')}>
+                    <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/east/bazi.webp" alt="" loading="lazy" /></span>
+                    <b>四柱八字</b>
+                    <span>排出四柱、十神和大運流年</span>
+                  </a>
                 </div>
               </section>
             </div>

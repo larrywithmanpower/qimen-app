@@ -11,9 +11,10 @@ import { SIGNS, type NatalChart, type PlanetPos } from './engine'
 import { SIGN_IDS } from './daily'
 import { CITIES, cityById } from './cities'
 import { natalReading, degText } from './reading'
-import { chartOf, clearNatal, loadNatal, saveNatal, type NatalBirth } from './storage'
-import { loadBirth } from '../storage/birth'
-import { TIMES } from '../storage/prefill'
+import { chartOf } from './storage'
+import { choosePerson, clearPerson, loadPerson, natalBirthOf, updatePerson, type NatalBirth, type Person, type PersonStore } from '../storage/birth'
+import { BirthCarried, BirthChooser, OtherBirths } from '../ui/BirthKit'
+import { TIMES, timeIndexOf } from '../storage/times'
 
 const todayIso = () => {
   const d = new Date()
@@ -54,20 +55,35 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
   const [time, setTime] = useState('')
   const [unknown, setUnknown] = useState(false)
   const [cityId, setCityId] = useState('taipei')
-  // 從紫微帶入時，紫微填的時辰（提示用）
-  const [ziweiTime, setZiweiTime] = useState<number | 'unknown' | null>(null)
+  // 八字、紫微填過的生辰：有值時表單只問缺的欄位
+  const [carried, setCarried] = useState<Person | null>(null)
+  const [choosing, setChoosing] = useState<Person[] | null>(null)
+  // 舊版存過、跟目前這份不同的生辰
+  const [others, setOthers] = useState<Person[]>([])
 
   useEffect(() => { setRealm('west') }, [])
+  // 共用的生辰 → 齊了就排盤，缺欄位就只問缺的
+  const open = (s: PersonStore) => {
+    const p = s.current
+    setChoosing(null)
+    setOthers(s.others)
+    const b = p && natalBirthOf(p)
+    if (b && cityById(b.cityId)) { setCarried(null); setBirth(b); return }
+    setBirth(null)
+    setCarried(p)
+    if (!p) return
+    setDate(p.date)
+    setTime(p.clock && p.clock !== 'unknown' ? p.clock : '')
+    setUnknown(p.clock === 'unknown')
+    if (p.cityId && cityById(p.cityId)) setCityId(p.cityId)
+  }
   useEffect(() => {
     if (loaded) return
     let alive = true
-    loadNatal().then(async (b) => {
+    loadPerson().then((s) => {
       if (!alive) return
-      if (b) { setBirth(b); setLoaded(true); return }
-      // 星盤還沒填過：紫微那邊填過的話，先帶入生日；時辰是兩小時的範圍，只拿來提示，時間要自己填到分
-      const z = await loadBirth()
-      if (!alive) return
-      if (z) { setDate(z.solarDate); setZiweiTime(z.timeIndex === null ? 'unknown' : z.timeIndex); setUnknown(z.timeIndex === null) }
+      if (s.undecided && s.current) setChoosing([s.current, ...s.others])
+      else open(s)
       setLoaded(true)
     })
     return () => { alive = false }
@@ -79,16 +95,25 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
     if (!canMake) return
     const b: NatalBirth = { date, time: unknown ? null : time, cityId }
     setBirth(b)
-    void saveNatal(b)
+    void updatePerson({ date, clock: b.time ?? 'unknown', cityId })
   }
   const reset = () => {
     if (birth) { setDate(birth.date); setTime(birth.time ?? ''); setUnknown(birth.time === null); setCityId(birth.cityId) }
+    setCarried(null)
     setBirth(null)
   }
-  const remove = () => { void clearNatal(); setBirth(null); setDate(''); setTime(''); setUnknown(false); setCityId('taipei') }
+  const remove = () => { void clearPerson(); setBirth(null); setCarried(null); setOthers([]); setDate(''); setTime(''); setUnknown(false); setCityId('taipei') }
 
   if (!loaded) return <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="loading" />
 
+  const swap = async (p: Person) => open(await choosePerson(p))
+  if (choosing) {
+    return <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="choose"><BirthChooser people={choosing} onPick={swap} /></section>
+  }
+
+  // 先前填的時辰（只有時辰、沒有幾點幾分）：星盤要準到分，拿來提示
+  const hourKnown = carried && carried.clock === null && typeof carried.timeIndex === 'number' ? carried.timeIndex : null
+  const askTime = !carried || carried.clock === null
   if (!birth) {
     return (
       <section className="ml-view ml-natal" data-testid="ml-astro" data-phase="form">
@@ -98,26 +123,26 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
             <h1 className="ml-tarot-question">本命星盤</h1>
             <p className="ml-z-hint">照你出生那一刻的真實行星位置排盤。時間越準，上升星座和宮位越準。</p>
           </div>
-          <div className="ml-field">
+          {carried && <BirthCarried person={carried} need={`再填${askTime ? '幾點幾分和' : ''}出生地就能排。`} onEdit={() => setCarried(null)} />}
+          {!carried && <div className="ml-field">
             <span className="ml-field-k">出生日期（西曆）</span>
             <DatePicker testid="ml-astro-date" min="1900-01-01" max={todayIso()} value={date} onChange={setDate} />
-          </div>
-          <div className="ml-field">
+          </div>}
+          {askTime && <div className="ml-field">
             <label className="ml-field-k" htmlFor="ml-astro-time">出生時間（出生證明上的時間）</label>
             <input id="ml-astro-time" type="time" data-testid="ml-astro-time" value={time} disabled={unknown} onChange={(e) => setTime(e.target.value)} />
             <label className="ml-astro-check">
               <input type="checkbox" data-testid="ml-astro-unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
               不知道出生時間
             </label>
-            {ziweiTime !== null && (
+            {hourKnown !== null && (
               <p className="ml-z-hint" data-testid="ml-astro-prefill">
-                {ziweiTime === 'unknown'
-                  ? '已帶入你在紫微填的生日；紫微那邊也是不知道時辰。'
-                  : `已帶入你在紫微填的生日。紫微填的是${TIMES[ziweiTime][0]}時（${TIMES[ziweiTime][1]} 點），星盤要準到幾點幾分。`}
+                {`先前填的是${TIMES[hourKnown][0]}時（${TIMES[hourKnown][1]} 點），星盤要準到幾點幾分；只記得時辰就勾「不知道出生時間」，時辰會保留。`}
+                {!unknown && validTime(time) && timeIndexOf(time) !== hourKnown && ` 你現在填的 ${time} 是${TIMES[timeIndexOf(time)][0]}時，排盤後八字和紫微也會一起改成${TIMES[timeIndexOf(time)][0]}時。`}
               </p>
             )}
             <p className="ml-z-hint">台灣 1945～1979 年間有幾年夏天實施夏令時間，照出生證明填就好，系統會自動換算。</p>
-          </div>
+          </div>}
           <div className="ml-field">
             <label className="ml-field-k" htmlFor="ml-astro-city">出生地</label>
             <select id="ml-astro-city" className="ml-astro-select" data-testid="ml-astro-city" value={cityId} onChange={(e) => setCityId(e.target.value)}>
@@ -137,10 +162,10 @@ export default function AstroPage({ params }: { params: URLSearchParams }) {
       </section>
     )
   }
-  return <ChartView birth={birth} onEdit={reset} onRemove={remove} />
+  return <ChartView birth={birth} onEdit={reset} onRemove={remove} others={others} onSwap={swap} />
 }
 
-function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () => void; onRemove: () => void }) {
+function ChartView({ birth, onEdit, onRemove, others, onSwap }: { birth: NatalBirth; onEdit: () => void; onRemove: () => void; others: Person[]; onSwap: (p: Person) => void }) {
   const chart = useMemo(() => chartOf(birth), [birth])
   const sections = useMemo(() => natalReading(chart), [chart])
   const city = cityById(birth.cityId)!
@@ -198,7 +223,8 @@ function ChartView({ birth, onEdit, onRemove }: { birth: NatalBirth; onEdit: () 
       <p className="ml-note">解說依西洋占星現代派通用解釋白話整理，僅供參考。</p>
       <div className="ml-zactions">
         <button type="button" className="ml-ghost" data-testid="ml-astro-edit" onClick={onEdit}>改出生資料</button>
-        <button type="button" className="ml-ghost" data-testid="ml-astro-remove" onClick={onRemove}>刪除這張星盤</button>
+        <button type="button" className="ml-ghost" data-testid="ml-astro-remove" onClick={onRemove}>清除這台裝置上的生辰</button>
+        <OtherBirths others={others} onPick={onSwap} />
         {(chart.signRange.sun ? chart.signRange.sun.map((r) => r.sign) : [by.sun.sign]).map((sg) => (
           <a key={sg} className="ml-ghost" href={`#/horoscope?sign=${SIGN_IDS[SIGNS.indexOf(sg)]}`} data-testid="ml-astro-today">看{sg}座今天的運勢</a>
         ))}

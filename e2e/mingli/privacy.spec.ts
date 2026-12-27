@@ -7,7 +7,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 
 const DATE_FORMS = ['1990-07-05', '1990/7/5', '1990/07/05', '19900705', '1990-7-5', '1990年7月5日']
 
-// 讀 idb-keyval 預設資料庫裡的 ml-birth
+// 讀 idb-keyval 預設資料庫裡的 ml-person（八字、紫微、星盤共用的生辰）
 const readBirth = (page: Page) =>
   page.evaluate(
     () =>
@@ -17,7 +17,7 @@ const readBirth = (page: Page) =>
         open.onsuccess = () => {
           const db = open.result
           if (!db.objectStoreNames.contains('keyval')) return done(null)
-          const get = db.transaction('keyval').objectStore('keyval').get('ml-birth')
+          const get = db.transaction('keyval').objectStore('keyval').get('ml-person')
           get.onsuccess = () => done(get.result ?? null)
           get.onerror = () => done(null)
         }
@@ -45,10 +45,11 @@ test('生辰只存本機：沒有請求帶生日，重整還在，清除後消�
   const before = await stars()
 
   // 儲存在 IndexedDB
-  expect(await readBirth(page)).toEqual({ solarDate: '1990-07-05', timeIndex: 4, gender: '男' })
+  expect(await readBirth(page)).toMatchObject({ current: { date: '1990-07-05', timeIndex: 4, gender: '男' } })
   const local = await page.evaluate(() => JSON.stringify({ ...localStorage }))
   expect(local).not.toContain('1990')
   expect(local).not.toContain('ml-birth')
+  expect(local).not.toContain('ml-person')
 
   // 重新整理後直接是同一張命盤
   await page.reload()

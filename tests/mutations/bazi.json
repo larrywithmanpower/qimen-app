@@ -1,0 +1,351 @@
+[
+ {
+  "id": "B1",
+  "desc": "換日改成 23 點仍算當天",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "BAZI_DAY_SECT = 1",
+  "replace": "BAZI_DAY_SECT = 2",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B2",
+  "desc": "起運改用時辰折算",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "BAZI_YUN_SECT = 2",
+  "replace": "BAZI_YUN_SECT = 1",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B3",
+  "desc": "大運順逆男女顛倒",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "gender === '男' ? 1 : 0",
+  "replace": "gender === '男' ? 0 : 1",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B4",
+  "desc": "虛歲改成周歲",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "year - lunar.getYear() + 1",
+  "replace": "year - lunar.getYear()",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B5",
+  "desc": "大運每步起始年多一年",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "startYear + i * 10",
+  "replace": "startYear + i * 10 + 1",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B6",
+  "desc": "流年干支差一年",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "STEMS[(year + 5996) % 10]",
+  "replace": "STEMS[(year + 5997) % 10]",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B7",
+  "desc": "不知時辰照樣排時柱",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "input.time !== null || input.timeIndex !== null\n",
+  "replace": "true\n",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B8",
+  "desc": "五行只數天干，漏藏干",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "for (const s of [stem, ...hidden])",
+  "replace": "for (const s of [stem])",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B9",
+  "desc": "長生陰干也順數",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "? d + 12 : 12 - d",
+  "replace": "? d + 12 : d + 12",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B10",
+  "desc": "長生戊土起點改申",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "戊: '寅', 庚: '巳', 壬: '申'",
+  "replace": "戊: '申', 庚: '巳', 壬: '申'",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B11",
+  "desc": "天乙貴人辛干查錯",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "辛: '寅午',",
+  "replace": "辛: '卯巳',",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B12",
+  "desc": "文昌丙干查錯",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "丙: '申', 戊: '申', 丁",
+  "replace": "丙: '酉', 戊: '申', 丁",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B13",
+  "desc": "驛馬口訣對調",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "byTrine('寅', '申', '亥', '巳')",
+  "replace": "byTrine('申', '寅', '亥', '巳')",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B14",
+  "desc": "桃花口訣對調",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "byTrine('酉', '卯', '午', '子')",
+  "replace": "byTrine('卯', '酉', '午', '子')",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B15",
+  "desc": "華蓋口訣對調",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "byTrine('辰', '戌', '丑', '未')",
+  "replace": "byTrine('戌', '辰', '丑', '未')",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B16",
+  "desc": "魁罡漏掉戊戌",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "'庚戌', '壬辰', '戊戌']",
+  "replace": "'庚戌', '壬辰']",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B17",
+  "desc": "六沖漏掉巳亥",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "'辰戌', '巳亥']",
+  "replace": "'辰戌']",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B18",
+  "desc": "六合漏掉午未",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "'巳申', '午未']",
+  "replace": "'巳申']",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B19",
+  "desc": "三合漏掉巳酉丑",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "'寅午戌', '巳酉丑']\n",
+  "replace": "'寅午戌']\n",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B20",
+  "desc": "六害漏掉酉戌",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "'申亥', '酉戌']",
+  "replace": "'申亥']",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B21",
+  "desc": "自刑漏掉辰",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "[...'辰午酉亥']",
+  "replace": "[...'午酉亥']",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B22",
+  "desc": "交界提醒範圍變 0 分鐘",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "NEAR_MINUTES = 10",
+  "replace": "NEAR_MINUTES = 0",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B23",
+  "desc": "繁體表漏掉蠟字",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "蜡: '蠟', ",
+  "replace": "",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "B24",
+  "desc": "舊資料兩邊日期不同時不問，直接合成一份",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "if (z.date !== n.date || clash)",
+  "replace": "if (clash)",
+  "test": "src/mingli/storage"
+ },
+ {
+  "id": "B25",
+  "desc": "舊資料時辰衝突時不問",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "if (z.date !== n.date || clash)",
+  "replace": "if (z.date !== n.date)",
+  "test": "src/mingli/storage"
+ },
+ {
+  "id": "B26",
+  "desc": "換一份時把原本那份弄丟",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "const others = [s.current, ...s.others].filter",
+  "replace": "const others = [...s.others].filter",
+  "test": "src/mingli/storage"
+ },
+ {
+  "id": "B27",
+  "desc": "清除時漏掉舊版星盤資料",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])",
+  "replace": "delMany([PERSON_KEY, BIRTH_KEY])",
+  "test": "src/mingli/storage"
+ },
+ {
+  "id": "B28",
+  "desc": "改日期時混到前一個人的欄位",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "prev && prev.date === patch.date ? prev",
+  "replace": "prev ? prev",
+  "test": "src/mingli/storage"
+ },
+ {
+  "id": "B29",
+  "desc": "換月節名取成下一個節",
+  "file": "src/mingli/bazi/engine.ts",
+  "find": "monthJie: jieName(lunar.getPrevJie())",
+  "replace": "monthJie: jieName(lunar.getNextJie())",
+  "test": "src/mingli/bazi"
+ },
+ {
+  "id": "BU1",
+  "desc": "命盤表改成由左往右",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "className=\"ml-bz-table\" dir=\"rtl\"",
+  "replace": "className=\"ml-bz-table\"",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU2",
+  "desc": "點大運不換那十年",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "onClick={() => { setSel(i); centerCell",
+  "replace": "onClick={() => { setSel(sel); centerCell",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU3",
+  "desc": "排盤時把生日送出去",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "    setPerson(await updatePerson({",
+  "replace": "    void fetch(`/x?d=${date}`).catch(() => {})\n    setPerson(await updatePerson({",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU4",
+  "desc": "排盤時沒存生辰",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "setPerson(await updatePerson({ date, gender, ...time }))",
+  "replace": "setPerson(mergePerson(person, { date, gender, ...time }))",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU5",
+  "desc": "已帶入時間仍再問一次",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "const askTime = !carried || carried.timeIndex === null",
+  "replace": "const askTime = true",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU6",
+  "desc": "大運格的字縮到 13px",
+  "file": "src/mingli/bazi/bazi.css",
+  "find": "font: inherit; font-size: 15px;",
+  "replace": "font: inherit; font-size: 13px;",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU7",
+  "desc": "讀不到舊版紫微資料",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "BIRTH_KEY = 'ml-birth'",
+  "replace": "BIRTH_KEY = 'ml-birth2'",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU8",
+  "desc": "讀不到舊版星盤資料",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "NATAL_KEY = 'ml-natal'",
+  "replace": "NATAL_KEY = 'ml-natal2'",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU9",
+  "desc": "手機打開時大運不停在現在那一步",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "centerCell(stepRow, Math.max(0, current), false)",
+  "replace": "centerCell(stepRow, 0, false)",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU10",
+  "desc": "手機打開時流年不停在今年",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "centerCell(yearRow, Math.max(0, step.years.findIndex((y) => y.year === now)), false)",
+  "replace": "centerCell(yearRow, 0, false)",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU11",
+  "desc": "手機大運不能左右滑",
+  "file": "src/mingli/bazi/bazi.css",
+  "find": "overflow-x: auto; overflow-y: hidden;",
+  "replace": "overflow: hidden;",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU12",
+  "desc": "換月的節名寫死",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "{chart.monthJie}後換",
+  "replace": "立春後換",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BU13",
+  "desc": "副星全放同一個",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "<span className=\"ml-bz-sub\">{h.god}</span>",
+  "replace": "<span className=\"ml-bz-sub\">{p.hidden[0].god}</span>",
+  "test": "e2e/mingli/bazi.spec.ts",
+  "runner": "playwright"
+ }
+]

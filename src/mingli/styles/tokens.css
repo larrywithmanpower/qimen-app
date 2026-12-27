@@ -75,6 +75,16 @@
   --ml-lay-daily: #E8A178;
   --ml-lay-daily-soft: rgba(232, 161, 120, .14);
 
+  /* 八字五行色（木火土金水）、選中的那一柱／那一步底色與上緣金線：取自 2026-12 八字設計稿 */
+  --ml-wx-wood: #9CCEAD;
+  --ml-wx-fire: #E99883;
+  --ml-wx-earth: #D4A56A;
+  --ml-wx-metal: #EFF0F9;
+  --ml-wx-water: #8FB6F0;
+  --ml-bz-on: #2A221C;
+  --ml-bz-edge: #EDCD96;
+  --ml-bz-line: rgba(214, 180, 110, .28);
+
   /* 字體 */
   --ml-font-serif: "Noto Serif TC", "Songti TC", serif;
   --ml-font-sans: "Noto Sans TC", "PingFang TC", system-ui, sans-serif;

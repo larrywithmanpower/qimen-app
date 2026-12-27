@@ -12,16 +12,17 @@ import { session, updateSession } from '../../ui/session'
 import { MAX_QUESTION_LEN } from '../../ui/QuestionBar'
 import ContextField from '../../ui/ContextField'
 import DatePicker from '../../ui/DatePicker'
-import { clearBirth, loadBirth, saveBirth } from '../../storage/birth'
-import { TIMES, natalDateTime, timeIndexOf } from '../../storage/prefill'
+import { choosePerson, clearPerson, loadPerson, updatePerson, ziweiBirthOf } from '../../storage/birth'
+import { BirthCarried, BirthChooser, OtherBirths } from '../../ui/BirthKit'
+import { TIMES } from '../../storage/times'
 import { clearThreadsOf, threadKey } from '../../storage/followup'
-import type { Birth } from '../../storage/birth'
+import type { Birth, Person, PersonStore } from '../../storage/birth'
 import { buildChart, candidates, horoscope, sortMinorStars } from '../engine'
 import type { Gender, HoroscopeFacts, HoroscopeLayer, HoroscopeLayerKey, ZiweiFacts, ZiweiPalace, ZiweiStar } from '../engine'
 import { BRANCHES, palaceByBranch, palaceReadout, periodReadout, periodWord } from './readout'
 import type { LayerChoice } from './readout'
 
-type Phase = 'loading' | 'form' | 'chart' | 'candidates'
+type Phase = 'loading' | 'choose' | 'form' | 'chart' | 'candidates'
 
 
 // 宮格 4×4：外圈十二宮的地支位置 [列, 欄]
@@ -247,8 +248,10 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
   const [dateStr, setDateStr] = useState('')
   const [timeIdx, setTimeIdx] = useState<number | 'unknown' | null>(null)
   const [gender, setGender] = useState<Gender | null>(null)
-  // 表單是從星盤的出生資料先帶入的（顯示一行提示）
-  const [fromNatal, setFromNatal] = useState(false)
+  // 八字、星盤填過的生辰：有值時表單只問缺的欄位
+  const [carried, setCarried] = useState<Person | null>(null)
+  // 舊版存過、跟目前這份不同的生辰
+  const [others, setOthers] = useState<Person[]>([])
 
   const show = (b: Birth) => {
     setBirth(b)
@@ -261,6 +264,20 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
     }
   }
 
+  // 共用的生辰 → 齊了就排盤，缺欄位就只問缺的
+  const open = (s: PersonStore) => {
+    setOthers(s.others)
+    const b = s.current && ziweiBirthOf(s.current)
+    if (b) return show(b)
+    if (s.current) {
+      setDateStr(s.current.date)
+      setTimeIdx(s.current.timeIndex)
+      setGender(s.current.gender)
+    }
+    setCarried(s.current)
+    setPhase('form')
+  }
+
   useEffect(() => {
     setRealm('east')
     let alive = true
@@ -269,18 +286,12 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
       // 帶參數時只在畫面上用，不寫進儲存
       show(given)
     } else {
-      loadBirth().then(async (b) => {
+      loadPerson().then((s) => {
         if (!alive) return
-        if (b) return show(b)
-        // 紫微還沒填過：星盤那邊填過的話，先把生日和時辰帶進來（性別還是要選）
-        const n = await natalDateTime()
-        if (!alive) return
-        if (n) {
-          setDateStr(n.date)
-          setTimeIdx(n.time === null ? 'unknown' : timeIndexOf(n.time))
-          setFromNatal(true)
-        }
-        setPhase('form')
+        if (s.undecided && s.current) {
+          setOthers([s.current, ...s.others])
+          setPhase('choose')
+        } else open(s)
       })
     }
     return () => {
@@ -374,7 +385,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
     e.preventDefault()
     if (!canMake || timeIdx === null || gender === null) return
     const b: Birth = { solarDate: dateStr, timeIndex: timeIdx === 'unknown' ? null : timeIdx, gender }
-    await saveBirth(b)
+    await updatePerson({ date: dateStr, timeIndex: timeIdx, gender })
     show(b)
     window.scrollTo(0, 0)
   }
@@ -385,13 +396,16 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
       setTimeIdx(birth.timeIndex === null ? 'unknown' : birth.timeIndex)
       setGender(birth.gender)
     }
+    setCarried(null)
     setPicked(null)
     setPhase('form')
   }
   const clear = async () => {
     if (birth) await clearThreadsOf(birth)
-    await clearBirth()
+    await clearPerson()
     setBirth(null)
+    setCarried(null)
+    setOthers([])
     setPicked(null)
     setDateStr('')
     setTimeIdx(null)
@@ -410,6 +424,14 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
     <p className="ml-privacy" data-testid="ml-privacy-line"><LockIcon />生辰只存在這台裝置，不會上傳</p>
   )
 
+  if (phase === 'choose') {
+    return (
+      <section className="ml-view ml-ziwei" data-testid={testid} data-phase="choose">
+        <BirthChooser people={others} onPick={async (p) => open(await choosePerson(p))} />
+      </section>
+    )
+  }
+
   if (phase === 'form') {
     return (
       <section className="ml-view ml-ziwei" data-testid={testid} data-phase="form">
@@ -417,13 +439,13 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
           <div className="ml-zhead">
             <span className="ml-z-sub">紫微斗數・生辰</span>
             <h1 className="ml-z-title">你的生辰</h1>
-            {fromNatal && <p className="ml-z-hint" data-testid="ml-prefill-note">已帶入你在本命星盤填的生日和時辰，選好性別就能排</p>}
           </div>
-          <div className="ml-field">
+          {carried && <BirthCarried person={carried} need={`再選${[carried.timeIndex === null && '時辰', carried.gender === null && '性別'].filter(Boolean).join('、')}就能排。`} onEdit={() => setCarried(null)} />}
+          {!carried && <div className="ml-field">
             <span className="ml-field-k">出生日期（西曆）</span>
             <DatePicker testid="ml-birth-date" min="1900-01-01" max={todayIso()} value={dateStr} onChange={setDateStr} />
-          </div>
-          <div className="ml-field" role="group" aria-label="出生時辰">
+          </div>}
+          {(!carried || carried.timeIndex === null) && <div className="ml-field" role="group" aria-label="出生時辰">
             <span className="ml-field-k">出生時辰</span>
             <div className="ml-pills">
               {TIMES.map(([name, range], i) => (
@@ -450,8 +472,8 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
               </button>
             </div>
             {timeIdx === 12 && <p className="ml-z-hint" data-testid="ml-latezi-note">23 點後出生依晚子時算隔天</p>}
-          </div>
-          <div className="ml-field" role="group" aria-label="性別">
+          </div>}
+          {(!carried || carried.gender === null) && <div className="ml-field" role="group" aria-label="性別">
             <span className="ml-field-k">性別</span>
             <div className="ml-pills ml-pills-gender">
               {(['男', '女'] as const).map((g) => (
@@ -460,7 +482,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           {privacy}
           <div className="ml-zactions">
             <button type="submit" className="ml-zcta" data-testid="ml-make-chart" disabled={!canMake}>排命盤</button>
@@ -489,6 +511,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
         <div className="ml-zactions">
           <button type="button" className="ml-ghost" data-testid="ml-redo" onClick={redo}>重新輸入生辰</button>
           <button type="button" className="ml-ghost" data-testid="ml-clear-birth" onClick={clear}>清除這台裝置上的生辰</button>
+          <OtherBirths others={others} onPick={async (p) => open(await choosePerson(p))} />
         </div>
         {privacy}
       </section>
@@ -606,6 +629,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
               )}
               <button type="button" className="ml-ghost" data-testid="ml-redo" onClick={redo}>重新輸入生辰</button>
               <button type="button" className="ml-ghost" data-testid="ml-clear-birth" onClick={clear}>清除這台裝置上的生辰</button>
+              <OtherBirths others={others} onPick={async (p) => open(await choosePerson(p))} />
             </div>
             {privacy}
           </div>
