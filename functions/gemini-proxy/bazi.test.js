@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBazi } from '../../src/mingli/bazi/engine';
-import { TOPICS, TOPIC_QUESTION, baziFacts, baziTone } from '../../src/mingli/bazi/aiFacts';
+import { TOPICS, TOPIC_QUESTION, baziFacts, baziTone, godAmounts } from '../../src/mingli/bazi/aiFacts';
 import { plainOf } from '../../src/mingli/bazi/plain';
 import { validateAiReading, validateFollowup } from '../../src/mingli/ai';
 import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
@@ -50,6 +50,19 @@ describe('送出去的資料', () => {
   });
   it('語氣只有吉、平，不送凶', () => {
     expect(new Set(CHARTS.map(([d, t, g]) => baziTone(factsOf(d, t, g).facts)))).toEqual(new Set(['吉', '平']));
+  });
+});
+
+describe('十神多寡（規則檔第 10 節）', () => {
+  // [天干十神, 地支本氣十神, 其他藏干十神]
+  const chart = (...rows) => ({ pillars: rows.map(([god, main, ...rest], i) => ({ key: '年月日時'[i], god, hidden: [main, ...rest].map((g) => ({ god: g })) })) });
+  it('月支算 2：天干 1＋月支本氣＝3 是多；換到年支只有 2 就不算', () => {
+    expect(godAmounts(chart(['七殺', '正印'], ['正財', '七殺'], ['日主', '正印'], ['正財', '傷官'])).七殺).toBe('多');
+    expect(godAmounts(chart(['七殺', '七殺'], ['正財', '正印'], ['日主', '正印'], ['正財', '傷官'])).七殺).toBeUndefined();
+  });
+  it('天干、所有藏干都沒有才是少；只藏在裡面不算少', () => {
+    const r = godAmounts(chart(['七殺', '正印'], ['正財', '七殺', '偏印'], ['日主', '正印'], ['正財', '傷官']));
+    expect([r.食神, r.偏印]).toEqual(['少', undefined]);
   });
 });
 

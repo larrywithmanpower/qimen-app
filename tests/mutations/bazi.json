@@ -506,7 +506,7 @@
   "file": "src/mingli/bazi/aiFacts.ts",
   "find": "p.key === '月' ? 2 : 1",
   "replace": "p.key === '月' ? 1 : 1",
-  "test": "src/mingli/bazi"
+  "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
   "id": "BA3",
