@@ -228,6 +228,14 @@ describe('盤面核對：正確的不誤報', () => {
   it.each(GOOD.map(([f, t], i) => [i + 1, f, t]))('第 %i 份', (_i, f, t) => {
     expect(chartProblems('bazi', f, t)).toEqual([]);
   });
+  it('兩種看法並列：前端也收', () => {
+    const both = GOOD.filter(([, t]) => /^(你的|日主)強弱：/.test(t));
+    expect(both).toHaveLength(3);
+    for (const [f, t] of both) {
+      const raw = { verdict: '先看一件事', tone: baziTone(f), risk: 'none', paragraphs: [{ title: '說明', text: t, basis: ['依據甲'], cards: [{ id: 'x', title: 'x', source: 'x' }] }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } };
+      expect(validateAiReading('bazi', f, baziTone(f), raw), t).not.toBeNull();
+    }
+  });
 });
 
 describe('盤面核對：故意寫錯的全部抓到', () => {
