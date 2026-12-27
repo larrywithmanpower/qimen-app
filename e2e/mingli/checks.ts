@@ -353,6 +353,30 @@ export const getStored = (page: Page, key: string) => page.evaluate((k) => new P
   };
 }), key);
 
+/** 讓寫入或刪除某類 key 的 transaction 在 hold(true) 期間一直不結束；held() 是卡住過幾筆 */
+export async function holdWrites(page: Page, prefix: string) {
+  await page.addInitScript((p) => {
+    const w = window as unknown as { __hold: boolean; __held: number }
+    w.__hold = false
+    w.__held = 0
+    for (const name of ['put', 'delete'] as const) {
+      const real = IDBObjectStore.prototype[name] as (...a: unknown[]) => IDBRequest
+      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...a: unknown[]) {
+        const r = real.apply(this, a)
+        if (w.__hold && String(name === 'put' ? a[1] : a[0]).startsWith(p)) {
+          w.__held++
+          const wait = () => { if (w.__hold) this.get('x').onsuccess = wait }
+          wait()
+        }
+        return r
+      } as never
+    }
+  }, prefix)
+  return {
+    hold: (on: boolean) => page.evaluate((v) => { (window as unknown as { __hold: boolean }).__hold = v }, on),
+    held: () => page.evaluate(() => (window as unknown as { __held: number }).__held),
+  }
+}
 /** 看「畫面拿掉某個東西」的那一刻，寫進資料庫的動作是不是都做完了（沒做完就重新整理，清掉的東西會跑回來）。在 goto 之前呼叫 */
 export async function watchWrites(page: Page) {
   await page.addInitScript(() => {

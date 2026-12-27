@@ -1,6 +1,6 @@
 import { pendingWhenGone, test, watchWrites, expect } from './checks'
 import type { Page, Route } from 'playwright/test'
-import { BASE, checkLayout, getStored, prepare, putStored } from './checks'
+import { BASE, checkLayout, getStored, holdWrites, prepare, putStored } from './checks'
 import { buildChart } from '../../src/mingli/ziwei/engine'
 
 // 紫微解讀完繼續追問。用 page.route 攔截代理網址，依 request body 的 mode 區分解讀與追問
@@ -308,31 +308,15 @@ test('被婉拒後改了近況或問題：婉拒的訊息收起來、可以再�
 // 後端回「換時間」、存檔卡在一半的時候按清除或離開：不可以再送第二次
 for (const how of ['按清除對話', '離開頁面'] as const) {
   test(`recompute 存檔還沒完成就${how}：AI 追問只有 1 次，層不變`, async ({ page }) => {
-    // __hold 開著時，寫入對話串的 transaction 一直不結束
-    await page.addInitScript(() => {
-      const w = window as unknown as { __hold: boolean; __held: number }
-      w.__hold = false
-      w.__held = 0
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (v: unknown, k?: IDBValidKey) {
-        const r = put.call(this, v, k)
-        if (w.__hold && String(k).startsWith('ml-followup:')) {
-          w.__held++
-          const wait = () => { if (w.__hold) this.get('x').onsuccess = wait }
-          wait()
-        }
-        return r
-      }
-    })
+    const { hold, held } = await holdWrites(page, 'ml-followup:')
     const { fups } = await setup(page, [
       json({ followup: { action: 'recompute', text: '先幫你切到 2027 年的流年', target: { focus: 'yearly', date: '2027-03-05' } } }),
       json(answer('不該出現的第二次')),
     ])
     await openWithReading(page)
-    const hold = (on: boolean) => page.evaluate((v) => { (window as unknown as { __hold: boolean }).__hold = v }, on)
     await hold(true)
     await ask(page, '明年呢')
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __held: number }).__held)).toBe(1)
+    await expect.poll(held).toBe(1)
     if (how === '按清除對話') await page.getByTestId('ml-followup-clear').click()
     else {
       await page.evaluate(() => { location.hash = '#/ask' })
@@ -348,6 +332,28 @@ for (const how of ['按清除對話', '離開頁面'] as const) {
     expect(fups).toHaveLength(1)
   })
 }
+
+test('清除對話還沒刪完就送追問或重新問：追問不送出，新的解讀留得住，清掉的不會回來', async ({ page }) => {
+  const { hold, held } = await holdWrites(page, 'ml-followup:')
+  const { readings, fups } = await setup(page, [json(answer('舊的回答')), json(answer('新的回答'))])
+  await openWithReading(page)
+  await ask(page, '舊的問題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await hold(true)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect.poll(held).toBe(1)
+  await ask(page, '清除中的問題')
+  await page.waitForTimeout(200)
+  await hold(false)
+  await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
+  expect(fups).toHaveLength(1)
+  await page.getByTestId('ml-ai-ziwei-btn').click()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(1)
+  await page.reload()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  expect(readings).toHaveLength(2)
+})
 
 test('舊版存的對話串（沒有近況欄位）：照樣讀得到，一筆不少，同一題顯示「重新解讀」', async ({ page }) => {
   const { readings } = await setup(page, [json(answer('回答'))])

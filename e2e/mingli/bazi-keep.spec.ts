@@ -1,5 +1,5 @@
 import type { Page, Route } from 'playwright/test'
-import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, pendingWhenGone, prepare, putStored, test, watchWrites } from './checks'
+import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, holdWrites, pendingWhenGone, prepare, putStored, test, watchWrites } from './checks'
 
 // 八字的 AI 解讀存在這台裝置：重新整理、切分頁都看得到同一份，只有按按鈕才叫 AI（虛構生辰；AI 用 page.route 假的回應）
 const MOCK_URL = '/__mock-ai'
@@ -503,6 +503,109 @@ test('兩個分頁：一頁重新解讀後，另一頁拿舊的追問，不會�
   await expect(tab.getByTestId('ml-followup-item')).toHaveCount(0)
   await page.reload()
   await expect(reading(page)).toContainText('第 2 份')
+})
+
+test('兩個分頁各問一題：重新整理後兩則都在；在一邊清除後，兩則都沒了', async ({ page }) => {
+  const ai = await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  const tab = await second(page, ai)
+  await expect(reading(tab)).toContainText('第 1 份')
+  await follow(page, '甲分頁的問題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await follow(tab, '乙分頁的問題')
+  await expect(tab.getByTestId('ml-followup-item').filter({ hasText: '乙分頁的問題' })).toHaveCount(1)
+  for (const p of [page, tab]) {
+    await p.reload()
+    await expect(p.getByTestId('ml-followup-item')).toHaveCount(2)
+    await expect(p.getByTestId('ml-followup-item').nth(0)).toContainText('甲分頁的問題')
+    await expect(p.getByTestId('ml-followup-item').nth(1)).toContainText('乙分頁的問題')
+  }
+  await tab.getByTestId('ml-followup-clear').click()
+  await expect(tab.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+})
+
+test('存不進裝置：問了就切走，回來看得到解讀，AI 只叫 1 次；看過之後不會一直跳回那個主題', async ({ page }) => {
+  // 寫解讀的 transaction 一律失敗
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (v: unknown, k?: IDBValidKey) {
+      const r = put.call(this, v, k)
+      if (String(k).startsWith('ml-bazi-ai:')) this.transaction.abort()
+      return r
+    }
+  })
+  const ai = await setup(page)
+  ai.mode = 'hold'
+  await topic(page, '工作')
+  await go(page).click()
+  await expect.poll(() => ai.held.length).toBe(1)
+  await page.getByTestId('ml-me-ziwei').click()
+  await expect(box(page)).toHaveCount(0)
+  const back = page.waitForResponse((r) => r.url().includes(MOCK_URL) && r.request().method() === 'POST')
+  await ai.held[0]()
+  await back
+  await page.waitForTimeout(300)
+  await page.getByTestId('ml-me-bazi').click()
+  await expect(page.getByTestId('ml-bz-topic-工作')).toHaveAttribute('aria-pressed', 'true')
+  await expect(reading(page)).toContainText('第 1 份')
+  expect(await aiKeys(page)).toEqual([])
+  await page.getByTestId('ml-me-ziwei').click()
+  await expect(box(page)).toHaveCount(0)
+  await page.getByTestId('ml-me-bazi').click()
+  await ready(page)
+  await expect(page.getByTestId('ml-bz-topic-個性')).toHaveAttribute('aria-pressed', 'true')
+  expect(ai.sent).toHaveLength(1)
+})
+
+test('按清除後存檔還沒完成就送新問題：等待提示不消失，最後只有新的那一則，重新整理也一樣', async ({ page }) => {
+  const { hold, held } = await holdWrites(page, 'ml-bazi-ai:')
+  const ai = await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await follow(page, '舊的問題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  ai.mode = 'hold'
+  await hold(true)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect.poll(held).toBe(1)
+  await follow(page, '新的問題')
+  await expect.poll(() => ai.held.length).toBe(1)
+  // 送給 AI 的對話不帶清掉的那一則
+  expect(JSON.stringify((ai.sent.at(-1) as unknown as { history: unknown }).history)).not.toContain('舊的問題')
+  await hold(false)
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.waitForTimeout(200)
+  await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+  await ai.held[0]()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-item')).toContainText('新的問題')
+  await page.reload()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-item')).toContainText('新的問題')
+})
+
+test('追問存檔的途中按清除：那一則不會又冒出來', async ({ page }) => {
+  const { hold, held } = await holdWrites(page, 'ml-bazi-ai:')
+  await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await follow(page, '第一題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await hold(true)
+  await follow(page, '第二題')
+  await expect.poll(held).toBe(1)
+  await page.getByTestId('ml-followup-clear').click()
+  await hold(false)
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.waitForTimeout(200)
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toBeVisible()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
 })
 
 test('等追問時切走再切回：可以再問，不會停在解讀中', async ({ page }) => {

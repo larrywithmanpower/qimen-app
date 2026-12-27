@@ -36,7 +36,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
   const { saved, issue, loading } = ai
   const followup = useFollowup({
     kind: 'bazi', key: loading ? null : ai.id, facts, tone, question, context: clean,
-    reading: loading ? null : saved?.reading ?? null, saved: saved?.followups, onChange: ai.setFollowups,
+    reading: loading ? null : saved?.reading ?? null, saved: saved?.followups, onAdd: ai.onAdd, onClear: ai.onClear,
   })
 
   // 沒有設定 AI 網址：整段不出現，頁面其他部分照常

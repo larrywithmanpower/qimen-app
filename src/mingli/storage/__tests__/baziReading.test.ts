@@ -31,7 +31,7 @@ vi.mock('idb-keyval', () => {
 })
 
 import type { AiReading, ThreadEntry } from '../../ai'
-import { birthKey, clearReadings, findReading, loadReadings, pageMark, readingKey, renewMark, saveFollowups, saveReading } from '../baziReading'
+import { addFollowup, birthKey, clearFollowups, clearReadings, findReading, loadReadings, pageMark, readingKey, renewMark, saveReading } from '../baziReading'
 import { clearPerson, updatePerson } from '../birth'
 
 const PERSON = { date: '1990-05-15', clock: '08:30', timeIndex: 4, gender: '女', cityId: null } as const
@@ -111,23 +111,37 @@ describe('八字解讀存在裝置上', () => {
     await saveReading(b, saved('晚到的', 5), before, { key: a, at: 3 })
     expect(mine()).toEqual([])
   })
+  const fu = (q: string) => ({ type: 'followup', q, layer: 'natal', date: '', result: { action: 'refuse', text: 'x' } }) as unknown as ThreadEntry
+  const asked = (k: string) => (db.get(k) as { followups: ThreadEntry[] }).followups.map((e) => e.q)
+  it('追問接在資料庫現有的後面：兩個分頁各問各的都留著；清除是整串拿掉', async () => {
+    const k = readingKey(of())
+    await saveReading(k, saved('甲', 1), await pageMark())
+    const [, second] = await Promise.all([addFollowup(k, 1, fu('一')), addFollowup(k, 1, fu('二'))])
+    expect(asked(k)).toEqual(['一', '二'])
+    expect(second?.map((e) => e.q)).toEqual(['一', '二'])
+    await clearFollowups(k, 1)
+    expect(asked(k)).toEqual([])
+    await addFollowup(k, 1, fu('三'))
+    expect(asked(k)).toEqual(['三'])
+  })
   it('追問只寫進同一份解讀：重新解讀過或刪掉了就不寫', async () => {
-    const k = readingKey(of()), q = [{ type: 'followup', q: '問', layer: 'natal', date: '', result: { action: 'refuse', text: 'x' } }] as unknown as ThreadEntry[]
-    await saveReading(k, saved('舊的', 1), await pageMark())
-    await saveFollowups(k, 1, q)
-    expect((db.get(k) as { followups: unknown[] }).followups).toHaveLength(1)
+    const k = readingKey(of())
     await saveReading(k, saved('新的', 2), await pageMark())
-    await saveFollowups(k, 1, q)
-    expect(db.get(k)).toMatchObject({ at: 2, reading: { verdict: '新的' }, followups: [] })
+    expect(await addFollowup(k, 1, fu('問'))).toBeNull()
+    await addFollowup(k, 2, fu('新的追問'))
+    await clearFollowups(k, 1)
+    expect(db.get(k)).toMatchObject({ at: 2, reading: { verdict: '新的' } })
+    expect(asked(k)).toEqual(['新的追問'])
     db.delete(k)
-    await saveFollowups(k, 2, q)
+    expect(await addFollowup(k, 2, fu('問'))).toBeNull()
     expect(db.has(k)).toBe(false)
   })
   it('IndexedDB 不能用：讀到空的、存和清都不丟錯', async () => {
     broken.on = true
     expect(await loadReadings(birth)).toEqual({})
     await expect(saveReading(readingKey(of()), saved('甲'), await pageMark())).resolves.toBeUndefined()
-    await expect(saveFollowups(readingKey(of()), 1, [])).resolves.toBeUndefined()
+    await expect(addFollowup(readingKey(of()), 1, fu('問'))).resolves.toBeNull()
+    await expect(clearFollowups(readingKey(of()), 1)).resolves.toBeNull()
     await expect(clearReadings()).resolves.toBeUndefined()
   })
 })

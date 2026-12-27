@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchAiReading, isAiLimited, isAiRefusal } from '../ai'
 import type { AiRefusal, AiRequest, ThreadEntry } from '../ai'
-import { findReading, loadReadings, onWipe, pageMark, readingKey, saveFollowups, saveReading, type ReadingOf, type Replaced, type SavedReading, type SavedReadings } from '../storage/baziReading'
+import { addFollowup, clearFollowups, findReading, loadReadings, onWipe, pageMark, readingKey, saveReading, type ReadingOf, type Replaced, type SavedReading, type SavedReadings } from '../storage/baziReading'
 
 type Issue = { refusal: AiRefusal['refusal'] } | { limited: boolean }
 // drop：被這一份換掉的 key
@@ -19,6 +19,17 @@ onWipe(() => { running.clear(); unseen.clear() })
 export const pendingOf = (birth: string): ReadingOf | undefined => {
   const seen = [...unseen.values()]
   return [...seen.filter((x) => 'saved' in x.what), ...running.values(), ...seen.filter((x) => !('saved' in x.what))].map((x) => x.of).filter((o) => o.birth === birth).at(-1)
+}
+
+// 還沒看過的成功解讀也放回畫面：存不進裝置時，這是唯一的一份。存著的一樣新就用存的（可能多了追問）
+const withUnseen = (birth: string, stored: SavedReadings): SavedReadings => {
+  const all = { ...stored }
+  for (const [k, { of, what }] of unseen) {
+    if (of.birth !== birth || !('saved' in what) || all[k]?.at >= what.saved.at) continue
+    all[k] = what.saved
+    if (what.drop) delete all[what.drop]
+  }
+  return all
 }
 
 async function run(key: string, req: AiRequest, mark: ReturnType<typeof pageMark>, old?: Replaced): Promise<Outcome> {
@@ -50,7 +61,7 @@ export function useBaziReading(of: ReadingOf) {
     let alive = true
     // 先接上還在等的，再讀存過的：讀的期間剛好寫好也不會漏
     for (const [k, x] of resumed) void x.done.then((o) => { if (alive) settle(k, o) })
-    loadReadings(birth).then((r) => { if (alive) setAll((cur) => ({ ...r, ...cur })) })
+    loadReadings(birth).then((r) => { if (alive) setAll((cur) => ({ ...withUnseen(birth, r), ...cur })) })
     return () => { alive = false }
   }, [birth, resumed, settle])
 
@@ -82,11 +93,21 @@ export function useBaziReading(of: ReadingOf) {
     void done.then((o) => settle(key, o))
   }
 
-  // 追問有變（多一則、清除）：先存好再更新畫面
-  const setFollowups = async (followups: ThreadEntry[]) => {
+  // 追問多一則、清除：先存好再更新畫面
+  const show = (change: (now: ThreadEntry[]) => ThreadEntry[]) => setAll((cur) => {
+    const s = found && cur?.[found]
+    return s && s.at === saved?.at ? { ...cur, [found]: { ...s, followups: change(s.followups) } } : cur
+  })
+  const onAdd = async (entry: ThreadEntry) => {
+    if (!found || !saved) return null
+    const list = await addFollowup(found, saved.at, entry)
+    show((now) => list ?? [...now, entry])
+    return list
+  }
+  const onClear = async () => {
     if (!found || !saved) return
-    await saveFollowups(found, saved.at, followups)
-    setAll((cur) => (cur?.[found]?.at === saved.at ? { ...cur, [found]: { ...saved, followups } } : cur))
+    await clearFollowups(found, saved.at)
+    show(() => [])
   }
 
   return {
@@ -99,6 +120,7 @@ export function useBaziReading(of: ReadingOf) {
     hadContext: !!found && found !== key,
     issue,
     ask,
-    setFollowups,
+    onAdd,
+    onClear,
   }
 }

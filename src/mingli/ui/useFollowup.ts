@@ -1,4 +1,4 @@
-// 塔羅、梅花、八字追問，沒有換時間重排。塔羅、梅花的對話只放記憶體（換牌、換卦就清掉）；八字給 saved、onChange，存在這台裝置
+// 塔羅、梅花、八字追問，沒有換時間重排。塔羅、梅花的對話只放記憶體（換牌、換卦就清掉）；八字給 saved、onAdd、onClear，存在這台裝置
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { buildHistory, fetchFollowup } from '../ai'
 import type { AiKind, AiReading, AiRefusal, AiTone, FollowupResult, ThreadEntry } from '../ai'
@@ -16,8 +16,9 @@ interface Options {
   reading: AiReading | null
   // 這個 key 存過的追問
   saved?: ThreadEntry[]
-  // 追問多一則或清除時先呼叫，等它存好才更新畫面
-  onChange?: (entries: ThreadEntry[]) => Promise<void>
+  // 追問多一則、清除時先呼叫，等它存好才更新畫面。onAdd 回傳存好後的整串（別的分頁問的也在），沒存成回 null
+  onAdd?: (entry: ThreadEntry) => Promise<ThreadEntry[] | null>
+  onClear?: () => Promise<void>
 }
 
 interface View {
@@ -36,6 +37,8 @@ export function useFollowup(opts: Options) {
   // 最新的追問紀錄，async 流程裡用 ref 讀，不吃舊 closure
   const viewRef = useRef(view)
   const ctrlRef = useRef<AbortController | null>(null)
+  // 按下清除就同步記下（不等存好）：之後送出的問題不帶清掉的對話；次數用來認出存檔途中被清掉的那一則
+  const clearedRef = useRef<{ key: string | null; busy: boolean; times: number }>({ key: null, busy: false, times: 0 })
   useEffect(() => {
     optsRef.current = opts
     viewRef.current = view
@@ -68,7 +71,8 @@ export function useFollowup(opts: Options) {
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
     patch(k, { status: 'loading', refusal: null })
-    const prior = viewRef.current.key === k ? viewRef.current.entries : o.saved ?? []
+    const cleared = clearedRef.current, times = cleared.times
+    const prior = cleared.busy && cleared.key === k ? [] : viewRef.current.key === k ? viewRef.current.entries : o.saved ?? []
     const history = buildHistory([{ type: 'reading', q: o.question, layer: 'natal', date: '', reading: o.reading }, ...prior])
     const res = await fetchFollowup({ kind: o.kind, question: q, facts: o.facts, tone: o.tone, history, context: o.context }, { signal: ctrl.signal })
     if (ctrl.signal.aborted || optsRef.current.key !== k) {
@@ -89,19 +93,28 @@ export function useFollowup(opts: Options) {
       return false
     }
     const result: FollowupResult = res
-    const next: ThreadEntry[] = [...prior, { type: 'followup', q, layer: 'natal', date: '', result }]
-    await optsRef.current.onChange?.(next)
+    const entry: ThreadEntry = { type: 'followup', q, layer: 'natal', date: '', result }
+    const next = await optsRef.current.onAdd?.(entry) ?? [...prior, entry]
+    // 存檔的時候按了清除：這一則也清掉了，不放回畫面
+    if (clearedRef.current.times !== times) return false
     setView((v) => (v.key === k ? { ...v, status: 'idle', entries: next } : v))
     return true
   }, [patch])
 
   // 清除追問（解讀本身留著）
   const clear = useCallback(async () => {
-    ctrlRef.current?.abort()
-    const { key: k, onChange } = optsRef.current
+    const before = ctrlRef.current
+    before?.abort()
+    const { key: k, onClear } = optsRef.current
+    const times = clearedRef.current.times + 1
+    clearedRef.current = { key: k, busy: true, times }
     // 先刪掉存的再清畫面：畫面上沒了，重新整理就不會再跑回來
-    await onChange?.([])
-    if (optsRef.current.key === k) patch(k, { entries: [], refusal: null, status: 'idle' })
+    await onClear?.()
+    if (clearedRef.current.times === times) clearedRef.current = { ...clearedRef.current, busy: false }
+    // 清除的途中已經送出新問題：只清對話，不動新問題的等待狀態
+    const p: Partial<View> = ctrlRef.current === before ? { entries: [], refusal: null, status: 'idle' } : { entries: [] }
+    if (optsRef.current.key === k) patch(k, p)
+    else setView((v) => (v.key === k ? { ...v, ...p } : v))
   }, [patch])
 
   return { entries, status: cur.status, refusal: cur.refusal, send, clear }

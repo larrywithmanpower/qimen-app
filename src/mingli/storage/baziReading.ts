@@ -105,17 +105,26 @@ export async function saveReading(key: string, value: SavedReading, since: Mark,
   }
 }
 
-// 只改追問：存的還是同一份解讀才寫。已經重新解讀過（at 不同）或刪掉了就不動
-export async function saveFollowups(key: string, at: number, followups: ThreadEntry[]): Promise<void> {
+// 只改追問：存的還是同一份解讀才寫，回傳寫好後的整串；已經重新解讀過（at 不同）、刪掉了或存不進去回 null
+async function changeFollowups(key: string, at: number, change: (now: ThreadEntry[]) => ThreadEntry[]): Promise<ThreadEntry[] | null> {
+  let next: ThreadEntry[] | null = null
   try {
     await transact((s) => {
       const old = s.get(key)
-      old.onsuccess = () => { if (isSaved(old.result) && old.result.at === at) s.put({ ...old.result, followups: capThread(followups) }, key) }
+      old.onsuccess = () => {
+        if (!isSaved(old.result) || old.result.at !== at) return
+        next = capThread(change(old.result.followups))
+        s.put({ ...old.result, followups: next }, key)
+      }
     })
+    return next
   } catch {
-    // 存不進去就只在這次畫面使用
+    return null // 存不進去就只在這次畫面使用
   }
 }
+// 接在資料庫現有的後面：別的分頁剛問的也留著
+export const addFollowup = (key: string, at: number, entry: ThreadEntry) => changeFollowups(key, at, (now) => [...now, entry])
+export const clearFollowups = (key: string, at: number) => changeFollowups(key, at, () => [])
 
 // 按「刪除生日」：這台裝置上的八字解讀與追問全部清掉（包含改生日之前那幾份，key 裡有生日，不能留）
 export async function clearReadings(): Promise<void> {
