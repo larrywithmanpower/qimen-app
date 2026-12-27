@@ -12,7 +12,7 @@ import type { BaziChart } from './engine'
 import { TOPICS, TOPIC_QUESTION, baziFacts, baziTone } from './aiFacts'
 import type { Topic } from './aiFacts'
 import type { Plain } from './plain'
-import { useBaziReading } from './useBaziReading'
+import { pendingOf, useBaziReading } from './useBaziReading'
 
 const SUGGESTIONS = ['那我該怎麼做？', '今年要留意什麼？', '格局是什麼意思？']
 interface Gz { stem: string; branch: string }
@@ -24,7 +24,7 @@ const dayText = (ms: number) => {
 
 // luck：畫面上選中的大運；current：現在真的在走的那步
 export default function BaziAi({ person, chart, plain, luck, current, year }: { person: Person; chart: BaziChart; plain: Plain; luck: Gz | undefined; current: Gz | undefined; year: Gz }) {
-  const [topic, setTopic] = useState<Topic>('個性')
+  const [topic, setTopic] = useState<Topic>(() => TOPICS.find((t) => t === pendingOf(birthKey(person))?.topic) ?? '個性')
   const [context, setContext] = useState(session.context)
   const clean = clipContext(context)
   const facts = baziFacts(chart, plain, topic, luck, year, current), tone = baziTone(facts), question = TOPIC_QUESTION[topic]

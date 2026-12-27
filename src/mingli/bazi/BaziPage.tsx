@@ -16,6 +16,8 @@ import { BRANCHES, ELEMENTS, STEMS, buildBazi, elementOf, flowYearAt, hiddenStem
 import { STRENGTH_NOTE, plainOf, stepText, yearText, type Plain } from './plain'
 import { GOD_WORDS, type Say } from './words'
 import BaziAi from './BaziAi'
+import { birthKey } from '../storage/baziReading'
+import { pendingOf } from './useBaziReading'
 
 const todayIso = () => {
   const d = new Date()
@@ -278,7 +280,11 @@ function ChartView({ chart, person, state }: { chart: BaziChart; person: Person;
   const now = flowYearAt(todayIso())
   const [plain] = useState(() => plainOf(chart)) // 換一個人整頁重建（key），不用重算
   const { i: start, at } = stepAt(chart, now)
-  const [sel, setSel] = useState(start)
+  // 剛才問 AI 的那一步還沒看到結果就離開過：回來停在那一步，看得到結果
+  const [asked] = useState(() => pendingOf(birthKey(person)))
+  const [sel, setSel] = useState(() => { const i = chart.luck.findIndex((s) => s.stem + s.branch === asked?.luck); return i < 0 ? start : i })
+  // 自己點過大運沒有：還沒起運或已經走完的人，停在的那一步是預設，點了才算是選的
+  const [touched, setTouched] = useState(!!asked?.luck)
   return (
     <section className="ml-v ml-bazi" data-testid="ml-bazi" data-phase="chart">
       <div className="ml-bz-top">
@@ -298,11 +304,11 @@ function ChartView({ chart, person, state }: { chart: BaziChart; person: Person;
         <PillarTable chart={chart} />
       </div>
       <Judge plain={plain} />
-      <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={setSel} />
+      <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={(i) => { setSel(i); setTouched(true) }} />
       <Scene id="work" side="left" label="文昌，適合做什麼工作" img={IMAGES.baziWork} say={plain.work} />
       <Scene id="love" side="right" label="月老，感情與人際" img={IMAGES.baziLove} say={plain.love} />
-      {/* AI 看的是畫面上選中的那一步；還沒起運或已經走完、又沒有選別步時不送大運，免得被說成現在 */}
-      <BaziAi person={person} chart={chart} plain={plain} luck={at !== 'now' && sel === start ? undefined : chart.luck[sel]} current={at === 'now' ? chart.luck[start] : undefined} year={yearAt(chart, now)} />
+      {/* AI 看的是畫面上選中的那一步；還沒起運或已經走完、又沒點過時不送大運，免得被說成現在 */}
+      <BaziAi person={person} chart={chart} plain={plain} luck={at !== 'now' && !touched ? undefined : chart.luck[sel]} current={at === 'now' ? chart.luck[start] : undefined} year={yearAt(chart, now)} />
       <div className="ml-bz-foot">
         <button type="button" className="ml-v-ol" data-testid="ml-bz-clear" onClick={() => { void state.clear() }}>刪除生日</button>
         <OtherBirths others={state.others} onPick={state.pick} />

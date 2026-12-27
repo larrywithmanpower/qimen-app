@@ -99,8 +99,8 @@
   "id": "A13",
   "desc": "紫微：打開命盤就自動呼叫（不等按鈕）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "askedN !== undefined\n      ? {",
-  "replace": "true\n      ? {",
+  "find": "  const submit = (e: FormEvent) => {\n    e.preventDefault()\n    if (canSend",
+  "replace": "  useEffect(() => { if (followup.loaded) send(ask, layer, queryDate, aiFacts) }, [followup.loaded])\n  const submit = (e: FormEvent) => {\n    e.preventDefault()\n    if (canSend",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -152,8 +152,8 @@
   "id": "A19",
   "desc": "畫面：紫微請求不帶 focus（Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "tone: '平', focus: layer, context: clipContext(context) }",
-  "replace": "tone: '平', context: clipContext(context) }",
+  "find": "tone: '平', focus: l, context: ctx }",
+  "replace": "tone: '平', context: ctx }",
   "test": "e2e/mingli/ziwei.spec.ts",
   "runner": "playwright"
  },

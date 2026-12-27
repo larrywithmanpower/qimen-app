@@ -2,7 +2,7 @@
 // 舊版紫微（ml-birth）、星盤（ml-natal）各存各的：讀不到新的共用資料時從這兩筆合併，舊的兩筆原樣留著，按「清除」才一起刪
 import { delMany, get, set } from 'idb-keyval'
 import type { Gender } from '../ziwei/engine'
-import { clearReadings } from './baziReading'
+import { clearReadings, renewMark } from './baziReading'
 import { clearThreadsOf } from './followup'
 import { TIMES, timeIndexOf } from './times'
 
@@ -103,6 +103,7 @@ export function personText(p: Person): string {
 
 // 無痕模式等情況 IndexedDB 可能拒絕存取，讀不到就當作沒存過
 export async function loadPerson(): Promise<PersonStore> {
+  await renewMark()
   try {
     const v = (await get(PERSON_KEY)) as Partial<PersonStore> | undefined
     if (v && isPerson(v.current)) return { current: v.current, others: (v.others ?? []).filter(isPerson), undecided: false }
