@@ -49,15 +49,15 @@ describe('星盤圖行星推開', () => {
   it('距離夠遠的不動', () => {
     expect(spread([10, 100, 200])).toEqual([10, 100, 200])
   })
-  it('擠在一起的推開到至少 8°，順序不變', () => {
+  it('擠在一起的推開到至少 10°，順序不變', () => {
     const out = spread([300, 301, 302, 303.5, 305])
     const sorted = [...out].sort((a, b) => a - b)
-    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThanOrEqual(7.99)
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThanOrEqual(9.99)
     expect(out.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1])).toEqual([0, 1, 2, 3, 4])
   })
   it('跨過 0° 的也推得開', () => {
     const out = spread([358, 1])
     const d = ((out[1] - out[0]) + 360) % 360
-    expect(d).toBeGreaterThanOrEqual(7.99)
+    expect(d).toBeGreaterThanOrEqual(9.99)
   })
 })

@@ -13,8 +13,9 @@
 .ml-wheel-axis { stroke: var(--ml-v-gold); stroke-width: 1.4; }
 .ml-wheel-sign { fill: var(--ml-v-gold); font-family: var(--ml-font-serif); font-size: 18px; }
 .ml-wheel-hnum { fill: var(--ml-v-muted); font-size: 16.6px; }
-.ml-wheel-planet, .ml-wheel-deg, .ml-wheel-asc { paint-order: stroke; stroke: var(--ml-v-bg); stroke-width: 4px; }
-.ml-wheel-planet { fill: var(--ml-v-ink); font-family: var(--ml-font-serif); font-size: 17px; }
+.ml-wheel-deg, .ml-wheel-asc { paint-order: stroke; stroke: var(--ml-v-bg); stroke-width: 4px; }
+.ml-wheel-planet { fill: none; stroke: var(--ml-v-ink); stroke-linecap: round; stroke-linejoin: round; }
+.ml-wheel-halo { stroke: var(--ml-v-bg); }
 /* 手機盤小，度數放不下 15px：只畫符號，度數看下面的「完整位置」 */
 .ml-wheel-deg { display: none; fill: var(--ml-v-soft); font-size: 9.8px; }
 .ml-wheel-tick { stroke: var(--ml-v-soft); stroke-width: 1.2; }
@@ -64,7 +65,6 @@
   .ml-wheel { width: 100%; margin: 0 auto; }
   .ml-wheel-hnum, .ml-wheel-asc { font-size: 10.4px; }
   .ml-wheel-asc { transform: none; }
-  .ml-wheel-planet { font-size: 18px; }
   .ml-wheel-deg { display: block; }
   .ml-as-legend { font-size: 16px; line-height: 1.8; }
   .ml-as-s, .ml-as-two .ml-v-h2, .ml-as-fold summary .ml-v-h2 { font-size: 34px; }

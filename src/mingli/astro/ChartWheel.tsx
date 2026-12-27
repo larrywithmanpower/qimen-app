@@ -1,12 +1,11 @@
 // 本命星盤圖：外圈 12 星座、中圈十二宮線、行星符號、中心相位線。上升放在左邊（9 點鐘），黃經逆時針增加
 import type { NatalChart } from './engine'
 import { SIGNS } from './engine'
-import { PLANET_GLYPH, SIGN_GLYPH, T, spread } from './wheel'
+import { GLYPH_STROKE, PLANET_PATH, R_PLANET, SIGN_GLYPH, spread } from './wheel'
 
 const C = 200
 const R_OUT = 192
 const R_SIGN = 160
-const R_PLANET = 136
 const R_HOUSE_IN = 76
 const R_ASPECT = 72
 
@@ -66,7 +65,11 @@ export default function ChartWheel({ chart }: { chart: NatalChart }) {
         return (
           <g key={p.id} data-testid="ml-wheel-planet" data-id={p.id} data-lon={p.lon.toFixed(2)} data-shown={shown[i].toFixed(2)}>
             <line className="ml-wheel-tick" x1={tx} y1={ty} x2={tx2} y2={ty2} />
-            <text className="ml-wheel-planet" x={gx} y={gy} textAnchor="middle" dominantBaseline="central">{PLANET_GLYPH[p.id] + T}<title>{p.name}</title></text>
+            <g className="ml-wheel-planet" transform={`translate(${gx} ${gy})`}>
+              <title>{p.name}</title>
+              <path className="ml-wheel-halo" d={PLANET_PATH[p.id]} strokeWidth={GLYPH_STROKE + 4} />
+              <path d={PLANET_PATH[p.id]} strokeWidth={GLYPH_STROKE} />
+            </g>
             <text className="ml-wheel-deg" x={dx} y={dy} textAnchor="middle" dominantBaseline="central">{p.deg}°{p.retro ? 'R' : ''}</text>
           </g>
         )

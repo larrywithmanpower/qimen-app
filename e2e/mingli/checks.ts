@@ -296,6 +296,21 @@ export async function checkContrast(page: Page, roots: string): Promise<string[]
   }, roots)
 }
 
+/**
+ * 等畫面上的顏色變化都結束再量。減少動態時樣式把所有變化縮成 0.01ms，不是 0：
+ * 按鈕底色先換、裡面的字晚一兩格畫面才換，太早量會量到「新底色配舊字色」
+ * 要連續兩格都沒有在跑的才算數（子元素的變化是父元素換完才開始的）
+ */
+export async function settled(page: Page) {
+  await page.evaluate(async () => {
+    const frame = () => new Promise((r) => requestAnimationFrame(r))
+    for (let quiet = 0; quiet < 2;) {
+      await frame()
+      quiet = document.getAnimations().some((a) => a.playState === 'running') ? 0 : quiet + 1
+    }
+  })
+}
+
 /** 字級：roots 裡看得到的字都要 ≥ min px（圖形裡的字與裝飾層不算；輸入框的字也要算） */
 export async function checkFont(page: Page, roots: string, min = 15): Promise<string[]> {
   return page.evaluate(([roots, min]) => {

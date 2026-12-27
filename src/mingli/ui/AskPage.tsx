@@ -1,6 +1,7 @@
 // 問一件事：塔羅、梅花的共同入口。先寫問題（必填）、補充近況（選填），再選算法
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './ask.css'
+import { backSrc, faceSrc, useDeck } from '../tarot/cardArt'
 import ContextField from './ContextField'
 import { setRealm } from './fx'
 import { IMAGES, bgOf } from './images'
@@ -8,11 +9,13 @@ import { MAX_QUESTION_LEN, NEED_QUESTION } from './QuestionBar'
 import { goTo } from './route'
 import { SAMPLE_QUESTION, session, updateSession } from './session'
 
+const STAR = 17 // 中間那張：星星
 const EXAMPLES = ['這份工作還要不要做下去', '我跟他還有沒有機會', '這筆錢現在該不該花']
 
 export default function AskPage() {
   const [question, setQuestion] = useState(session.question)
   const [context, setContext] = useState(session.context)
+  const deck = useDeck()
   const [need, setNeed] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
 
@@ -65,8 +68,8 @@ export default function AskPage() {
 
       <div className="ml-ask-ways">
         <section className="ml-ask-way ml-ask-tarot" aria-label="塔羅">
-          <div className="ml-ask-cards" aria-hidden="true">
-            <span style={bgOf(IMAGES.tarotBack)} /><span style={bgOf(IMAGES.tarotBack)} /><span style={bgOf(IMAGES.tarotFace)} />
+          <div className="ml-ask-cards" data-testid="ml-ask-cards" aria-hidden="true">
+            <span style={bgOf(backSrc(deck))} /><span style={bgOf(backSrc(deck))} /><span style={bgOf(faceSrc(STAR, deck))} />
           </div>
           <div className="ml-ask-tx">
             <h2 className="ml-v-h2">塔羅</h2>

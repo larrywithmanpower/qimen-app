@@ -25,13 +25,14 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 ## 架構
 
 - 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`。主選單四格：今天 `/`、問一件事 `/ask`、命盤 `/me`、紀錄 `/records`。其他頁：`/tarot`、`/meihua`、`/daily`、`/combo`（問事）、`/birth` 填生日、`/bazi`、`/ziwei`、`/astro`（命盤，頁內切換是 `ui/ChartTabs.tsx`）、`/horoscope`、`/privacy`、`/terms`；`/accuracy` 是紀錄頁的「對答案」。沒填過生日時命盤頁直接顯示填生日。
-- 新介面共用樣式在 `ui/v3.css`（頁面最外層加 `ml-v`），首頁沿用自己的 `home.css`。頁面大圖的檔名集中在 `ui/images.ts`，換圖改那裡。版面寬度：手機、平板直放（820，左右留白 48、選單在上方）、1100 以上照電腦版。首頁以外最小字 15px、可點處 44px，`e2e/mingli/ui-v3.spec.ts` 四種寬度都量。
+- 新介面共用樣式在 `ui/v3.css`（頁面最外層加 `ml-v`），首頁沿用自己的 `home.css`。頁面大圖的檔名集中在 `ui/images.ts`，換圖改那裡（「問一件事」的塔羅牌例外，跟著使用者選的牌面）。版面寬度：手機、平板直放（820，左右留白 48、選單在上方）、1100 以上照電腦版。首頁以外最小字 15px、可點處 44px，`e2e/mingli/ui-v3.spec.ts` 四種寬度都量。
 - 排盤引擎都是純函式：`tarot/engine.ts`（同一牌序編號洗出同一副牌）、`meihua/engine.ts`、`ziwei/engine.ts`（包 iztro，流派設定寫死）。
 - 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`（新介面，文昌、月老的大圖在 `ui/images.ts`）。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
 - 八字判斷（全部純函式、不叫 AI）：`bazi/judge.ts`（強弱、格局、喜忌、調候、把握度，每個理由帶規則編號 S／P／Y／T）、`bazi/flow.ts`（大運流年對喜忌的影響，L 開頭）、`bazi/tiaohou.ts`（調候表 120 格，測試鎖內容）、`bazi/plain.ts`＋`bazi/words.ts`（組成白話）。說話的分寸：強弱把握低一律寫「兩種看法」，喜忌一律標「參考」，成敗與運勢用溫和的說法（沒拿古籍命例驗過）。預期輸出 `bazi/__tests__/bazi.expected.json` 是我們自己的試算程式產的、不是古籍答案，不可為了讓測試過而改；其中 7 張跟規則文字不一致，以規則為準，列在 `judge.test.ts`。
 - 生辰：八字、紫微、本命星盤共用 `storage/birth.ts` 的一份（IndexedDB key `ml-person`）；欄位 null＝還沒問過、`'unknown'`＝使用者不知道，填生日頁 `ui/BirthPage.tsx`（邊填邊排四柱；國曆／農曆切換用 `ui/lunarDate.ts`，存檔一律國曆，答案檔 `tests/oracle/lunar_answers.json` 由 `lunar_oracle.py` 產生，不用 lunar-javascript），各命盤頁用 `storage/useBirth.ts` 讀。舊版 `ml-birth`、`ml-natal` 讀得到就合併、原樣保留；兩份生日不同時請使用者選，另一份留著可換回。「清除」三個 key 一起刪。
 - 問題：首頁輸入後存在 `ui/session.ts`；也可在 `/ask`（塔羅、梅花共同入口）輸入；塔羅、梅花頁可用 `ui/QuestionBar.tsx` 在抽牌／起卦前修改。沒有問題不能開始，範例問題只當 placeholder。紫微問題可空。
 - 不叫 AI 的白話：紫微 `ziwei/ui/plain.ts`（一句話、工作、感情、這十年、今年…，每段附依據，測試用 `chartProblems` 核對 30 張盤）、梅花 `meihua/plain.ts`（64 卦、體用不寫「剋」、爻辭白話取自知識卡）、星盤 `astro/short.ts`。
+- 星盤圖的行星符號是自己畫的線條（`astro/wheel.ts` 的 `PLANET_PATH`，16 見方），不用字型；太近的推開到至少隔 `MIN_GAP` 度，這兩個數字要一起看。
 - 塔羅、梅花結果頁共用 `ui/ResultParts.tsx`；紀錄頁 `ui/RecordsPage.tsx` 含對答案，畫面寫「看不出來」、存的值仍是 `unsure`。
 - 樣式：色碼只准寫在 `styles/tokens.css`，class 一律 `ml-` 開頭（`__tests__/static.test.ts` 會檢查）。
 
@@ -60,6 +61,7 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 - vitest 收 `src/mingli/**/*.test.ts`、`functions/gemini-proxy/**/*.test.js` 與 `scripts/**/*.test.mjs`。
 - Playwright 命理測試：塔羅、梅花頁預設要先填問題，用 `e2e/mingli/checks.ts` 的 `askQuestion(page)`。
 - 開發 server 可能有人在用（port 5180），跑 Playwright 前先確認。
+- 量顏色對比前先 `await settled(page)`：減少動態時顏色仍會晚一兩格才換完，太早量會偶爾失敗。
 - `checks.ts` 的 test 會在 console 有 error 時判失敗；預期會有的（例如故意回 429 時瀏覽器印的載入失敗）用 `test.use({ consoleAllow: [/status of 429/] })` 放行。
 
 ## 部署

@@ -66,6 +66,46 @@ test('星盤圖：12 星座、12 宮線、10 顆行星；行星刻度畫在實�
   for (const p of r.planets) expect(wrap(p.drawn - (180 + p.lon - ascLon)), p.id).toBeLessThanOrEqual(1)
 })
 
+// 1950～2025 每 3 天排一張，挑行星最擠（要推開最多）的 20 天；日期是掃出來的，不是誰的生日
+const CROWDED = [
+  '1962-02-04', // 七星同在水瓶
+  '1955-08-17', '1957-10-23', '1962-02-05', '1967-09-04', '1968-08-26', '1974-10-15', '1978-11-02',
+  '1981-10-26', '1982-11-14', '1987-12-21', '1990-01-24', '1990-12-17', '1992-02-01', '1994-01-12',
+  '1995-12-24', '1997-02-07', '2000-05-04', '2010-03-16', '2011-05-01', '2021-01-14',
+]
+test('星盤圖：行星很擠的 21 張盤，符號連線條粗細算進去都不重疊，而且不靠字型', async ({ page }) => {
+  test.setTimeout(120_000)
+  expect(CROWDED).toHaveLength(21)
+  for (const [i, d] of CROWDED.entries()) {
+    await page.goto(`${BASE}?n=${i}#/astro?d=${d}&t=12:00&c=taipei`)
+    await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const r = await page.getByTestId('ml-astro-wheel').evaluate((svg: SVGSVGElement) => {
+        const scale = svg.getBoundingClientRect().width / 400
+        return [...svg.querySelectorAll('[data-testid="ml-wheel-planet"]')].map((g) => {
+          const glyph = g.querySelector('.ml-wheel-planet')!
+          const line = glyph.querySelector<SVGPathElement>('path:not(.ml-wheel-halo)')!
+          const half = parseFloat(getComputedStyle(line).strokeWidth) / 2
+          const own = line.getBBox()
+          const b = line.getBoundingClientRect()
+          return {
+            id: g.getAttribute('data-id')!, fonts: glyph.querySelectorAll('text').length,
+            reach: Math.max(-own.x, -own.y, own.x + own.width, own.y + own.height) + half,
+            l: b.left - half * scale, r: b.right + half * scale, t: b.top - half * scale, b: b.bottom + half * scale,
+          }
+        })
+      })
+      expect(r).toHaveLength(10)
+      for (const a of r) {
+        expect(a.fonts, a.id).toBe(0)
+        expect(a.reach, `${a.id} 超出 16 見方`).toBeLessThanOrEqual(8.01)
+        for (const b of r) if (a.id < b.id) expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, `${d} ${width} 寬：${a.id} 跟 ${b.id} 重疊`).toBe(false)
+      }
+    }
+  }
+})
+
 test('星盤圖：七星擠在同一星座（1962-02-04）時行星符號不重疊', async ({ page }) => {
   await page.goto(`${BASE}#/astro?d=1962-02-04&t=12:00&c=taipei`)
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
@@ -171,7 +211,8 @@ test('運勢頁：整頁背景人物跟著選的星座換；電腦、平板 6 �
   await expect(page.getByTestId('ml-horo-figure')).toHaveAttribute('src', '/mingli/zodiac/full/pisces.webp')
   await page.getByTestId('ml-horo-pick-leo').click()
   await expect(page.getByTestId('ml-horo-figure')).toHaveAttribute('src', '/mingli/zodiac/full/leo.webp')
-  expect(await page.getByTestId('ml-horo-figure').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+  // 換圖後要一點時間才載完，等到載完再往下；載不到就會等到逾時失敗
+  await expect.poll(() => page.getByTestId('ml-horo-figure').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
   const rows = async () => new Set(await page.locator('[data-testid^="ml-horo-pick-"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size
   expect(await rows()).toBe(3)
   for (const w of [820, 1440]) {
