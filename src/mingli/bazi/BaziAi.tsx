@@ -1,6 +1,7 @@
 // 八字的 AI 解讀與追問：先選主題，按了才叫 AI。寫好的存在這台裝置，同一個主題、大運、近況再打開就直接看，不重寫
 import { useState } from 'react'
-import { AI_LIMIT_TEXT, clipContext, proxyUrl } from '../ai'
+import { AI_LIMIT_TEXT, clipContext, proxyUrl, strengthDiffers } from '../ai'
+import type { AiReading, FollowupResult } from '../ai'
 import ContextField from '../ui/ContextField'
 import { AiHelpLine, AiLoading, AiReadingView, AiRefusalView } from '../ui/AiReadingView'
 import { session, updateSession } from '../ui/session'
@@ -39,6 +40,11 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
     reading: loading ? null : saved?.reading ?? null, saved: saved?.followups, onAdd: ai.onAdd, onClear: ai.onClear,
   })
 
+  // 強弱的檢查會猜錯，所以不丟掉那份；說法不同時提醒以排盤為準
+  const strengthNote = (r: AiReading | FollowupResult) => strengthDiffers(facts, r) && (
+    <p className="ml-bz-note" data-testid="ml-bz-ai-strength" role="note">AI 這次對強弱的說法跟排盤不太一樣，以上面的排盤為準。</p>
+  )
+
   // 沒有設定 AI 網址：整段不出現，頁面其他部分照常
   if (proxyUrl() === '') return null
   const ask = () => ai.ask({ kind: 'bazi', question, facts, tone, context: clean })
@@ -70,11 +76,12 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
       {!loading && saved && (
         <>
           <p className="ml-bz-note" data-testid="ml-bz-ai-date">上次解讀：{dayText(saved.at)}</p>
+          {strengthNote(saved.reading)}
           <AiReadingView reading={saved.reading} />
           {/* 跟塔羅、梅花一樣接在解讀下面，不黏在畫面底部 */}
           <FollowupPanel
             key={ai.id} entries={followup.entries} status={followup.status} refusal={followup.refusal} canAsk inline
-            suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear}
+            suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear} noteOf={strengthNote}
           />
           <div className="ml-bz-again">
             <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-again" disabled={followup.status === 'loading'} onClick={ask}>重新解讀</button>

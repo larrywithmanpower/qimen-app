@@ -158,7 +158,7 @@
   "id": "U19",
   "desc": "前端不檢查「可以這樣做」有沒有絕對化字眼",
   "file": "src/mingli/ai.ts",
-  "find": "reading.advice ?? '', ",
+  "find": "r.advice ?? '', ",
   "replace": "",
   "test": "src/mingli/__tests__/ai.test.ts"
  },

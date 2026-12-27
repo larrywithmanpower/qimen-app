@@ -586,8 +586,8 @@
   "id": "BU16",
   "desc": "AI 永遠看現在那一步大運",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "!touched ? undefined : chart.luck[sel]}",
-  "replace": "!touched ? undefined : chart.luck[start]}",
+  "find": "sel === start ? undefined : chart.luck[sel]}",
+  "replace": "sel === start ? undefined : chart.luck[start]}",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -714,8 +714,8 @@
   "id": "BK1",
   "desc": "刪除生日沒有清掉八字解讀",
   "file": "src/mingli/storage/birth.ts",
-  "find": "  await wipeSaved([PERSON_KEY,",
-  "replace": "  await (async (_: string[]) => {})([PERSON_KEY,",
+  "find": "return wipeSaved([PERSON_KEY,",
+  "replace": "return (async (_: string[]) => true)([PERSON_KEY,",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -908,8 +908,8 @@
   "id": "BK24",
   "desc": "刪除生日沒有換記號",
   "file": "src/mingli/storage/wipe.ts",
-  "find": "      s.put(`${Date.now()}-${Math.random()}`, WIPED)\n",
-  "replace": "",
+  "find": "newMark(s); remove(s)",
+  "replace": "remove(s)",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -959,10 +959,10 @@
  },
  {
   "id": "BK30",
-  "desc": "走完的人點最後一步也不送（Playwright）",
+  "desc": "停在預設那步也送大運，點回來找不到原本那份（Playwright）",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "!touched ? undefined",
-  "replace": "sel === start ? undefined",
+  "find": "at !== 'now' && sel === start",
+  "replace": "sel < 0",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  },
@@ -1285,8 +1285,85 @@
   "id": "BK69",
   "desc": "生日跟刪除記號分兩步刪（Playwright）",
   "file": "src/mingli/storage/wipe.ts",
-  "find": "      births.forEach((k) => s.delete(k))\n",
-  "replace": "      s.transaction.addEventListener('complete', () => { void transact((x) => births.forEach((k) => x.delete(k))) })\n",
+  "find": "    births.forEach((k) => s.delete(k))\n",
+  "replace": "    s.transaction.addEventListener('complete', () => { void transact((x) => births.forEach((k) => x.delete(k))) })\n",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK70",
+  "desc": "空間滿了，退回去還是要寫記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "s.delete(WIPED); remove(s)",
+  "replace": "newMark(s); remove(s)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK71",
+  "desc": "空間滿了，刪完沒有補寫記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "transact(newMark).catch(() => {})",
+  "replace": "Promise.resolve()",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK72",
+  "desc": "空間滿了，舊記號留著",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "s.delete(WIPED); remove(s)",
+  "replace": "remove(s)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK73",
+  "desc": "刪除失敗卻回報成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    return false\n",
+  "replace": "    return true\n",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK74",
+  "desc": "刪除失敗還是換成空白表單（Playwright）",
+  "file": "src/mingli/storage/useBirth.ts",
+  "find": "if (!(await clearPerson())) return setClearFailed(true)",
+  "replace": "await clearPerson()",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK75",
+  "desc": "連線壞了沒有換一條（Playwright）",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "      store = null //",
+  "replace": "      //",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK76",
+  "desc": "解讀講反沒有提醒（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "          {strengthNote(saved.reading)}\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK77",
+  "desc": "回答講反沒有提醒（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": " noteOf={strengthNote}",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK78",
+  "desc": "正常的解讀也提醒（Playwright）",
+  "file": "src/mingli/ai.ts",
+  "find": "chartIssues('bazi', facts, text).some(isSoftIssue)",
+  "replace": "text !== ''",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  }

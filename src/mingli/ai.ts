@@ -330,8 +330,17 @@ export function validateAiReading(kind: AiKind, facts: Obj, tone: AiTone, raw: u
   const notice = asArr(o.notice).filter((n): n is AiNotice => AI_NOTICES.includes(n as AiNotice))
   if (notice.length > 0) reading.notice = [...new Set(notice)]
 
-  const text = [reading.verdict, reading.advice ?? '', reading.prediction.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
-  return textAllowed(kind, facts, text) ? reading : null
+  return textAllowed(kind, facts, readingText(reading)) ? reading : null
+}
+
+// 解讀、追問裡要檢查的文字
+const readingText = (r: AiReading) => [r.verdict, r.advice ?? '', r.prediction.claim, ...r.paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
+const answerText = (r: { text: string; basis: string[] }) => [r.text, ...r.basis].join('\n')
+
+// 留下來的八字解讀、回答，強弱說法跟排盤不同：畫面要提醒以排盤為準
+export const strengthDiffers = (facts: Obj, r: AiReading | FollowupResult): boolean => {
+  const text = 'verdict' in r ? readingText(r) : 'basis' in r ? answerText(r) : r.text
+  return chartIssues('bazi', facts, text).some(isSoftIssue)
 }
 
 // 解讀與追問共用的文字檢查：沒越界回 true
@@ -495,7 +504,7 @@ export function validateFollowup(facts: Obj, raw: unknown, notice?: unknown, kin
   }
   if (o.action === 'cards' && cards.length === 0) return null
   // 提到的名稱都必須在 facts 裡、不可有絕對化字眼、塔羅正逆位與梅花爻位不可越界
-  if (!textAllowed(kind, facts, [o.text, ...(o.basis as string[])].join('\n'))) return null
+  if (!textAllowed(kind, facts, answerText({ text: o.text, basis: o.basis as string[] }))) return null
   const result: FollowupResult = { action: o.action, text: o.text, basis: o.basis as string[], cards }
   const nt = asArr(notice).filter((n): n is AiNotice => AI_NOTICES.includes(n as AiNotice))
   if (nt.length > 0) result.notice = [...new Set(nt)]

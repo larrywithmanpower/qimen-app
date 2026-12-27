@@ -382,7 +382,7 @@
   "id": "A43",
   "desc": "追問：前端不查越界名稱、正逆位、爻位",
   "file": "src/mingli/ai.ts",
-  "find": "if (!textAllowed(kind, facts, [o.text, ...(o.basis as string[])].join('\\n'))) return null",
+  "find": "if (!textAllowed(kind, facts, answerText({ text: o.text, basis: o.basis as string[] }))) return null",
   "replace": "",
   "test": "src/mingli/__tests__"
  },

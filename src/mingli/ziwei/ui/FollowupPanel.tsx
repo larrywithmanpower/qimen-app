@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import './followup.css'
 import { AI_LIMIT_TEXT, AI_NOTICE_TEXT, MAX_QUESTION } from '../../ai'
 import type { AiRefusal, FollowupResult, ThreadEntry } from '../../ai'
@@ -29,7 +29,8 @@ function FollowupAnswer({ result }: { result: FollowupResult }) {
 // 解讀完繼續追問：對話樣式，問題靠右、AI 靠左，輸入框黏在畫面底部
 // inline：塔羅、梅花的問題與解讀由結果頁自己畫，這裡只放「還想問什麼？」、對話與輸入框（不黏底）
 // suggestions：還沒追問時給幾個建議問題，點了直接送出
-export default function FollowupPanel({ entries, status, refusal, canAsk, onSend, onClear, placeholder = '接著問…', inline = false, suggestions = [] }: {
+// noteOf：放在某則回答上方的提醒
+export default function FollowupPanel({ entries, status, refusal, canAsk, onSend, onClear, placeholder = '接著問…', inline = false, suggestions = [], noteOf }: {
   entries: ThreadEntry[]
   status: FollowupStatus
   refusal: AiRefusal['refusal'] | null
@@ -39,6 +40,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
   placeholder?: string
   inline?: boolean
   suggestions?: string[]
+  noteOf?: (r: FollowupResult) => ReactNode
 }) {
   const [text, setText] = useState('')
   const hasReading = entries.some((e) => e.type === 'reading')
@@ -71,6 +73,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
             <div className="ml-followup-item" data-testid="ml-followup-item" data-action={e.result.action} key={k}>
               <p className="ml-chat-q ml-followup-q">{e.q}</p>
               <div className="ml-chat-a">
+                {noteOf?.(e.result)}
                 <FollowupAnswer result={e.result} />
               </div>
             </div>
