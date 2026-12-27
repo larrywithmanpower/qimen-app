@@ -330,6 +330,11 @@ describe('盤面核對：問工作的常見寫法', () => {
   // 強弱：第四次 review 的 6 句，加上改寫前就寫好、沒看過程式才寫的 52 句
   const STRONG = HIGH.find((f) => f.strength.base === '強');
   const LEVEL_OK = [
+    [STRONG, '你的日主主要是偏強'],
+    [STRONG, '自己的力量偏強'],
+    [facts, '要是日主偏強，就多付出'],
+    [facts, '倘若日主偏強，就多付出'],
+    [facts, '若日主偏強，就多付出'],
     [STRONG, '你是身強的人'],
     [STRONG, '你屬於身強的類型'],
     [STRONG, '你是身強的體質'],
@@ -376,9 +381,17 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '日主是強是弱，兩派的看法不一樣。'],
   ];
   const LEVEL_BAD = [
+    [facts, '你的日主主要是偏強'],
+    [facts, '自己的力量偏強'],
+    [facts, '現在需要是日主偏強的時候那種衝勁，你的日主偏強'],
+    [facts, '強的人若干，你偏強'],
+    [facts, '所有人都看得出你偏強'],
+    [facts, '日主不可能不穩，你偏強'],
+    [LOW, '兩種看法都有，名副其實，不但穩定，但日主偏強'],
     [facts, '你是身強的人'],
     [facts, '你屬於身強的類型'],
     [facts, '你是身強的體質'],
+    [facts, '你的日主是偏強的狀態'],
     [facts, '你是一個身強的人，可以多扛一點。'],
     [facts, '這張盤屬於偏強的類型，放手做。'],
     [LOW, '看日主就知道，其實是身強的人。'],
@@ -414,6 +427,21 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '你算是身強的命，放手做。'],
   ];
   const front = (f, text) => validateAiReading('bazi', f, baziTone(f), { verdict: '先看一件事', tone: baziTone(f), risk: 'none', paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: [{ id: 'x', title: 'x', source: 'x' }] }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
+  // 舊版（main）認得的主詞 × 中間的字 × 結論詞，全部組合：舊版會擋的，現在也要擋
+  it('舊版主詞 × 結論詞的全部組合：講反的都擋、講對的都過', () => {
+    const wrong = [];
+    for (const [base, certainty] of [['強', '高'], ['弱', '高'], ['從強', '高'], ['從弱', '高'], ['弱', '低'], ['中和', '低']]) {
+      const f = { strength: { base, certainty }, dayMaster: { stem: '己', element: '土' } };
+      for (const who of ['日主', '日主己土', '身', '命格', '整體力量', '自己的力量', '你的力量', '你']) for (const mid of ['', '其實', '本身', '自己']) for (const verb of ['', '就是', '是', '屬於', '算是', '算', '比較', '明顯']) for (const body of ['', '身'])
+        for (const level of ['偏強', '偏弱', '太強', '太弱', '很強', '很弱', '強旺', '衰弱', '從強', '從弱', '強', '弱', '中和']) {
+          const text = who + mid + verb + body + level;
+          const got = /^從|中和/.test(level) ? level : level.includes('強') ? '強' : '弱';
+          const bad = certainty === '低' ? !(got === '中和' && base === '中和') : got !== base && base !== `從${got}`;
+          if (chartIssues('bazi', f, text).some((i) => i.type === '強弱') !== bad) wrong.push(`${base}${certainty} ${text}`);
+        }
+    }
+    expect(wrong).toEqual([]);
+  });
   it.each(LEVEL_OK)('強弱不算結論或講對的，前後端都收 %#', (f, t) => {
     expect(chartProblems('bazi', f, t), t).toEqual([]);
     expect(front(f, t), t).not.toBeNull();
