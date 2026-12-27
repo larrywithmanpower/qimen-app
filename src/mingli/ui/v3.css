@@ -1,0 +1,84 @@
+/* 新介面共用元件：版心、按鈕、分段切換、建議句、可以這樣做、命盤三頁切換 */
+.ml-v {
+  position: relative; flex: 1 1 auto; min-width: 0; padding: 0 20px 28px; box-sizing: border-box;
+  color: var(--ml-v-ink); font-size: 17px; line-height: 1.7; overflow-x: clip;
+}
+.ml-v :where(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; }
+.ml-v :where(ul, ol) { padding: 0; list-style: none; }
+.ml-v :where(button, input, textarea, select) { font: inherit; }
+.ml-v-h1, .ml-v-h2 { font-family: var(--ml-font-serif); font-weight: 900; text-wrap: balance; overflow-wrap: anywhere; }
+.ml-v-ph { display: inline-block; max-width: 100%; }
+.ml-v-h1 { font-size: 32px; line-height: 1.4; }
+.ml-v-h2 { font-size: 23px; line-height: 1.5; }
+.ml-v-mu { font-size: 15px; color: var(--ml-v-muted); }
+.ml-v-gd { color: var(--ml-v-gold); }
+.ml-v-bk { margin-right: 1em; }
+
+/* 主要按鈕（金底）與次要按鈕（細框） */
+.ml-v-btn, .ml-v-ol {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; box-sizing: border-box; padding: 9px 20px;
+  border-radius: 6px; border: 1px solid transparent; text-align: center; line-height: 1.5; cursor: pointer;
+}
+.ml-v-btn { background: var(--ml-v-gold); color: var(--ml-v-on-gold); font-weight: 700; font-size: 18px; min-height: 58px; }
+.ml-v-ol { background: transparent; border-color: var(--ml-v-edge); color: var(--ml-v-body); font-size: 17px; }
+.ml-v-ol:hover { border-color: var(--ml-v-gold); color: var(--ml-v-ink); }
+.ml-v-btn:disabled, .ml-v-ol:disabled { opacity: .45; cursor: not-allowed; }
+.ml-v-danger { border-color: var(--ml-v-red); color: var(--ml-v-red); }
+/* 文字連結鈕 */
+.ml-v-link { min-width: 44px;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ml-v-gold); cursor: pointer; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--ml-v-gold-50); text-underline-offset: 7px;
+}
+.ml-v-link:hover { text-decoration-color: var(--ml-v-gold); }
+
+/* 分段切換 */
+.ml-v-sg { display: flex; border: 1px solid var(--ml-v-gold-45); border-radius: 8px; overflow: hidden; background: var(--ml-v-panel); font-size: 16px; }
+.ml-v-sg button {
+  flex: 1 1 0; min-width: 44px; min-height: 46px; padding: 6px 2px; border: 0; border-left: 1px solid var(--ml-v-gold-26); background: none; color: var(--ml-v-soft);
+  white-space: nowrap; cursor: pointer;
+}
+.ml-v-sg button:first-child { border-left: 0; }
+.ml-v-sg button[aria-pressed="true"], .ml-v-sg button[aria-checked="true"], .ml-v-sg button[aria-selected="true"] { background: var(--ml-v-gold); color: var(--ml-v-on-gold); font-weight: 700; }
+.ml-app .ml-v-sg button:focus-visible { outline-offset: -4px; outline-color: var(--ml-v-ink); }
+.ml-app .ml-v-sg button[aria-pressed="true"]:focus-visible { outline-color: var(--ml-v-on-gold); }
+
+/* 建議句 */
+.ml-v-chips { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+.ml-v-chips button { min-height: 44px; padding: 7px 14px; border: 1px solid var(--ml-v-gold-45); border-radius: 22px; background: none; color: var(--ml-v-gold); font-size: 16px; line-height: 1.5; cursor: pointer; }
+.ml-v-chips button:hover { background: var(--ml-v-gold-12); }
+
+/* 一行輸入＋金色按鈕 */
+.ml-v-ask { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 7px 7px 7px 15px; border: 1px solid var(--ml-v-gold-45); border-radius: 8px; background: var(--ml-v-panel); }
+.ml-v-ask:focus-within { border-color: var(--ml-v-gold); box-shadow: 0 0 0 1px var(--ml-v-gold); }
+.ml-v-ask input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ml-v-ink); }
+.ml-app .ml-v-ask input:focus-visible { outline: none; }
+.ml-v-ask input::placeholder { color: var(--ml-v-hold); opacity: 1; }
+.ml-v-ask .ml-v-btn { flex: none; min-height: 44px; padding: 8px 18px; font-size: 17px; }
+.ml-v-x { flex: none; min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ml-v-muted); font-size: 15px !important; cursor: pointer; }
+
+/* 可以這樣做 */
+.ml-v-do { border-block: 1px solid var(--ml-v-gold-26); padding: 16px 0; margin-top: 22px; }
+.ml-v-do b { display: block; font: 900 20px/1.6 var(--ml-font-serif); color: var(--ml-v-gold); }
+
+/* 命盤：八字／紫微／星盤切換 */
+.ml-v-tabs { display: flex; gap: 28px; margin-left: -3px; padding: 0; font-size: 18px; }
+.ml-v-tabs a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; color: var(--ml-v-muted); border-bottom: 2px solid transparent; }
+.ml-v-tabs a[aria-current="page"] { color: var(--ml-v-gold); font-weight: 700; border-bottom-color: var(--ml-v-gold); }
+
+@media (min-width: 720px) {
+  .ml-v { padding-inline: 48px; line-height: 1.45; }
+  .ml-v-h1 { font-size: 46px; line-height: 1.35; }
+  .ml-v-h2 { font-size: 28px; }
+  .ml-v-do { display: flex; gap: 24px; align-items: baseline; font-size: 19px; }
+  .ml-v-do b { font-size: 23px; white-space: nowrap; }
+  .ml-v-chips { gap: 14px; }
+  .ml-v-chips button { padding: 9px 20px; font-size: 17px; }
+  .ml-v-tabs { font-size: 19px; gap: 34px; }
+  .ml-v-ask { padding: 10px 10px 10px 24px; font-size: 19px; }
+  .ml-v-ask .ml-v-btn { min-height: 54px; padding: 10px 34px; font-size: 18px; }
+  .ml-v-sg { font-size: 18px; }
+  .ml-v-sg button { min-height: 52px; }
+}
+@media (min-width: 1100px) {
+  .ml-v { padding-inline: max(60px, calc((100vw - 1272px) / 2)); }
+}
