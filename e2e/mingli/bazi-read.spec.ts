@@ -101,14 +101,16 @@ test('看別步大運再問 AI：送的是選中的那一步', async ({ page }) 
   expect(sent[0].facts.luck.ganzhi).toBe('丙子')
 })
 
-test('AI 寫錯盤面、把握低卻寫成肯定的強：不採用', async ({ page }) => {
-  for (const text of ['月支坐正官，守規矩。', '你身強，撐得住。']) {
-    await setup(page, (b) => ({ body: reading(b.tone, text) }))
-    await go(page)
-    await expect(page.getByTestId('ml-bz-ai-error')).toBeVisible()
-    await expect(page.getByTestId('ml-ai-reading')).toHaveCount(0)
-    await page.reload()
-  }
+test('AI 寫錯十神：不採用；只有強弱寫得太肯定：照樣顯示，不白花一次', async ({ page }) => {
+  await setup(page, (b) => ({ body: reading(b.tone, '月支坐正官，守規矩。') }))
+  await go(page)
+  await expect(page.getByTestId('ml-bz-ai-error')).toBeVisible()
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(0)
+  await page.reload()
+  await setup(page, (b) => ({ body: reading(b.tone, '你身強，撐得住。') }))
+  await go(page)
+  await expect(page.getByTestId('ml-ai-reading')).toContainText('你身強，撐得住。')
+  await expect(page.getByTestId('ml-bz-ai-error')).toHaveCount(0)
 })
 
 // 時間用假時鐘快轉，後端的回應由測試決定什麼時候放行
