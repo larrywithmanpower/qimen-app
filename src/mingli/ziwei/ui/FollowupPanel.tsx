@@ -30,7 +30,7 @@ function FollowupAnswer({ result }: { result: FollowupResult }) {
 // inline：塔羅、梅花的問題與解讀由結果頁自己畫，這裡只放「還想問什麼？」、對話與輸入框（不黏底）
 // suggestions：還沒追問時給幾個建議問題，點了直接送出
 // noteOf：放在某則回答上方的提醒
-export default function FollowupPanel({ entries, status, refusal, canAsk, onSend, onClear, placeholder = '接著問…', inline = false, suggestions = [], noteOf }: {
+export default function FollowupPanel({ entries, status, refusal, canAsk, onSend, onClear, placeholder = '接著問…', inline = false, suggestions = [], noteOf, clearFailed = false }: {
   entries: ThreadEntry[]
   status: FollowupStatus
   refusal: AiRefusal['refusal'] | null
@@ -41,6 +41,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
   inline?: boolean
   suggestions?: string[]
   noteOf?: (r: FollowupResult) => ReactNode
+  clearFailed?: boolean
 }) {
   const [text, setText] = useState('')
   const hasReading = entries.some((e) => e.type === 'reading')
@@ -91,6 +92,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
       {(!inline || asked) && (
         <button type="button" className="ml-followup-clear" data-testid="ml-followup-clear" onClick={() => void onClear()}>清除對話</button>
       )}
+      {clearFailed && <p className="ml-v-mu ml-followup-clear-failed" data-testid="ml-followup-clear-failed" role="alert">這次沒清成功，再按一次。</p>}
       {hasReading && canAsk && !asked && !loading && suggestions.length > 0 && (
         <div className="ml-v-chips ml-followup-sugs" role="group" aria-label="建議問題">
           {suggestions.map((q) => (

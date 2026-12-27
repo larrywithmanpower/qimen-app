@@ -508,6 +508,7 @@ function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear 
           suggestions={['感情方面呢？', '那明年呢？', '我該注意什麼？']}
           onSend={followup.send}
           onClear={followup.clear}
+          clearFailed={followup.clearFailed}
         />
       )}
       <BirthFoot state={state} onClear={onClear} />

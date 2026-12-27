@@ -203,8 +203,8 @@
   "id": "B26",
   "desc": "換一份時把原本那份弄丟",
   "file": "src/mingli/storage/birth.ts",
-  "find": "const others = [s.current, ...s.others].filter",
-  "replace": "const others = [...s.others].filter",
+  "find": "const others = all.filter((p) => !same(p))",
+  "replace": "const others: Person[] = []",
   "test": "src/mingli/storage"
  },
  {
@@ -722,7 +722,7 @@
   "id": "BK2",
   "desc": "刪除生日後，晚到的回答又寫回來",
   "file": "src/mingli/storage/baziReading.ts",
-  "find": "if (now.result !== since) return\n",
+  "find": "if (!sameMark(now.result, since)) return\n",
   "replace": "",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
@@ -791,8 +791,8 @@
   "id": "BK10",
   "desc": "紫微清除對話不等刪完（Playwright）",
   "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
-  "find": "await clearThread(key)",
-  "replace": "void clearThread(key)",
+  "find": "await book.clear()",
+  "replace": "(void book.clear(), true)",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
@@ -900,8 +900,8 @@
   "id": "BK23",
   "desc": "舊分頁的追問蓋掉新的解讀",
   "file": "src/mingli/storage/baziReading.ts",
-  "find": "!isSaved(old.result) || old.result.at !== at",
-  "replace": "!isSaved(old.result)",
+  "find": "isSaved(old.result) && old.result.at === at",
+  "replace": "isSaved(old.result)",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -1096,8 +1096,8 @@
   "id": "BK46",
   "desc": "追問整串換掉，別的分頁的不見",
   "file": "src/mingli/storage/baziReading.ts",
-  "find": "(now) => [...now, entry])",
-  "replace": "() => [entry])",
+  "find": "(now) => (next = capThread(now.concat(entry)))",
+  "replace": "() => (next = capThread([entry].flat()))",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -1113,8 +1113,8 @@
   "id": "BK48",
   "desc": "清除時送新問題，等待提示被洗掉（Playwright）",
   "file": "src/mingli/ui/useFollowup.ts",
-  "find": "ctrlRef.current === before ? {",
-  "replace": "before !== undefined ? {",
+  "find": "ctrlRef.current === before && {",
+  "replace": "true && {",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  },
@@ -1204,7 +1204,7 @@
   "id": "BK59",
   "desc": "刪過生日，紫微的對話還寫得回去",
   "file": "src/mingli/storage/followup.ts",
-  "find": "        if (now.result !== since) return\n",
+  "find": "        if (!sameMark(now.result, since)) return\n",
   "replace": "",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
@@ -1212,15 +1212,15 @@
   "id": "BK60",
   "desc": "紫微追問整串換掉，別的分頁的不見",
   "file": "src/mingli/storage/followup.ts",
-  "find": "capThread([...list, entry])",
-  "replace": "capThread([entry])",
+  "find": "capThread(list.concat(entry))",
+  "replace": "capThread([entry].flat())",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
   "id": "BK61",
   "desc": "紫微整串清掉後，別的分頁的追問又寫回來",
   "file": "src/mingli/storage/followup.ts",
-  "find": "          if (list.length === 0 && entry.type === 'followup') return\n",
+  "find": "          if (list.length === 0 && ![entry].flat().some((e) => e.type === 'reading')) return\n",
   "replace": "",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
@@ -1228,8 +1228,8 @@
   "id": "BK62",
   "desc": "紫微每次都用最新的刪除記號（Playwright）",
   "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
-  "find": "await addEntry(key, e, await markRef.current)",
-  "replace": "await addEntry(key, e, await (await import('../../storage/wipe')).renewMark())",
+  "find": "addEntry(threadKey, list, await mark)",
+  "replace": "addEntry(threadKey, list, await (await import('../../storage/wipe')).renewMark())",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
@@ -1335,8 +1335,8 @@
   "id": "BK75",
   "desc": "連線壞了沒有換一條（Playwright）",
   "file": "src/mingli/storage/wipe.ts",
-  "find": "      store = null //",
-  "replace": "      //",
+  "find": "    store = null //",
+  "replace": "    //",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  },
@@ -1366,5 +1366,112 @@
   "replace": "text !== ''",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "BK79",
+  "desc": "「強旺的時候」退回去只抓「強」",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "(?=(${LEVEL}))\\\\1(?!",
+  "replace": "(${LEVEL})(?!",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK80",
+  "desc": "沒清成功卻回報成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "      return false\n",
+  "replace": "      return true\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK81",
+  "desc": "完全不能存的裝置，刪除說沒成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    } catch {\n      return true\n",
+  "replace": "    } catch {\n      return false\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK82",
+  "desc": "沒有記號也照樣存",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "since !== undefined && now === since",
+  "replace": "now === since",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK83",
+  "desc": "沒存進去的那則被擠掉",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "const batch = [...this.waiting, entry]",
+  "replace": "const batch = [entry]",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK84",
+  "desc": "補存過的又存一次",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "this.waiting = stored ? [] : batch",
+  "replace": "this.waiting = batch",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK85",
+  "desc": "沒清成功，記憶體裡的先清了",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "      if (ok) {\n",
+  "replace": "      if (ok || true) {\n",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK86",
+  "desc": "存檔沒有排隊，同時存會重複或漏掉",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "this.last.then(job)",
+  "replace": "job()",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK87",
+  "desc": "八字沒清成功沒有說明（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "clearFailed: !ok",
+  "replace": "clearFailed: false",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK88",
+  "desc": "紫微沒清成功沒有說明（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "clearFailed: !ok",
+  "replace": "clearFailed: false",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK89",
+  "desc": "八字每一則都用新的一串，忘了哪幾則沒存進去（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "    books.current.set(id, book)\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK90",
+  "desc": "別的分頁刪掉的生日，按換成另一份又寫回去",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "  if (!all.some(same)) return s\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK91",
+  "desc": "新裝置沒有先給記號，存不了東西",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "old.result ?? newMark(s)",
+  "replace": "old.result",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  }
 ]

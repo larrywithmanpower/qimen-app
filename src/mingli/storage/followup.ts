@@ -1,7 +1,7 @@
 // 紫微追問的對話紀錄只存在這台裝置的 IndexedDB，一張盤一串，不送任何網路請求
 import { get } from 'idb-keyval'
 import type { ThreadEntry } from '../ai'
-import { WIPED, transact, type Mark } from './wipe'
+import { WIPED, erase, sameMark, transact, type Mark } from './wipe'
 
 export const FOLLOWUP_MAX = 30
 const PREFIX = 'ml-followup:'
@@ -32,18 +32,18 @@ export async function loadThread(key: string): Promise<ThreadEntry[]> {
 
 // 接在資料庫現有的後面，別的分頁剛問的也留著；回傳寫好後的整串。
 // 中間刪過生日（記號不是 since）、整串已經在別的分頁清掉（追問前面一定有解讀），或存不進去：不寫，回 null
-export async function addEntry(key: string, entry: ThreadEntry, since: Mark): Promise<ThreadEntry[] | null> {
+export async function addEntry(key: string, entry: ThreadEntry | ThreadEntry[], since: Mark): Promise<ThreadEntry[] | null> {
   let next: ThreadEntry[] | null = null
   try {
     await transact((s) => {
       const now = s.get(WIPED)
       now.onsuccess = () => {
-        if (now.result !== since) return
+        if (!sameMark(now.result, since)) return
         const old = s.get(key)
         old.onsuccess = () => {
           const list = Array.isArray(old.result) ? old.result.filter(isEntry) : []
-          if (list.length === 0 && entry.type === 'followup') return
-          next = capThread([...list, entry])
+          if (list.length === 0 && ![entry].flat().some((e) => e.type === 'reading')) return
+          next = capThread(list.concat(entry))
           s.put(next, key)
         }
       }
@@ -54,10 +54,5 @@ export async function addEntry(key: string, entry: ThreadEntry, since: Mark): Pr
   }
 }
 
-export async function clearThread(key: string): Promise<void> {
-  try {
-    await transact((s) => { s.delete(key) })
-  } catch {
-    // 沒有可清的東西
-  }
-}
+// 回傳有沒有清成功
+export const clearThread = (key: string): Promise<boolean> => erase((s) => { s.delete(key) })

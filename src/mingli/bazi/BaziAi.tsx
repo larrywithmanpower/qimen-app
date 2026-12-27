@@ -81,7 +81,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
           {/* 跟塔羅、梅花一樣接在解讀下面，不黏在畫面底部 */}
           <FollowupPanel
             key={ai.id} entries={followup.entries} status={followup.status} refusal={followup.refusal} canAsk inline
-            suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear} noteOf={strengthNote}
+            suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear} clearFailed={followup.clearFailed} noteOf={strengthNote}
           />
           <div className="ml-bz-again">
             <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-again" disabled={followup.status === 'loading'} onClick={ask}>重新解讀</button>

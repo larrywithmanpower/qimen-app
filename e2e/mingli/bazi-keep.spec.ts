@@ -1,5 +1,5 @@
 import type { Page, Route } from 'playwright/test'
-import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, holdWrites, pendingWhenGone, prepare, putStored, test, watchWrites } from './checks'
+import { BASE, SIZES, checkContrast, checkLayout, expect, failWrites, fillBirth, getStored, holdWrites, neverMarks, pendingWhenGone, prepare, putStored, test, watchWrites } from './checks'
 
 // 八字的 AI 解讀存在這台裝置：重新整理、切分頁都看得到同一份，只有按按鈕才叫 AI（虛構生辰；AI 用 page.route 假的回應）
 const MOCK_URL = '/__mock-ai'
@@ -518,7 +518,7 @@ test('刪除生日：記號、生日、八字解讀、紫微對話同一刻一�
   await expect(reading(page)).toBeVisible()
   await putStored(page, { 'ml-birth': { solarDate: PERSON.date, timeIndex: 4, gender: '女' }, 'ml-natal': { date: PERSON.date, time: '08:30', cityId: 'taipei' }, 'ml-followup:1990-05-15|女|4': [] })
   const mine = (ks: string[]) => ks.filter((k) => /^ml-(person|birth|natal|bazi-|followup:)/.test(k)).map((k) => k.replace(/:.*/, ':')).sort()
-  expect(mine(await storedKeys(page))).toEqual(['ml-bazi-ai:', 'ml-birth', 'ml-followup:', 'ml-natal', 'ml-person'])
+  expect(mine(await storedKeys(page))).toEqual(['ml-bazi-ai:', 'ml-bazi-wiped', 'ml-birth', 'ml-followup:', 'ml-natal', 'ml-person'])
   await hold(true)
   await page.getByTestId('ml-bz-clear').click()
   await expect.poll(held).toBe(1)
@@ -681,6 +681,71 @@ test('兩個分頁各問一題：重新整理後兩則都在；在一邊清除�
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
 })
 
+test('第一則回答沒存進去、第二則存成功：兩則都在，換主題再回來也在；第三次提問的前後文兩則都有', async ({ page }) => {
+  const fail = await failWrites(page, 'ml-bazi-ai:')
+  const ai = await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  const items = page.getByTestId('ml-followup-item')
+  await fail(1)
+  await follow(page, '第一題')
+  await expect(items).toHaveCount(1)
+  await topic(page, '錢'); await topic(page, '個性')
+  await follow(page, '第二題')
+  await expect(items).toHaveCount(2)
+  await expect(items.nth(0)).toContainText('第一題')
+  await expect(items.nth(1)).toContainText('第二題')
+  await follow(page, '第三題')
+  await expect(items).toHaveCount(3)
+  expect((ai.sent.at(-1) as unknown as { history: { q: string }[] }).history.map((h) => h.q).slice(1)).toEqual(['第一題', '第二題'])
+  await page.reload()
+  await expect(items).toHaveCount(3)
+})
+
+test('「清除對話」沒清成功：對話留著並說明，再按一次成功就清掉，重新整理也沒有', async ({ page }) => {
+  const fail = await failWrites(page, 'ml-bazi-ai:')
+  await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await follow(page, '第一題')
+  const items = page.getByTestId('ml-followup-item'), failed = page.getByTestId('ml-followup-clear-failed')
+  await expect(items).toHaveCount(1)
+  await fail(99)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(failed).toHaveText('這次沒清成功，再按一次。')
+  await expect(items).toHaveCount(1)
+  expect(await checkLayout(page)).toEqual([])
+  expect(await checkContrast(page, '.ml-bz-ai')).toEqual([])
+  await fail(0)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(items).toHaveCount(0)
+  await expect(failed).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toBeVisible()
+  await expect(items).toHaveCount(0)
+})
+
+test('全新裝置、記號永遠寫不進去：一頁刪除生日，另一頁再解讀，裝置裡沒有任何帶生日的 key', async ({ page, context }) => {
+  await neverMarks(page)
+  const ai = await setup(page, null)
+  await fillBirth(page, { date: PERSON.date, clock: PERSON.clock, gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(go(page)).toBeVisible()
+  const other = await context.newPage()
+  await prepare(other)
+  await wire(other, ai)
+  await other.goto(`${BASE}#/bazi`)
+  await expect(go(other)).toBeVisible()
+  expect(await birthKeys(page)).toEqual(['ml-person'])
+  await page.getByTestId('ml-bz-clear').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  await go(other).click()
+  await expect(reading(other)).toBeVisible()
+  await follow(other, '再問一題')
+  await expect(other.getByTestId('ml-followup-item')).toHaveCount(1)
+  expect(await birthKeys(page)).toEqual([])
+})
+
 test('存不進裝置：問了就切走，回來看得到解讀，AI 只叫 1 次；看過之後不會一直跳回那個主題', async ({ page }) => {
   // 寫解讀的 transaction 一律失敗
   await page.addInitScript(() => {
@@ -795,7 +860,7 @@ test('「清除對話」後馬上重新整理：追問不會跑回來，解讀�
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
 })
 
-test('IndexedDB 不能用（無痕模式）：照樣能解讀、追問、切主題，不報錯', async ({ page }) => {
+test('IndexedDB 不能用（無痕模式）：照樣能解讀、追問、切主題，不報錯；清除對話、刪除生日直接清掉，不說沒成功', async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { value: { open: () => { throw new DOMException('denied', 'SecurityError') } } }) })
   const ai = await setup(page, null)
   await fillBirth(page, { date: PERSON.date, clock: PERSON.clock, gender: '女' })
@@ -809,6 +874,11 @@ test('IndexedDB 不能用（無痕模式）：照樣能解讀、追問、切主�
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
   await page.getByTestId('ml-followup-clear').click()
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await expect(page.getByTestId('ml-followup-clear-failed')).toHaveCount(0)
+  await page.getByTestId('ml-bz-clear').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  await expect(page.getByTestId('ml-birth-y')).toHaveValue('')
+  await expect(page.getByTestId('ml-clear-failed')).toHaveCount(0)
   expect(ai.sent).toHaveLength(2)
 })
 

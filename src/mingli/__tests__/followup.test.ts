@@ -6,6 +6,7 @@ import { buildChart, horoscope } from '../ziwei/engine'
 vi.mock('idb-keyval', async () => (await import('../storage/__tests__/fakeDb')).fakeIdb())
 const { db: store } = await import('../storage/__tests__/fakeDb')
 const { FOLLOWUP_MAX, addEntry, capThread, clearThread, loadThread, threadKey } = await import('../storage/followup')
+const { renewMark } = await import('../storage/wipe')
 
 const chart = buildChart({ solarDate: '1990-07-05', timeIndex: 4, gender: '男' })
 const hs = horoscope({ solarDate: '1990-07-05', timeIndex: 4, gender: '男' }, '2026-10-21')
@@ -106,7 +107,7 @@ describe('buildHistory', () => {
 
 describe('本機對話紀錄', () => {
   beforeEach(() => store.clear())
-  const saveThread = async (k: string, es: ThreadEntry[]) => { store.set(k, es.slice(0, -1)); await addEntry(k, es.at(-1)!, undefined) }
+  const saveThread = async (k: string, es: ThreadEntry[]) => { store.set(k, es.slice(0, -1)); await addEntry(k, es.at(-1)!, await renewMark()) }
   it('存了再讀得回來；不同盤互不影響', async () => {
     const k1 = threadKey('1990-07-05', 4, '男')
     const k2 = threadKey('1990-07-05', 5, '男')

@@ -407,3 +407,30 @@ export async function pendingWhenGone(page: Page, testId: string, act: () => Pro
   await expect.poll(read).not.toBeNull()
   return read()
 }
+
+// 讓指定開頭的 key 存不進去、刪不掉（跟空間滿了一樣，整個 transaction 取消）：回傳的函式設定接下來要失敗幾次
+export async function failWrites(page: Page, prefix: string) {
+  await page.addInitScript((p) => {
+    const w = window as unknown as { __fail: number }
+    w.__fail = 0
+    for (const name of ['put', 'delete'] as const) {
+      const real = IDBObjectStore.prototype[name] as (...a: unknown[]) => IDBRequest
+      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...a: unknown[]) {
+        const r = real.apply(this, a)
+        if (w.__fail > 0 && String(name === 'put' ? a[1] : a[0]).startsWith(p)) { w.__fail--; this.transaction.abort() }
+        return r
+      } as never
+    }
+  }, prefix)
+  return (times: number) => page.evaluate((n) => { (window as unknown as { __fail: number }).__fail = n }, times)
+}
+
+// 整個裝置（所有分頁）從一開始就寫不進刪除記號
+export const neverMarks = (page: Page) => page.context().addInitScript(() => {
+  const real = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, v: unknown, k?: IDBValidKey) {
+    const r = real.call(this, v, k)
+    if (k === 'ml-bazi-wiped') this.transaction.abort()
+    return r
+  }
+})

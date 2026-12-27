@@ -80,7 +80,7 @@ describe('讀寫（IndexedDB）', () => {
   it('讀舊資料不改舊資料；補一欄後三種盤共用，舊的兩筆原樣留著', async () => {
     db.set('ml-birth', BIRTH)
     await loadPerson()
-    expect([...db.keys()]).toEqual(['ml-birth'])
+    expect([...db.keys()]).toEqual(['ml-birth', WIPED])
     await updatePerson({ date: BIRTH.solarDate, clock: '08:30', cityId: 'taipei' })
     const { current } = await loadPerson()
     expect(ziweiBirthOf(current!)).toEqual(BIRTH)
@@ -100,6 +100,14 @@ describe('讀寫（IndexedDB）', () => {
     now = await loadPerson()
     expect(now.current!.date).toBe('1990-05-15')
     expect(now.others.map((p) => p.date)).toEqual(['1975-07-01'])
+  })
+  it('換成另一份時，別的分頁已經刪除生日：不寫回去', async () => {
+    db.set('ml-birth', BIRTH)
+    db.set('ml-natal', { ...NATAL, date: '1975-07-01' })
+    const { others } = await loadPerson()
+    await clearPerson()
+    expect((await choosePerson(others[0])).current).toBeNull()
+    expect(db.has('ml-person')).toBe(false)
   })
   it('還沒選就填新的 → 舊的兩份都留著', async () => {
     db.set('ml-birth', BIRTH)
@@ -137,6 +145,15 @@ describe('讀寫（IndexedDB）', () => {
       broken.put = 2
       expect(await clearPerson()).toBe(true)
       expect([...db.keys()]).toEqual([])
+      expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+      expect([...db.keys()]).toEqual([])
+    })
+    it('全新裝置、記號從頭到尾都寫不進去 → 刪掉後別的分頁寫不回來', async () => {
+      broken.put = 1
+      const other = await renewMark()
+      expect(other).toBeUndefined()
+      broken.put = 2
+      expect(await clearPerson()).toBe(true)
       expect(await addEntry(KEYS[4], entry, other)).toBeNull()
       expect([...db.keys()]).toEqual([])
     })

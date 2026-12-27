@@ -1,8 +1,9 @@
 // 八字的 AI 解讀：只有按按鈕（ask）才會叫 AI；存過的直接拿出來用。換主題、大運、分頁來回都不會自己重送
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchAiReading, isAiLimited, isAiRefusal } from '../ai'
 import type { AiRefusal, AiRequest, ThreadEntry } from '../ai'
 import { addFollowup, clearFollowups, findReading, loadReadings, readingKey, saveReading, type ReadingOf, type Replaced, type SavedReading, type SavedReadings } from '../storage/baziReading'
+import { ThreadBook } from '../storage/threadBook'
 import { onWipe, pageMark } from '../storage/wipe'
 
 type Issue = { refusal: AiRefusal['refusal'] } | { limited: boolean }
@@ -94,28 +95,31 @@ export function useBaziReading(of: ReadingOf) {
     void done.then((o) => settle(key, o))
   }
 
-  // 追問多一則、清除：先存好再更新畫面
-  const show = (change: (now: ThreadEntry[]) => ThreadEntry[]) => setAll((cur) => {
-    const s = found && cur?.[found]
-    return s && s.at === saved?.at ? { ...cur, [found]: { ...s, followups: change(s.followups) } } : cur
-  })
-  const onAdd = async (entry: ThreadEntry) => {
-    if (!found || !saved) return null
-    const list = await addFollowup(found, saved.at, entry)
-    show((now) => list ?? [...now, entry])
-    return list
+  // 一份解讀一個 id：重新解讀後是新的一份，追問從頭開始
+  const id = found && saved ? `${found}#${saved.at}` : null
+  // 每份解讀的追問各一串，換主題再回來也記得哪幾則還沒存進去
+  const books = useRef(new Map<string, ThreadBook>())
+  // 追問多一則、清除：先存好（刪好）再更新畫面，回傳現在的整串
+  const change = async <T,>(work: (book: ThreadBook) => Promise<T>) => {
+    if (!id || !found || !saved) return null
+    const { at } = saved
+    const book = books.current.get(id) ?? new ThreadBook(saved.followups, (list) => addFollowup(found, at, list), () => clearFollowups(found, at))
+    books.current.set(id, book)
+    const result = await work(book)
+    const { list } = book
+    setAll((cur) => (cur?.[found]?.at === at ? { ...cur, [found]: { ...cur[found], followups: list } } : cur))
+    return { list, result }
   }
+  const onAdd = async (entry: ThreadEntry) => (await change((b) => b.add(entry)))?.list ?? null
   const onClear = async () => {
-    if (!found || !saved) return
-    await clearFollowups(found, saved.at)
-    show(() => [])
+    const r = await change((b) => b.clear())
+    return { ok: r?.result ?? true, left: r?.list ?? [] }
   }
 
   return {
     loaded: all !== null,
     loading,
-    // 一份解讀一個 id：重新解讀後是新的一份，追問從頭開始
-    id: found && saved ? `${found}#${saved.at}` : null,
+    id,
     saved,
     // 顯示的這份當時有寫近況，現在是空白
     hadContext: !!found && found !== key,

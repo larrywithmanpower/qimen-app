@@ -16,9 +16,10 @@ interface Options {
   reading: AiReading | null
   // 這個 key 存過的追問
   saved?: ThreadEntry[]
-  // 追問多一則、清除時先呼叫，等它存好才更新畫面。onAdd 回傳存好後的整串（別的分頁問的也在），沒存成回 null
+  // 追問多一則、清除時先呼叫，等它存好才更新畫面。onAdd 回傳現在的整串（別的分頁問的、沒存進去的都在）；
+  // onClear 的 ok 是有沒有清成功，left 是還留著的
   onAdd?: (entry: ThreadEntry) => Promise<ThreadEntry[] | null>
-  onClear?: () => Promise<void>
+  onClear?: () => Promise<{ ok: boolean; left: ThreadEntry[] }>
 }
 
 interface View {
@@ -26,6 +27,7 @@ interface View {
   entries: ThreadEntry[]
   status: FollowupStatus
   refusal: AiRefusal['refusal'] | null
+  clearFailed?: boolean // 剛才按「清除對話」沒清成功
 }
 
 const EMPTY = (key: string | null, entries: ThreadEntry[] = []): View => ({ key, entries, status: 'idle', refusal: null })
@@ -70,7 +72,7 @@ export function useFollowup(opts: Options) {
     ctrlRef.current?.abort()
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
-    patch(k, { status: 'loading', refusal: null })
+    patch(k, { status: 'loading', refusal: null, clearFailed: false })
     const cleared = clearedRef.current, times = cleared.times
     const prior = cleared.busy && cleared.key === k ? [] : viewRef.current.key === k ? viewRef.current.entries : o.saved ?? []
     const history = buildHistory([{ type: 'reading', q: o.question, layer: 'natal', date: '', reading: o.reading }, ...prior])
@@ -108,14 +110,15 @@ export function useFollowup(opts: Options) {
     const { key: k, onClear } = optsRef.current
     const times = clearedRef.current.times + 1
     clearedRef.current = { key: k, busy: true, times }
-    // 先刪掉存的再清畫面：畫面上沒了，重新整理就不會再跑回來
-    await onClear?.()
+    patch(k, { clearFailed: false })
+    // 先刪掉存的再清畫面：畫面上沒了，重新整理就不會再跑回來；沒清成功就留著並說明
+    const { ok, left } = await onClear?.() ?? { ok: true, left: [] }
     if (clearedRef.current.times === times) clearedRef.current = { ...clearedRef.current, busy: false }
     // 清除的途中已經送出新問題：只清對話，不動新問題的等待狀態
-    const p: Partial<View> = ctrlRef.current === before ? { entries: [], refusal: null, status: 'idle' } : { entries: [] }
+    const p: Partial<View> = { entries: left, clearFailed: !ok, ...(ctrlRef.current === before && { refusal: null, status: 'idle' }) }
     if (optsRef.current.key === k) patch(k, p)
     else setView((v) => (v.key === k ? { ...v, ...p } : v))
   }, [patch])
 
-  return { entries, status: cur.status, refusal: cur.refusal, send, clear }
+  return { entries, status: cur.status, refusal: cur.refusal, clearFailed: cur.clearFailed === true, send, clear }
 }

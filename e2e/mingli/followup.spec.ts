@@ -1,6 +1,6 @@
 import { pendingWhenGone, test, watchWrites, expect } from './checks'
 import type { Page, Route } from 'playwright/test'
-import { BASE, checkLayout, fillBirth, getStored, holdWrites, prepare, putStored } from './checks'
+import { BASE, checkContrast, checkLayout, failWrites, fillBirth, getStored, holdWrites, neverMarks, prepare, putStored } from './checks'
 import { buildChart } from '../../src/mingli/ziwei/engine'
 
 // 紫微解讀完繼續追問。用 page.route 攔截代理網址，依 request body 的 mode 區分解讀與追問
@@ -487,6 +487,66 @@ test('兩個分頁同一張盤：一頁刪除生日後，另一頁追問、重�
   await tab.getByTestId('ml-ai-ziwei-again').click()
   await expect(tab.getByTestId('ml-ai-reading')).toHaveCount(2)
   expect(await threads(page)).toEqual([])
+})
+
+test('全新裝置、記號永遠寫不進去：一頁刪除生日，另一頁再解讀、追問，都不會把生日寫回去', async ({ page }) => {
+  await neverMarks(page)
+  await setup(page, [json(answer('回答'))])
+  await openSaved(page)
+  const tab = await page.context().newPage()
+  await setup(tab, [json(answer('乙分頁的回答'))])
+  await tab.goto(`${BASE}#/ziwei`)
+  await expect(tab.getByTestId('ml-ai-ziwei-btn')).toBeVisible()
+  await page.getByTestId('ml-clear-birth').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  await tab.getByTestId('ml-ai-ziwei-btn').click()
+  await expect(tab.getByTestId('ml-ai-reading')).toBeVisible()
+  await ask(tab, '另一頁的問題')
+  await expect(tab.getByTestId('ml-followup-item')).toHaveCount(1)
+  expect(await threads(page)).toEqual([])
+  expect(await getStored(page, 'ml-person')).toBeFalsy()
+})
+
+test('第一則回答沒存進去、第二則存成功：兩則都在，第三次提問的前後文兩則都有', async ({ page }) => {
+  const fail = await failWrites(page, 'ml-followup:')
+  const { fups } = await setup(page, [json(answer('回答一')), json(answer('回答二')), json(answer('回答三'))])
+  await openWithReading(page)
+  const items = page.getByTestId('ml-followup-item')
+  await fail(1)
+  await ask(page, '第一題')
+  await expect(items).toHaveCount(1)
+  await ask(page, '第二題')
+  await expect(items).toHaveCount(2)
+  await expect(items.nth(0)).toContainText('回答一')
+  await expect(items.nth(1)).toContainText('回答二')
+  await ask(page, '第三題')
+  await expect(items).toHaveCount(3)
+  expect(fups[2].history.map((h) => h.q).slice(1)).toEqual(['第一題', '第二題'])
+  await page.reload()
+  await expect(items).toHaveCount(3)
+})
+
+test('「清除對話」沒清成功：對話留著並說明，再按一次成功就清掉，重新整理也沒有', async ({ page }) => {
+  const fail = await failWrites(page, 'ml-followup:')
+  await setup(page, [json(answer('回答'))])
+  await openWithReading(page)
+  await ask(page, '第一題')
+  const items = page.getByTestId('ml-followup-item'), failed = page.getByTestId('ml-followup-clear-failed')
+  await expect(items).toHaveCount(1)
+  await fail(99)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(failed).toHaveText('這次沒清成功，再按一次。')
+  await expect(items).toHaveCount(1)
+  await expect(page.getByTestId('ml-ai-reading')).toHaveCount(1)
+  expect(await checkLayout(page)).toEqual([])
+  expect(await checkContrast(page, '.ml-followup')).toEqual([])
+  await fail(0)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(items).toHaveCount(0)
+  await expect(failed).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
 })
 
 test('兩個分頁同一張盤各問一題：重新整理後兩則都在；在一邊清除後，兩則都沒了', async ({ page }) => {

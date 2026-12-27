@@ -5,7 +5,7 @@ vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 import type { AiReading, ThreadEntry } from '../../ai'
 import { addFollowup, birthKey, clearFollowups, findReading, loadReadings, readingKey, saveReading } from '../baziReading'
 import { clearPerson, updatePerson } from '../birth'
-import { addEntry, threadKey } from '../followup'
+import { addEntry, clearThread, threadKey } from '../followup'
 import { pageMark, renewMark, wipeSaved } from '../wipe'
 import { broken, db } from './fakeDb'
 
@@ -14,7 +14,7 @@ const birth = birthKey(PERSON)
 const of = (over = {}) => ({ birth, topic: '工作', luck: '丁丑', year: '丙午', context: undefined as string | undefined, ...over })
 const reading = (verdict: string) => ({ verdict, tone: '平', paragraphs: [], prediction: { claim: 'x', dueDate: '2099-01-01' } }) as unknown as AiReading
 const saved = (verdict: string, at = 1) => ({ at, reading: reading(verdict), followups: [] as ThreadEntry[] })
-beforeEach(async () => { db.clear(); broken.on = false; await renewMark() })
+beforeEach(async () => { db.clear(); broken.on = false; broken.del = false; broken.put = 0; await renewMark() })
 
 describe('八字解讀存在裝置上', () => {
   it('生辰、主題、大運、年份、近況任何一個不同就是不同份', () => {
@@ -113,13 +113,29 @@ describe('八字解讀存在裝置上', () => {
     expect(await addFollowup(k, 2, fu('問'))).toBeNull()
     expect(db.has(k)).toBe(false)
   })
-  it('IndexedDB 不能用：讀到空的、存和清都不丟錯，刪除回報沒成功', async () => {
+  it('IndexedDB 不能用：讀到空的、存不丟錯；本來就沒存東西，清除、刪除都算成功', async () => {
     broken.on = true
     expect(await loadReadings(birth)).toEqual({})
     await expect(saveReading(readingKey(of()), saved('甲'), await pageMark())).resolves.toBeUndefined()
     await expect(addFollowup(readingKey(of()), 1, fu('問'))).resolves.toBeNull()
-    await expect(clearFollowups(readingKey(of()), 1)).resolves.toBeNull()
-    await expect(wipeSaved()).resolves.toBe(false)
+    await expect(clearFollowups(readingKey(of()), 1)).resolves.toBe(true)
+    await expect(clearThread(threadKey('1990-05-15', 4, '女'))).resolves.toBe(true)
+    await expect(wipeSaved()).resolves.toBe(true)
+  })
+  it('讀得到但清不掉：回報沒清成功，存的還在；好了再清就沒了', async () => {
+    const k = readingKey(of()), t = threadKey('1990-05-15', 4, '女')
+    await saveReading(k, saved('甲', 1), await pageMark())
+    await addFollowup(k, 1, fu('問'))
+    db.set(t, [fu('問')])
+    broken.put = 1 // 八字清除是改寫那一份
+    broken.del = true
+    expect([await clearFollowups(k, 1), await clearThread(t)]).toEqual([false, false])
+    expect(asked(k)).toEqual(['問'])
+    expect(db.has(t)).toBe(true)
+    broken.del = false
+    expect([await clearFollowups(k, 1), await clearThread(t)]).toEqual([true, true])
+    expect(asked(k)).toEqual([])
+    expect(db.has(t)).toBe(false)
   })
 })
 

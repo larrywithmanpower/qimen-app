@@ -4,7 +4,7 @@ import { getMany, keys } from 'idb-keyval'
 import type { AiReading, ThreadEntry } from '../ai'
 import type { Person } from './birth'
 import { capThread } from './followup'
-import { WIPED, transact, type Mark } from './wipe'
+import { WIPED, erase, sameMark, transact, type Mark } from './wipe'
 
 export interface SavedReading {
   at: number // 寫好的時間（毫秒）
@@ -66,7 +66,7 @@ export async function saveReading(key: string, value: SavedReading, since: Mark,
     await transact((s) => {
       const now = s.get(WIPED)
       now.onsuccess = () => {
-        if (now.result !== since) return
+        if (!sameMark(now.result, since)) return
         s.put({ ...value, followups: capThread(value.followups) }, key)
         if (!old || old.key === key) return
         const was = s.get(old.key)
@@ -78,23 +78,22 @@ export async function saveReading(key: string, value: SavedReading, since: Mark,
   }
 }
 
-// 只改追問：存的還是同一份解讀才寫，回傳寫好後的整串；已經重新解讀過（at 不同）、刪掉了或存不進去回 null
-async function changeFollowups(key: string, at: number, change: (now: ThreadEntry[]) => ThreadEntry[]): Promise<ThreadEntry[] | null> {
-  let next: ThreadEntry[] | null = null
-  try {
-    await transact((s) => {
-      const old = s.get(key)
-      old.onsuccess = () => {
-        if (!isSaved(old.result) || old.result.at !== at) return
-        next = capThread(change(old.result.followups))
-        s.put({ ...old.result, followups: next }, key)
-      }
-    })
-    return next
-  } catch {
-    return null // 存不進去就只在這次畫面使用
+// 只改追問：存的還是同一份解讀才寫。已經重新解讀過（at 不同）或刪掉了就不動
+const changeFollowups = (key: string, at: number, change: (now: ThreadEntry[]) => ThreadEntry[]) => (s: IDBObjectStore) => {
+  const old = s.get(key)
+  old.onsuccess = () => {
+    if (isSaved(old.result) && old.result.at === at) s.put({ ...old.result, followups: capThread(change(old.result.followups)) }, key)
   }
 }
-// 接在資料庫現有的後面：別的分頁剛問的也留著
-export const addFollowup = (key: string, at: number, entry: ThreadEntry) => changeFollowups(key, at, (now) => [...now, entry])
-export const clearFollowups = (key: string, at: number) => changeFollowups(key, at, () => [])
+// 接在資料庫現有的後面：別的分頁剛問的也留著。回傳寫好後的整串；沒寫進去回 null
+export async function addFollowup(key: string, at: number, entry: ThreadEntry | ThreadEntry[]): Promise<ThreadEntry[] | null> {
+  let next: ThreadEntry[] | null = null
+  try {
+    await transact(changeFollowups(key, at, (now) => (next = capThread(now.concat(entry)))))
+    return next
+  } catch {
+    return null
+  }
+}
+// 回傳有沒有清成功
+export const clearFollowups = (key: string, at: number): Promise<boolean> => erase(changeFollowups(key, at, () => []))

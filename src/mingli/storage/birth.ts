@@ -128,11 +128,13 @@ export async function updatePerson(patch: Partial<Person> & { date: string }): P
   return next
 }
 
-// 換成舊版存過的另一份；原本用的那份換到「另一份」裡
+// 換成舊版存過的另一份；原本用的那份換到「另一份」裡。別的分頁已經刪掉的不寫回去
 export async function choosePerson(pick: Person): Promise<PersonStore> {
   const s = await loadPerson()
   const same = (a: Person) => JSON.stringify(a) === JSON.stringify(pick)
-  const others = [s.current, ...s.others].filter((p): p is Person => !!p && !same(p))
+  const all = [s.current, ...s.others].filter((p): p is Person => !!p)
+  if (!all.some(same)) return s
+  const others = all.filter((p) => !same(p))
   await write(pick, others)
   return { current: pick, others, undecided: false }
 }
