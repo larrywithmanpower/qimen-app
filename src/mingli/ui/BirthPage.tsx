@@ -7,7 +7,7 @@ import { isClock, updatePerson, type Person } from '../storage/birth'
 import { TIMES, timeIndexOf } from '../storage/times'
 import { useBirth, type BirthState } from '../storage/useBirth'
 import type { Gender } from '../ziwei/engine'
-import { BirthChooser } from './BirthKit'
+import { ClearFailed, BirthChooser } from './BirthKit'
 import { daysInMonth, formatDisplay, toIso } from './dateMath'
 import { setRealm } from './fx'
 import { IMAGES, bgOf } from './images'
@@ -37,12 +37,14 @@ function tidyClock(raw: string): string {
 interface FormProps {
   person: Person | null // 已經有的生辰：帶進來改
   need?: string // 這一頁還差哪些欄位
+  preview?: boolean // 全部填好時排出四柱給人看（只有八字分頁和單獨的填生日頁）
   onSaved: (p: Person) => void
   onCancel?: () => void
   onClear?: () => void
+  clearFailed?: boolean
 }
 
-export function BirthForm({ person, need, onSaved, onCancel, onClear }: FormProps) {
+export function BirthForm({ person, need, preview = false, onSaved, onCancel, onClear, clearFailed = false }: FormProps) {
   const now = new Date()
   const today = toIso(now.getFullYear(), now.getMonth() + 1, now.getDate())
   const [cal, setCal] = useState<Cal>('solar')
@@ -96,10 +98,10 @@ export function BirthForm({ person, need, onSaved, onCancel, onClear }: FormProp
   const timeOk = mode === 'unknown' || timeIndex !== null
   const canSave = date !== null && timeOk && gender !== null
 
-  // 四柱跟性別無關，還沒選性別先隨便帶一個值來排
+  // 跟「看我的命盤」可以按的條件一樣：日期、時間、性別都好了才排
   const chart = useMemo(
-    () => (date ? buildBazi({ date, gender: gender ?? '女', time: mode === 'clock' && clockOk ? clock : null, timeIndex }) : null),
-    [date, gender, mode, clock, clockOk, timeIndex],
+    () => (preview && canSave ? buildBazi({ date, gender, time: mode === 'clock' ? clock : null, timeIndex }) : null),
+    [preview, canSave, date, gender, mode, clock, timeIndex],
   )
 
   const submit = async (e: FormEvent) => {
@@ -205,39 +207,42 @@ export function BirthForm({ person, need, onSaved, onCancel, onClear }: FormProp
           <div className="ml-bi-sub">
             {onCancel && <button type="button" className="ml-v-ol" data-testid="ml-birth-cancel" onClick={onCancel}>先不改，回命盤</button>}
             {onClear && <button type="button" className="ml-v-ol" data-testid="ml-birth-clear" onClick={onClear}>刪除生日</button>}
+            <ClearFailed state={{ clearFailed }} />
           </div>
         )}
       </div>
 
-      <div className="ml-bi-pv" data-testid="ml-birth-preview" aria-live="polite">
-        <div className="ml-bi-pl">
-          {PILLARS.map((k) => {
-            const p = chart?.pillars.find((x) => x.key === k)
-            return (
-              <div key={k} data-testid="ml-birth-pillar" data-gz={p ? p.stem + p.branch : ''}>
-                <small>{k}柱</small>
-                {p ? [p.stem, p.branch].map((c, i) => <b key={i} data-wx={WX[elementOf(c)]}>{c}</b>) : <><b data-off="">·</b><b data-off="">·</b></>}
-              </div>
-            )
-          })}
+      {chart && (
+        <div className="ml-bi-pv" data-testid="ml-birth-preview" role="status">
+          <div className="ml-bi-pl">
+            {PILLARS.map((k) => {
+              const p = chart.pillars.find((x) => x.key === k)
+              return (
+                <div key={k} data-testid="ml-birth-pillar" data-gz={p ? p.stem + p.branch : ''}>
+                  <small>{k}柱</small>
+                  {p ? [p.stem, p.branch].map((c, i) => <b key={i} data-wx={WX[elementOf(c)]}>{c}</b>) : <><b data-off="">·</b><b data-off="">·</b></>}
+                </div>
+              )
+            })}
+          </div>
+          <p>{chart.pillars.length === 4 ? '這就是你的八字。' : '不知道時辰，先排三柱。'}<span className="ml-bi-wx">{ELEMENTS.map((e) => <span key={e} data-wx={WX[e]}>{e}</span>)}</span></p>
         </div>
-        <p>{chart ? '邊填邊排，這就是你的八字。' : '選好日期，八字就會排在這裡。'}<span className="ml-bi-wx">{ELEMENTS.map((e) => <span key={e} data-wx={WX[e]}>{e}</span>)}</span></p>
-      </div>
+      )}
     </form>
   )
 }
 
 // 三種命盤頁共用：還沒有生辰（或舊版兩份要選）時放這個
-export function BirthGate({ birth, need }: { birth: BirthState; need?: (p: Person) => string }) {
+export function BirthGate({ birth, need, preview }: { birth: BirthState; need?: (p: Person) => string; preview?: boolean }) {
   if (birth.phase === 'loading') return <section className="ml-v" data-phase="loading" />
   if (birth.phase === 'choose') return <section className="ml-v" data-phase="choose"><BirthChooser people={birth.others} onPick={birth.pick} /></section>
   const lack = birth.person && !birth.cancel ? need?.(birth.person) : undefined
-  return <BirthForm key={JSON.stringify(birth.person)} person={birth.person} need={lack} onSaved={birth.saved} onCancel={birth.cancel} onClear={birth.person ? birth.clear : undefined} />
+  return <BirthForm key={JSON.stringify(birth.person)} person={birth.person} need={lack} preview={preview} onSaved={birth.saved} onCancel={birth.cancel} onClear={birth.person ? birth.clear : undefined} clearFailed={birth.clearFailed} />
 }
 
 // #/birth：單獨打開填生日；存好就去命盤
 export default function BirthRoute() {
   const birth = useBirth(() => false, null)
   const back = birth.person ? () => goTo('/me') : undefined
-  return <BirthGate birth={{ ...birth, cancel: back, saved: () => goTo('/me') }} />
+  return <BirthGate preview birth={{ ...birth, cancel: back, saved: () => goTo('/me') }} />
 }

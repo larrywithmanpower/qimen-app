@@ -6,8 +6,9 @@ import { AI_LIMIT_TEXT, clipContext, clipQuestion, proxyUrl, ziweiFacts } from '
 import type { AiFocus } from '../../ai'
 import { AiHelpLine, AiLoading, AiRefusalView } from '../../ui/AiReadingView'
 import FollowupPanel from './FollowupPanel'
+import { hash } from '../../storage/baziReading'
+import { useZiweiReading } from './useZiweiReading'
 import { useZiweiFollowup } from './useZiweiFollowup'
-import { useAiReading } from '../../ui/useAiReading'
 import { session, updateSession } from '../../ui/session'
 import { MAX_QUESTION_LEN } from '../../ui/QuestionBar'
 import ContextField from '../../ui/ContextField'
@@ -16,14 +17,14 @@ import Phrases from '../../ui/Phrases'
 import ChartTabs from '../../ui/ChartTabs'
 import { BirthGate } from '../../ui/BirthPage'
 import { BirthWho } from '../../ui/BirthHead'
-import { OtherBirths } from '../../ui/BirthKit'
+import { ClearFailed, OtherBirths } from '../../ui/BirthKit'
 import { bgOf, IMAGES } from '../../ui/images'
 import { ziweiBirthOf } from '../../storage/birth'
 import type { Birth, Person } from '../../storage/birth'
 import { useBirth } from '../../storage/useBirth'
 import type { BirthState } from '../../storage/useBirth'
 import { TIMES } from '../../storage/times'
-import { clearThreadsOf, threadKey } from '../../storage/followup'
+import { threadKey } from '../../storage/followup'
 import { buildChart, candidates, horoscope, sortMinorStars } from '../engine'
 import type { Gender, HoroscopeFacts, HoroscopeLayer, ZiweiFacts, ZiweiPalace, ZiweiStar } from '../engine'
 import { BRANCHES, palaceByBranch, palaceReadout, periodReadout, periodWord } from './readout'
@@ -301,6 +302,17 @@ function Decades({ facts, age }: { facts: ZiweiFacts; age: number }) {
 }
 
 const LEGEND = [['祿', '順利'], ['權', '主導'], ['科', '名聲'], ['忌', '卡住']] as const
+// 兩個日期在這一層是不是同一段時間（同一個大限、同一個流年、同一個流月、同一天）；本命跟日期無關
+const samePeriod = (input: Parameters<typeof horoscope>[0], layer: LayerChoice, a: string, b: string): boolean => {
+  if (layer === 'natal' || a === b) return true
+  if (layer === 'daily') return false
+  try {
+    const [x, y] = [horoscope(input, a), horoscope(input, b)]
+    return x[layer].stem + x[layer].branch === y[layer].stem + y[layer].branch && (layer === 'decadal' || x.lunar.year === y.lunar.year)
+  } catch {
+    return false
+  }
+}
 const nextYear = (iso: string) => `${Number(iso.slice(0, 4)) + 1}${iso.slice(4) === '-02-29' ? '-02-28' : iso.slice(4)}`
 
 interface ChartProps { person: Person; birth: Birth; timeIndex: number; assumed?: number; state: BirthState; onBack?: () => void; onClear: () => void }
@@ -343,31 +355,6 @@ function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear 
   // 問題與近況也算進 key：改了，已顯示的解讀就清掉、回到按鈕狀態
   const keyOf = (q: string, f: unknown) => JSON.stringify([q.trim(), clipContext(context) ?? '', f])
   const chartKey = keyOf(ask, aiFacts)
-  // 按鈕才呼叫：asked[盤] 是這張盤按過幾次（重試會加一）；換盤後沒按過，自然回到按鈕狀態
-  const [asked, setAsked] = useState<Record<string, number>>({})
-  const askedN = asked[chartKey]
-  const send = (key: string) => setAsked((cur) => ({ ...cur, [key]: (cur[key] ?? 0) + 1 }))
-  const ai = useAiReading(
-    askedN !== undefined
-      ? { kind: 'ziwei', question: clipQuestion(ask.trim()), facts: aiFacts, tone: '平', focus: layer, context: clipContext(context) }
-      : null,
-    `${chartKey}#${askedN ?? 0}`,
-  )
-  const canAsk = proxyUrl() !== ''
-  const canSend = ai.status !== 'ok' && ai.status !== 'refused' && ai.status !== 'loading'
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (canSend) send(chartKey)
-  }
-  // 建議問題：問「明年」就連盤一起換到明年
-  const pick = (q: string, next = false) => {
-    changeAsk(q)
-    if (!next) return send(keyOf(q, aiFacts))
-    const date = nextYear(todayIso())
-    setLayer('yearly')
-    setQueryDate(date)
-    send(keyOf(q, ziweiFacts(facts, horoscope(input, date), 'yearly')))
-  }
   // 追問：對話串存在本機，一張盤一串
   const followup = useZiweiFollowup({
     threadKey: threadKey(birth.solarDate, timeIndex, birth.gender),
@@ -386,17 +373,34 @@ function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear 
       setQueryDate(date)
     },
   })
-  // 解讀成功就加進對話串（同一次請求只加一次）
-  const addedReading = useRef(new Set<string>())
-  const readingKey = `${chartKey}#${askedN ?? 0}`
-  const okReading = ai.status === 'ok' ? ai.reading : null
-  useEffect(() => {
-    if (!okReading || addedReading.current.has(readingKey)) return
-    addedReading.current.add(readingKey)
-    followup.addReading({ type: 'reading', q: ask.trim(), layer, date: queryDate, reading: okReading })
-    // 只在解讀剛成功時加一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [okReading, readingKey])
+  // 只有按按鈕、點建議問題才叫 AI；寫好就加進對話串（換層、改問題也照問的當時記）
+  const { ai, ask: askAi } = useZiweiReading(chartKey)
+  const send = (q: string, l: LayerChoice, date: string, f: Record<string, unknown>) => {
+    const ctx = clipContext(context)
+    void askAi(keyOf(q, f), { kind: 'ziwei', question: clipQuestion(q.trim()), facts: f, tone: '平', focus: l, context: ctx }, (reading) =>
+      followup.addReading({ type: 'reading', q: q.trim(), layer: l, date, reading, ...(ctx && { ctx: hash(ctx) }) }))
+  }
+  // 這一題（同樣的問題、同一層、同一段時間）解讀過了沒：有就不再出現「問」，要按「重新解讀」才會再叫
+  const answered = useMemo(() => {
+    const ctx = clipContext(context)
+    return followup.entries.some((e) => e.type === 'reading' && e.q === ask.trim() && e.layer === layer && (!ctx || e.ctx === hash(ctx)) && samePeriod(input, layer, e.date, queryDate))
+  }, [followup.entries, ask, context, layer, queryDate, input])
+  const canAsk = proxyUrl() !== ''
+  // 存的對話串還沒讀完，先不給按，免得同一題再叫一次
+  const canSend = followup.loaded && ai.status !== 'refused' && ai.status !== 'loading'
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (canSend && !answered) send(ask, layer, queryDate, aiFacts)
+  }
+  // 建議問題：問「明年」就連盤一起換到明年
+  const pick = (q: string, next = false) => {
+    changeAsk(q)
+    if (!next) return send(q, layer, queryDate, aiFacts)
+    const date = nextYear(todayIso())
+    setLayer('yearly')
+    setQueryDate(date)
+    send(q, 'yearly', date, ziweiFacts(facts, horoscope(input, date), 'yearly'))
+  }
   // 對話串一直顯示：改了問題，舊解讀照樣留著並標出當時問的事，按鈕再出現可問新的
   const showThread = followup.entries.length > 0
   const detail = useMemo(() => {
@@ -477,9 +481,10 @@ function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear 
               maxLength={MAX_QUESTION_LEN} autoComplete="off" value={ask} onChange={(e) => changeAsk(e.target.value)}
             />
             {ask !== '' && <button type="button" className="ml-v-x" aria-label="清除問題" data-testid="ml-ziwei-question-clear" onClick={() => changeAsk('')}>清除</button>}
-            {canSend && <button type="submit" className="ml-v-btn" data-testid="ml-ai-ziwei-btn">問</button>}
+            {canSend && !answered && <button type="submit" className="ml-v-btn" data-testid="ml-ai-ziwei-btn">問</button>}
+            {canSend && answered && <button type="button" className="ml-v-btn" data-testid="ml-ai-ziwei-again" onClick={() => send(ask, layer, queryDate, aiFacts)}>重新解讀</button>}
           </form>
-          <p className="ml-v-mu ml-zw-count">按「問」才會請 AI 解讀，扣一次今天的次數。不寫問題就看整體。</p>
+          <p className="ml-v-mu ml-zw-count">{answered ? '這一題解讀過了，在下面。按「重新解讀」會再扣一次今天的次數，舊的留著。' : '按「問」才會請 AI 解讀，扣一次今天的次數。不寫問題就看整體。'}</p>
           <ContextField value={context} canEdit onChange={changeContext} />
           {!showThread && canSend && (
             <div className="ml-v-chips" role="group" aria-label="建議問題">
@@ -503,6 +508,7 @@ function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear 
           suggestions={['感情方面呢？', '那明年呢？', '我該注意什麼？']}
           onSend={followup.send}
           onClear={followup.clear}
+          clearFailed={followup.clearFailed}
         />
       )}
       <BirthFoot state={state} onClear={onClear} />
@@ -514,6 +520,7 @@ function BirthFoot({ state, onClear }: { state: BirthState; onClear: () => void 
   return (
     <div className="ml-zw-ft">
       <button type="button" className="ml-v-ol" data-testid="ml-clear-birth" onClick={onClear}>刪除生日</button>
+      <ClearFailed state={state} />
       <OtherBirths others={state.others} onPick={state.pick} />
       <p className="ml-v-mu" data-testid="ml-privacy-line">生日只存在這台裝置，不會上傳。問問題時只送出盤和你寫的字，不含生日。</p>
     </div>
@@ -534,10 +541,6 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
   const picked = pick && pick.birth === birth ? pick.i : null
   const unknown = phase === 'chart' && birth?.timeIndex === null
   const cands = useMemo(() => (unknown && birth ? candidates(birth.solarDate, birth.gender) : []), [unknown, birth])
-  const clear = async () => {
-    if (birth) await clearThreadsOf(birth)
-    await state.clear()
-  }
 
   if (phase !== 'chart' || !person || !birth) return <div className="ml-zw-gate" data-testid={testid} data-phase={phase}><BirthGate birth={state} need={lack} /></div>
 
@@ -557,7 +560,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
             </button>
           ))}
         </div>
-        <BirthFoot state={state} onClear={clear} />
+        <BirthFoot state={state} onClear={state.clear} />
       </section>
     )
   }
@@ -566,7 +569,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
       <ZiweiChart
         key={`${birth.solarDate}|${timeIndex}|${birth.gender}`}
         person={person} birth={birth} timeIndex={timeIndex} assumed={birth.timeIndex === null ? timeIndex : undefined}
-        state={state} onBack={birth.timeIndex === null ? () => setPick(null) : undefined} onClear={clear}
+        state={state} onBack={birth.timeIndex === null ? () => setPick(null) : undefined} onClear={state.clear}
       />
     </section>
   )

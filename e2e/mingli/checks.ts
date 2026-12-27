@@ -352,3 +352,85 @@ export const getStored = (page: Page, key: string) => page.evaluate((k) => new P
     get.onerror = () => { db.close(); fail(get.error); };
   };
 }), key);
+
+/** 讓寫入或刪除某類 key 的 transaction 在 hold(true) 期間一直不結束；held() 是卡住過幾筆 */
+export async function holdWrites(page: Page, prefix: string) {
+  await page.addInitScript((p) => {
+    const w = window as unknown as { __hold: boolean; __held: number }
+    w.__hold = false
+    w.__held = 0
+    for (const name of ['put', 'delete'] as const) {
+      const real = IDBObjectStore.prototype[name] as (...a: unknown[]) => IDBRequest
+      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...a: unknown[]) {
+        const r = real.apply(this, a)
+        if (w.__hold && String(name === 'put' ? a[1] : a[0]).startsWith(p)) {
+          w.__held++
+          const wait = () => { if (w.__hold) this.get('x').onsuccess = wait }
+          wait()
+        }
+        return r
+      } as never
+    }
+  }, prefix)
+  return {
+    hold: (on: boolean) => page.evaluate((v) => { (window as unknown as { __hold: boolean }).__hold = v }, on),
+    held: () => page.evaluate(() => (window as unknown as { __held: number }).__held),
+  }
+}
+/** 看「畫面拿掉某個東西」的那一刻，寫進資料庫的動作是不是都做完了（沒做完就重新整理，清掉的東西會跑回來）。在 goto 之前呼叫 */
+export async function watchWrites(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pending: number; __early: number | null; __watchGone: (id: string) => void }
+    w.__pending = 0
+    const open = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...a: Parameters<typeof open>) {
+      const tx = open.apply(this, a)
+      if (a[1] === 'readwrite') { w.__pending++; tx.addEventListener('complete', () => { w.__pending-- }) }
+      return tx
+    }
+    w.__watchGone = (id) => {
+      w.__early = null
+      const o = new MutationObserver(() => {
+        if (document.querySelector(`[data-testid="${id}"]`)) return
+        w.__early = w.__pending
+        o.disconnect()
+      })
+      o.observe(document.body, { childList: true, subtree: true })
+    }
+  })
+}
+/** 按下去之前先盯著 testId，按完回傳它消失那一刻還沒寫完的筆數（應該是 0） */
+export async function pendingWhenGone(page: Page, testId: string, act: () => Promise<unknown>) {
+  await page.evaluate((id) => (window as unknown as { __watchGone: (id: string) => void }).__watchGone(id), testId)
+  await act()
+  const read = () => page.evaluate(() => (window as unknown as { __early: number | null }).__early)
+  await expect.poll(read).not.toBeNull()
+  return read()
+}
+
+// 讓指定開頭的 key 存不進去、刪不掉（跟空間滿了一樣，整個 transaction 取消）：回傳的函式設定接下來要失敗幾次
+export async function failWrites(page: Page, prefix: string) {
+  await page.addInitScript((p) => {
+    const w = window as unknown as { __fail: number }
+    w.__fail = 0
+    for (const name of ['put', 'delete'] as const) {
+      const real = IDBObjectStore.prototype[name] as (...a: unknown[]) => IDBRequest
+      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...a: unknown[]) {
+        const r = real.apply(this, a)
+        if (w.__fail > 0 && String(name === 'put' ? a[1] : a[0]).startsWith(p)) { w.__fail--; this.transaction.abort() }
+        return r
+      } as never
+    }
+  }, prefix)
+  return (times: number) => page.evaluate((n) => { (window as unknown as { __fail: number }).__fail = n }, times)
+}
+
+// 整個裝置（所有分頁）從一開始就寫不進刪除記號
+export const neverMarks = (page: Page) => page.context().addInitScript(() => {
+  const real = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, v: unknown, k?: IDBValidKey) {
+    const r = real.call(this, v, k)
+    if (k === 'ml-bazi-wiped') this.transaction.abort()
+    return r
+  }
+})

@@ -141,8 +141,8 @@
   "id": "Z-R2",
   "desc": "畫面的說明忽略分層：選了今年仍顯示一生的說明（Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "if (layer === 'natal' || !hs) return palaceReadout(facts, sel)",
-  "replace": "if (layer !== 'natal' || !hs) return palaceReadout(facts, sel)",
+  "find": "if (layer === 'natal') return palaceReadout(facts, picked)",
+  "replace": "if (layer === 'natal' || layer === 'yearly') return palaceReadout(facts, picked)",
   "test": "e2e/mingli/ziwei.spec.ts",
   "runner": "playwright"
  },
@@ -166,11 +166,74 @@
  },
  {
   "id": "Z-Q3",
-  "desc": "紫微問題欄：問題改了不清掉已顯示的解讀（key 不含問題，Playwright）",
+  "desc": "紫微問題欄：改了問題後，婉拒還擋著不能再問（key 不含問題，Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "JSON.stringify([ask.trim(), clipContext(context) ?? '', aiFacts])",
-  "replace": "JSON.stringify([clipContext(context) ?? '', aiFacts])",
-  "test": "e2e/mingli/ziwei.spec.ts",
+  "find": "JSON.stringify([q.trim(), clipContext(context) ?? '', f])",
+  "replace": "JSON.stringify([clipContext(context) ?? '', f])",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A1",
+  "desc": "重新整理後同一題又出現「問」（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "{canSend && !answered && ",
+  "replace": "{canSend && ",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A2",
+  "desc": "按 Enter 就重新解讀（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "if (canSend && !answered) send(",
+  "replace": "if (canSend) send(",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A3",
+  "desc": "近況不同也當成同一題（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "(!ctx || e.ctx === hash(ctx)) && ",
+  "replace": "",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A4",
+  "desc": "紫微存近況原文（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "ctx: hash(ctx) }",
+  "replace": "ctx }",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A5",
+  "desc": "同一個流年換一天就不認得（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "  if (layer === 'daily') return false\n",
+  "replace": "  return false\n",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A6",
+  "desc": "失敗過的那一層切回來自己重送（Playwright）",
+  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
+  "find": "  const canAsk = proxyUrl()",
+  "replace": "  const failed = ai.status === 'fail' ? null : chartKey\n  useEffect(() => { if (followup.loaded && !answered && failed) send(ask, layer, queryDate, aiFacts) }, [layer])\n  const canAsk = proxyUrl()",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "Z-A7",
+  "desc": "追問存檔時按清除或離開，還會再送一次（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "      // 存檔的時候按了清除或離開：不換層、不再送\n      if (ctrl.signal.aborted || keyRef.current !== key) return false\n",
+  "replace": "",
+  "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  }
 ]

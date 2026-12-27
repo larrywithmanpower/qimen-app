@@ -1,16 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => new Map<string, unknown>())
-vi.mock('idb-keyval', () => ({
-  get: async (k: string) => structuredClone(db.get(k)),
-  set: async (k: string, v: unknown) => { db.set(k, structuredClone(v)) },
-  del: async (k: string) => { db.delete(k) },
-  delMany: async (ks: string[]) => { ks.forEach((k) => db.delete(k)) },
-  keys: async () => [...db.keys()],
-  createStore: () => undefined,
-}))
+vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 
+import { broken, db } from './fakeDb'
 import { choosePerson, clearPerson, loadPerson, mergeLegacy, mergePerson, natalBirthOf, personText, updatePerson, ziweiBirthOf } from '../birth'
+import { addEntry } from '../followup'
+import { WIPED, onWipe, pageMark, renewMark } from '../wipe'
 
 const BIRTH = { solarDate: '1990-05-15', timeIndex: 4, gender: '女' }
 const NATAL = { date: '1990-05-15', time: '08:30', cityId: 'taipei' }
@@ -85,7 +80,7 @@ describe('讀寫（IndexedDB）', () => {
   it('讀舊資料不改舊資料；補一欄後三種盤共用，舊的兩筆原樣留著', async () => {
     db.set('ml-birth', BIRTH)
     await loadPerson()
-    expect([...db.keys()]).toEqual(['ml-birth'])
+    expect([...db.keys()]).toEqual(['ml-birth', WIPED])
     await updatePerson({ date: BIRTH.solarDate, clock: '08:30', cityId: 'taipei' })
     const { current } = await loadPerson()
     expect(ziweiBirthOf(current!)).toEqual(BIRTH)
@@ -106,6 +101,14 @@ describe('讀寫（IndexedDB）', () => {
     expect(now.current!.date).toBe('1990-05-15')
     expect(now.others.map((p) => p.date)).toEqual(['1975-07-01'])
   })
+  it('換成另一份時，別的分頁已經刪除生日：不寫回去', async () => {
+    db.set('ml-birth', BIRTH)
+    db.set('ml-natal', { ...NATAL, date: '1975-07-01' })
+    const { others } = await loadPerson()
+    await clearPerson()
+    expect((await choosePerson(others[0])).current).toBeNull()
+    expect(db.has('ml-person')).toBe(false)
+  })
   it('還沒選就填新的 → 舊的兩份都留著', async () => {
     db.set('ml-birth', BIRTH)
     db.set('ml-natal', { ...NATAL, date: '1975-07-01' })
@@ -117,5 +120,81 @@ describe('讀寫（IndexedDB）', () => {
     await updatePerson({ date: BIRTH.solarDate, gender: '女' })
     await clearPerson()
     for (const k of ['ml-person', 'ml-birth', 'ml-natal']) expect(db.has(k)).toBe(false)
+  })
+  describe('刪除時寫不進去', () => {
+    const KEYS = ['ml-person', 'ml-birth', 'ml-natal', 'ml-bazi-ai:1990-05-15|女|4|x', 'ml-followup:1990-05-15|女|4']
+    const left = () => [...db.keys()].filter((k) => k !== WIPED)
+    beforeEach(() => { KEYS.forEach((k) => db.set(k, [])) })
+    afterEach(() => { broken.put = 0; broken.del = false })
+    const entry = { type: 'reading', q: '', layer: 'natal', date: '2026-06-01', reading: {} } as never
+    for (const old of [undefined, '舊記號']) {
+      it(`空間滿了（原本${old ? '有' : '沒有'}記號）→ 照樣全部刪掉，記號補寫，別的分頁寫不回來`, async () => {
+        if (old) db.set(WIPED, old)
+        const other = await renewMark()
+        broken.put = 1
+        expect(await clearPerson()).toBe(true)
+        expect(left()).toEqual([])
+        expect(db.get(WIPED)).toBeTruthy()
+        expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+        expect(left()).toEqual([])
+      })
+    }
+    it('記號怎麼樣都寫不進去 → 還是刪掉；舊記號也不留，拿著它的分頁寫不回來', async () => {
+      db.set(WIPED, '舊記號')
+      const other = await renewMark()
+      broken.put = 2
+      expect(await clearPerson()).toBe(true)
+      expect([...db.keys()]).toEqual([])
+      expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+      expect([...db.keys()]).toEqual([])
+    })
+    it('全新裝置、記號從頭到尾都寫不進去 → 刪掉後別的分頁寫不回來', async () => {
+      broken.put = 1
+      const other = await renewMark()
+      expect(other).toBeUndefined()
+      broken.put = 2
+      expect(await clearPerson()).toBe(true)
+      expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+      expect([...db.keys()]).toEqual([])
+    })
+    for (const [name, put] of [['空間滿', 2], ['記號其實寫得進去', 0]] as const) {
+      const fail = async () => {
+        await loadPerson()
+        broken.del = true
+        broken.put = put
+        expect(await clearPerson()).toBe(false)
+        broken.put = 0
+      }
+      it(`沒刪成功（${name}），沒有人刪掉 → 照樣存得進去`, async () => {
+        await fail()
+        expect(await addEntry(KEYS[4], entry, await pageMark())).toHaveLength(1)
+      })
+      it(`沒刪成功（${name}），別的分頁刪掉了 → 寫不回來`, async () => {
+        await fail()
+        // 別的分頁刪掉：全部清空，換上新的記號
+        db.clear()
+        db.set(WIPED, '別的分頁的新記號')
+        expect(await addEntry(KEYS[4], entry, await pageMark())).toBeNull()
+        expect(left()).toEqual([])
+      })
+    }
+    it('刪成功、重填生日之後，別的分頁又刪掉 → 也寫不回來', async () => {
+      await clearPerson()
+      db.set(WIPED, '別的分頁的新記號')
+      expect(await addEntry(KEYS[4], entry, await pageMark())).toBeNull()
+      expect(left()).toEqual([])
+    })
+    it('連刪除都失敗 → 回報沒刪成功，不通知畫面清掉；好了再按就刪掉', async () => {
+      const told = vi.fn()
+      onWipe(told)
+      broken.del = true
+      expect(await clearPerson()).toBe(false)
+      expect(db.has('ml-person')).toBe(true)
+      expect(told).not.toHaveBeenCalled()
+      broken.del = false
+      expect(await clearPerson()).toBe(true)
+      expect(left()).toEqual([])
+      expect(told).toHaveBeenCalledTimes(1)
+    })
   })
 })

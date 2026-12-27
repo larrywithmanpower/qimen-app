@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AI_BUDGET_MS, MIN_RETRY_MS, createHandler, taiwanDate } from './handler.js';
-import { READING_TOOL } from './prompt.js';
+import { MAX_TOKENS, READING_TOOL, SHORTER_NOTE, SYSTEM_PROMPT } from './prompt.js';
 import { readFileSync } from 'node:fs';
 import { AI_TIMEOUT_MS } from '../../src/mingli/ai';
 
@@ -71,7 +71,10 @@ function setup({ env = {}, claudeImpl, consume, recordImpl, now } = {}) {
     const r = goodReading();
     return { ...r, paragraphs: r.paragraphs.map((p) => ({ ...p, cards: [id] })) };
   });
-  const claude = vi.fn(async (...a) => ({ reading: await impl(...a), usage: USAGE, model: MODEL }));
+  const claude = vi.fn(async (...a) => {
+    const out = await impl(...a);
+    return out && 'stopReason' in out ? out : { reading: out, usage: USAGE, model: MODEL }; // 要測停止原因的自己回整包
+  });
   const usage = { consume: vi.fn(consume ?? (async () => true)) };
   const cost = { record: vi.fn(recordImpl ?? (async () => {})) };
   const handler = createHandler({
@@ -602,6 +605,44 @@ describe('重寫時告訴 AI 哪裡跟盤面不合', () => {
     const res = await call(fakeReq({ data: body({ facts, mode: 'followup', history: [{ q: '我', a: '你' }] }) }));
     expect(res.code).toBe(200);
     expect(claude.mock.calls[1][1]).toContain('盤上是「魔術師」');
+  });
+});
+
+describe('回答太長被截斷（stopReason 是 max_tokens）', () => {
+  const run = async (firstMs, second = goodReading()) => {
+    let t = Date.UTC(2026, 9, 21), n = 0;
+    const s = setup({
+      now: () => t,
+      claudeImpl: async () => {
+        t += firstMs;
+        return n++ === 0 ? { reading: undefined, usage: { ...USAGE, output_tokens: MAX_TOKENS }, model: MODEL, stopReason: 'max_tokens', thinkingTokens: 2100 } : { reading: second, usage: USAGE, model: MODEL, stopReason: 'end_turn' };
+      },
+    });
+    return { ...s, res: await s.call(fakeReq()) };
+  };
+  it('第二次要求寫短、少想一點；第一次照平常的方式', async () => {
+    const { claude, res } = await run(27_000);
+    expect(res.code).toBe(200);
+    const [a, b] = claude.mock.calls;
+    expect(b[1]).toBe(a[1] + SHORTER_NOTE);
+    expect(a[3]).toEqual({ timeoutMs: AI_BUDGET_MS });
+    expect(b[3]).toEqual({ timeoutMs: AI_BUDGET_MS - 27_000, effort: 'low' });
+  });
+  it('日誌多記用了多少字數、其中思考佔多少，只有數字', async () => {
+    await run(27_000);
+    const all = logs.join('\n');
+    expect(all).toContain(`"stopReason":"max_tokens","outputTokens":${MAX_TOKENS},"thinkingTokens":2100`);
+    expect(all).not.toContain(SECRET_Q);
+  });
+  it('格式不過但沒有被截斷：不調低、不加這句', async () => {
+    let n = 0;
+    const { claude, call } = setup({ claudeImpl: async () => (n++ === 0 ? { verdict: '' } : goodReading()) });
+    await call(fakeReq());
+    expect(claude.mock.calls[1][3]).not.toHaveProperty('effort');
+    expect(claude.mock.calls[1][1]).not.toContain(SHORTER_NOTE);
+  });
+  it('提示詞每一種文字都有長度上限，加總也有', () => {
+    for (const w of ['剛好 3 段', 'title 不超過 12 字', 'text 不超過 100 字', '每條不超過 20 字', 'verdict 不超過 40 字', 'claim 不超過 40 字', '加起來不超過 550 字']) expect(SYSTEM_PROMPT).toContain(w);
   });
 });
 

@@ -6,7 +6,7 @@ import { hexagramName } from './meihua/engine'
 import type { MeihuaResult, Trigram } from './meihua/engine'
 import { MAJOR_STAR_NAMES } from './ziwei/engine'
 import type { HoroscopeFacts, HoroscopeLayer, ZiweiFacts } from './ziwei/engine'
-import { chartProblems } from '../../functions/gemini-proxy/consistency.js'
+import { chartIssues, isSoftIssue } from '../../functions/gemini-proxy/consistency.js'
 
 // combo＝梅花＋塔羅合併解讀（facts 是 { meihua, tarot }；沒有追問）
 export type AiKind = 'tarot' | 'meihua' | 'ziwei' | 'bazi' | 'combo'
@@ -239,7 +239,7 @@ function nameSets(kind: AiKind, facts: Obj): { allowed: Set<string>; universe: r
       common: new Set(),
     }
   }
-  // 八字的名稱（十神、格局、干支）由盤面核對 chartProblems 管
+  // 八字的名稱（十神、格局、干支）由盤面核對 chartIssues 管
   if (kind === 'bazi') return { allowed: new Set(), universe: [], common: new Set() }
   const stars = asArr(facts.palaces).flatMap((p) => [...asArr(asObj(p).majorStars), ...asArr(asObj(p).minorStars)])
   // 運限裡的名字：facts.horoscope 內出現的字串（流年星、歲前、將前、各層四化的星）
@@ -330,8 +330,17 @@ export function validateAiReading(kind: AiKind, facts: Obj, tone: AiTone, raw: u
   const notice = asArr(o.notice).filter((n): n is AiNotice => AI_NOTICES.includes(n as AiNotice))
   if (notice.length > 0) reading.notice = [...new Set(notice)]
 
-  const text = [reading.verdict, reading.advice ?? '', reading.prediction.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
-  return textAllowed(kind, facts, text) ? reading : null
+  return textAllowed(kind, facts, readingText(reading)) ? reading : null
+}
+
+// 解讀、追問裡要檢查的文字
+const readingText = (r: AiReading) => [r.verdict, r.advice ?? '', r.prediction.claim, ...r.paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n')
+const answerText = (r: { text: string; basis: string[] }) => [r.text, ...r.basis].join('\n')
+
+// 留下來的八字解讀、回答，強弱說法跟排盤不同：畫面要提醒以排盤為準
+export const strengthDiffers = (facts: Obj, r: AiReading | FollowupResult): boolean => {
+  const text = 'verdict' in r ? readingText(r) : 'basis' in r ? answerText(r) : r.text
+  return chartIssues('bazi', facts, text).some(isSoftIssue)
 }
 
 // 解讀與追問共用的文字檢查：沒越界回 true
@@ -346,7 +355,8 @@ function textAllowed(kind: AiKind, facts: Obj, raw: string): boolean {
   const mf = kind === 'meihua' ? facts : kind === 'combo' ? asObj(facts.meihua) : null
   const tf = kind === 'tarot' ? facts : kind === 'combo' ? asObj(facts.tarot) : null
   // 盤面核對：講到的位置（牌陣位置、本互變卦、星曜落宮、四化…）要跟盤一致，規則跟後端共用同一份
-  if (chartProblems(kind, facts, raw).length > 0) return false
+  // 只有強弱問題不丟掉：那是猜語意，後端已經請 AI 重寫過一次
+  if (chartIssues(kind, facts, raw).some((i) => !isSoftIssue(i))) return false
   // 梅花：只能提動爻那一爻
   if (mf && typeof mf.movingLine === 'number') {
     if (mentionedLines(text).some((n) => n !== mf.movingLine)) return false
@@ -456,7 +466,8 @@ const clipBy = (s: string, n: number) => [...s].slice(0, n).join('')
 
 // 對話串裡的一筆：解讀（按「AI 解讀這張盤」成功的那份）或追問
 export type ThreadEntry =
-  | { type: 'reading'; q: string; layer: AiFocus; date: string; reading: AiReading }
+  // ctx：問的時候補充近況的雜湊（不存原文）；舊的存檔沒有這欄
+  | { type: 'reading'; q: string; layer: AiFocus; date: string; reading: AiReading; ctx?: string }
   | { type: 'followup'; q: string; layer: AiFocus; date: string; result: FollowupResult }
 
 // 取整串最後 8 筆給後端當上下文：reading 的 q 空的寫「整體運勢」、a 是一句話＋各段文字；followup 的 a 是回答（recompute 是那句說明）
@@ -493,7 +504,7 @@ export function validateFollowup(facts: Obj, raw: unknown, notice?: unknown, kin
   }
   if (o.action === 'cards' && cards.length === 0) return null
   // 提到的名稱都必須在 facts 裡、不可有絕對化字眼、塔羅正逆位與梅花爻位不可越界
-  if (!textAllowed(kind, facts, [o.text, ...(o.basis as string[])].join('\n'))) return null
+  if (!textAllowed(kind, facts, answerText({ text: o.text, basis: o.basis as string[] }))) return null
   const result: FollowupResult = { action: o.action, text: o.text, basis: o.basis as string[], cards }
   const nt = asArr(notice).filter((n): n is AiNotice => AI_NOTICES.includes(n as AiNotice))
   if (nt.length > 0) result.notice = [...new Set(nt)]

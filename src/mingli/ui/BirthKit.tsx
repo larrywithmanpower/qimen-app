@@ -26,3 +26,8 @@ export function OtherBirths({ others, onPick }: { others: Person[]; onPick: (p: 
     <button key={i} type="button" className="ml-ghost" data-testid="ml-birth-swap" onClick={() => onPick(p)}>換成另一份：{personText(p)}</button>
   ))
 }
+
+// 按「刪除生日」沒刪成功：放在按鈕旁邊
+export function ClearFailed({ state }: { state: { clearFailed: boolean } }) {
+  return state.clearFailed && <p className="ml-v-mu" data-testid="ml-clear-failed" role="alert">這次沒刪成功，再按一次。</p>
+}

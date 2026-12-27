@@ -51,8 +51,8 @@
   "id": "A7",
   "desc": "後端：日誌記下使用者的問題",
   "file": "functions/gemini-proxy/handler.js",
-  "find": "unknownCards, stopReason: out?.stopReason });",
-  "replace": "unknownCards, stopReason: out?.stopReason, question });",
+  "find": "unknownCards, stopReason: out?.stopReason, outputTokens",
+  "replace": "unknownCards, question, stopReason: out?.stopReason, outputTokens",
   "test": "functions/gemini-proxy"
  },
  {
@@ -99,8 +99,8 @@
   "id": "A13",
   "desc": "紫微：打開命盤就自動呼叫（不等按鈕）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "aiFacts && askedN !== undefined",
-  "replace": "aiFacts",
+  "find": "  const submit = (e: FormEvent) => {\n    e.preventDefault()\n    if (canSend",
+  "replace": "  useEffect(() => { if (followup.loaded) send(ask, layer, queryDate, aiFacts) }, [followup.loaded])\n  const submit = (e: FormEvent) => {\n    e.preventDefault()\n    if (canSend",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -152,8 +152,8 @@
   "id": "A19",
   "desc": "畫面：紫微請求不帶 focus（Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "tone: '平', focus: layer, context: clipContext(context) }",
-  "replace": "tone: '平', context: clipContext(context) }",
+  "find": "tone: '平', focus: l, context: ctx }",
+  "replace": "tone: '平', context: ctx }",
   "test": "e2e/mingli/ziwei.spec.ts",
   "runner": "playwright"
  },
@@ -233,8 +233,8 @@
   "id": "A25",
   "desc": "前端：梅花爻位越界檢查失效",
   "file": "src/mingli/ai.ts",
-  "find": "if (mentionedLines(text).some((n) => n !== facts.movingLine)) return false",
-  "replace": "if (mentionedLines(text).some((n) => n !== facts.movingLine) && false) return false",
+  "find": "if (mentionedLines(text).some((n) => n !== mf.movingLine)) return false",
+  "replace": "if (mentionedLines(text).some((n) => n !== mf.movingLine) && false) return false",
   "test": "src/mingli/__tests__/ai.test.ts"
  },
  {
@@ -305,8 +305,8 @@
  {
   "id": "A34",
   "desc": "塔羅：AI 失敗退範本時不附求助專線",
-  "file": "src/mingli/tarot/TarotPage.tsx",
-  "find": "{reading && ai.status === 'fail' && <AiHelpLine />}",
+  "file": "src/mingli/ui/ResultParts.tsx",
+  "find": "<AiHelpLine />",
   "replace": "",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
@@ -315,8 +315,8 @@
   "id": "A35",
   "desc": "梅花：AI 失敗退範本時不附求助專線",
   "file": "src/mingli/meihua/ui/MeihuaPage.tsx",
-  "find": "{ai.status === 'fail' && <AiHelpLine />}",
-  "replace": "",
+  "find": "<ResultHead question={question} context={clipContext(context)} ai={ai}",
+  "replace": "<ResultHead question={question} context={clipContext(context)} ai={ai.status === 'fail' ? { status: 'idle' } : ai}",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -332,9 +332,9 @@
  {
   "id": "A37",
   "desc": "求助專線不分狀態一律顯示（AI 成功也出現）",
-  "file": "src/mingli/tarot/TarotPage.tsx",
-  "find": "{reading && ai.status === 'fail' && <AiHelpLine />}",
-  "replace": "{reading && <AiHelpLine />}",
+  "file": "src/mingli/ui/ResultParts.tsx",
+  "find": "{ai.status === 'fail' && (\n        <div className=\"ml-res-fail\">",
+  "replace": "{ai.status !== 'loading' && (\n        <div className=\"ml-res-fail\">",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -358,8 +358,8 @@
   "id": "A40",
   "desc": "追問：後端絕對化字眼檢查失效",
   "file": "functions/gemini-proxy/validate.js",
-  "find": "if (findAbsolute([out.text, ...basis",
-  "replace": "if (false && findAbsolute([out.text, ...basis",
+  "find": "if (findAbsolute(followText).length > 0)",
+  "replace": "if (false && findAbsolute(followText).length > 0)",
   "test": "functions/gemini-proxy"
  },
  {
@@ -382,7 +382,7 @@
   "id": "A43",
   "desc": "追問：前端不查越界名稱、正逆位、爻位",
   "file": "src/mingli/ai.ts",
-  "find": "if (!textAllowed(kind, facts, [o.text, ...(o.basis as string[])].join('\\n'))) return null",
+  "find": "if (!textAllowed(kind, facts, answerText({ text: o.text, basis: o.basis as string[] }))) return null",
   "replace": "",
   "test": "src/mingli/__tests__"
  },
@@ -398,9 +398,9 @@
  {
   "id": "A45",
   "desc": "追問：清除生辰沒清掉對話",
-  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "if (birth) await clearThreadsOf(birth)",
-  "replace": "",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "const PREFIXES = ['ml-bazi-ai:', 'ml-followup:']",
+  "replace": "const PREFIXES = ['ml-bazi-ai:']",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
@@ -416,9 +416,9 @@
  {
   "id": "A47",
   "desc": "塔羅：429 不顯示次數用完",
-  "file": "src/mingli/tarot/TarotPage.tsx",
-  "find": "{reading && ai.status === 'fail' && ai.limited && <AiLimitLine />}",
-  "replace": "",
+  "file": "src/mingli/ui/ResultParts.tsx",
+  "find": "{ai.limited ? <AiLimitLine /> : ",
+  "replace": "{",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -426,8 +426,8 @@
   "id": "A48",
   "desc": "梅花：429 不顯示次數用完",
   "file": "src/mingli/meihua/ui/MeihuaPage.tsx",
-  "find": "{ai.status === 'fail' && ai.limited && <AiLimitLine />}",
-  "replace": "",
+  "find": "<ResultHead question={question} context={clipContext(context)} ai={ai}",
+  "replace": "<ResultHead question={question} context={clipContext(context)} ai={ai.status === 'fail' ? { ...ai, limited: false } : ai}",
   "test": "e2e/mingli/ai.spec.ts",
   "runner": "playwright"
  },
@@ -533,8 +533,8 @@
   "id": "A61",
   "desc": "畫面：塔羅沒有追問框（Playwright）",
   "file": "src/mingli/tarot/TarotPage.tsx",
-  "find": "{drawn && ai.status === 'ok' && (\n        <FollowupPanel",
-  "replace": "{false && (\n        <FollowupPanel",
+  "find": "{ai.status === 'ok' && (\n            <FollowupPanel",
+  "replace": "{false && (\n            <FollowupPanel",
   "test": "e2e/mingli/followup-more.spec.ts",
   "runner": "playwright"
  },
@@ -551,7 +551,7 @@
   "id": "A63",
   "desc": "畫面：重新抽牌後舊追問還在（Playwright）",
   "file": "src/mingli/ui/useFollowup.ts",
-  "find": "const cur = view.key === key ? view : EMPTY(key)",
+  "find": "const cur = view.key === key ? view : EMPTY(key, saved)",
   "replace": "const cur = view",
   "test": "e2e/mingli/followup-more.spec.ts",
   "runner": "playwright"
@@ -567,18 +567,18 @@
  },
  {
   "id": "A65",
-  "desc": "畫面：紫微改近況不清掉解讀（key 不含近況，Playwright）",
+  "desc": "畫面：紫微改近況後，婉拒還擋著不能再問（key 不含近況，Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "JSON.stringify([ask.trim(), clipContext(context) ?? '', aiFacts])",
-  "replace": "JSON.stringify([ask.trim(), aiFacts])",
-  "test": "e2e/mingli/followup-more.spec.ts",
+  "find": "JSON.stringify([q.trim(), clipContext(context) ?? '', f])",
+  "replace": "JSON.stringify([q.trim(), f])",
+  "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
  {
   "id": "A66",
   "desc": "畫面：追問後解讀各段不收合（Playwright）",
   "file": "src/mingli/ziwei/ui/FollowupPanel.tsx",
-  "find": "folded={entries.slice(k + 1).some((x) => x.type === 'followup')}",
+  "find": "folded={shown.slice(k + 1).some((x) => x.type === 'followup')}",
   "replace": "folded={false}",
   "test": "e2e/mingli/followup-more.spec.ts",
   "runner": "playwright"
@@ -614,8 +614,8 @@
   "id": "A70",
   "desc": "畫面：輸入列沒黏在畫面底部（Playwright）",
   "file": "src/mingli/ziwei/ui/followup.css",
-  "find": "position: sticky; bottom: calc(56px",
-  "replace": "position: static; bottom: calc(56px",
+  "find": "position: sticky; bottom: calc(78px",
+  "replace": "position: static; bottom: calc(78px",
   "test": "e2e/mingli/followup-more.spec.ts",
   "runner": "playwright"
  },

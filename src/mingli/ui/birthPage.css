@@ -47,7 +47,7 @@ select.ml-bi-box {
 .ml-bi-go .ml-bi-mu { margin-top: 12px; }
 .ml-bi-sub { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 
-/* 邊填邊排的四柱：手機放在時間與性別之間 */
+/* 全部填好才出現的四柱：放在表單最後面，出現時不會把正在按的欄位推走 */
 .ml-bi-pv { margin-top: 26px; text-align: center; font-size: 15px; color: var(--ml-v-muted); }
 .ml-bi-pl { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--ml-v-gold-50); }
 .ml-bi-pl div { padding: 10px 0 12px; border-left: 1px solid var(--ml-v-gold-30); }
@@ -63,11 +63,6 @@ select.ml-bi-box {
 .ml-bi [data-wx="metal"] { color: var(--ml-wx-metal); }
 .ml-bi [data-wx="water"] { color: var(--ml-wx-water); }
 
-@media (max-width: 719px) {
-  .ml-bi-l > * { order: 3; }
-  .ml-bi-l > .ml-bi-h1, .ml-bi-l > .ml-bi-lead, .ml-bi-l > .ml-bi-need, .ml-bi-l > .ml-bi-f-date, .ml-bi-l > .ml-bi-f-time { order: 1; }
-  .ml-bi-pv { order: 2; }
-}
 @media (min-width: 720px) {
   .ml-bi { display: block; }
   .ml-bi-short { display: none; }

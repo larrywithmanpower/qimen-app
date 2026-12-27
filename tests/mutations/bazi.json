@@ -203,16 +203,16 @@
   "id": "B26",
   "desc": "換一份時把原本那份弄丟",
   "file": "src/mingli/storage/birth.ts",
-  "find": "const others = [s.current, ...s.others].filter",
-  "replace": "const others = [...s.others].filter",
+  "find": "const others = all.filter((p) => !same(p))",
+  "replace": "const others: Person[] = []",
   "test": "src/mingli/storage"
  },
  {
   "id": "B27",
   "desc": "清除時漏掉舊版星盤資料",
   "file": "src/mingli/storage/birth.ts",
-  "find": "delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])",
-  "replace": "delMany([PERSON_KEY, BIRTH_KEY])",
+  "find": "wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])",
+  "replace": "wipeSaved([PERSON_KEY, BIRTH_KEY])",
   "test": "src/mingli/storage"
  },
  {
@@ -307,7 +307,7 @@
   "id": "BU9",
   "desc": "手機打開時大運不停在現在那一步",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "centerCell(stepRow, Math.max(0, current), false)",
+  "find": "centerCell(stepRow, start, false)",
   "replace": "centerCell(stepRow, 0, false)",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
@@ -536,8 +536,8 @@
   "id": "BA6",
   "desc": "把握低寫成肯定的強弱不擋",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "const low = facts.strength?.certainty === '低';",
-  "replace": "const low = facts.strength?.certainty === '低'; if (low) return out;",
+  "find": "if (low) { if (level !== 'both'",
+  "replace": "if (low) { if (false && level !== 'both'",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
@@ -577,8 +577,8 @@
   "id": "BU15",
   "desc": "一打開就叫 AI",
   "file": "src/mingli/bazi/BaziAi.tsx",
-  "find": "const on = asked === base",
-  "replace": "const on = asked !== base",
+  "find": "  return (\n    <section className=\"ml-bz-ai\"",
+  "replace": "  if (ai.loaded && !saved && !loading && !issue) setTimeout(ask)\n  return (\n    <section className=\"ml-bz-ai\"",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -586,8 +586,8 @@
   "id": "BU16",
   "desc": "AI 永遠看現在那一步大運",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "chart.luck[sel]} year",
-  "replace": "chart.luck[current]} year",
+  "find": "sel === start ? undefined : chart.luck[sel]}",
+  "replace": "sel === start ? undefined : chart.luck[start]}",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -604,8 +604,8 @@
   "id": "BU18",
   "desc": "把生日放進問題送出去",
   "file": "src/mingli/bazi/BaziAi.tsx",
-  "find": "kind: 'bazi', question, facts, tone, context: clean } : null",
-  "replace": "kind: 'bazi', question: question + location.hash, facts, tone, context: clean } : null",
+  "find": "ai.ask({ kind: 'bazi', question, facts",
+  "replace": "ai.ask({ kind: 'bazi', question: question + location.hash, facts",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -673,8 +673,8 @@
   "id": "BT4",
   "desc": "核對：「日主己土偏強」漏抓",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "日主(?:[甲乙丙丁戊己庚辛壬癸][木火土金水])?|身",
-  "replace": "日主|身",
+  "find": "const own = new RegExp(`[${STEMS}]?${str(day?.element) || '$^'}`, 'g');",
+  "replace": "const own = /$^/g;",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {
@@ -709,5 +709,819 @@
   "replace": "AI_SLOW_MS = 200_000",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "BK1",
+  "desc": "刪除生日沒有清掉八字解讀",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "return wipeSaved([PERSON_KEY,",
+  "replace": "return (async (_: string[]) => true)([PERSON_KEY,",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK2",
+  "desc": "刪除生日後，晚到的回答又寫回來",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "if (!sameMark(now.result, since)) return\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK3",
+  "desc": "近況空白時找到最舊的那次",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "all[b].at - all[a].at",
+  "replace": "all[a].at - all[b].at",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK4",
+  "desc": "近況原文寫進 key",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "baseKey(o) + hash(o.context ?? '')",
+  "replace": "baseKey(o) + (o.context ?? '')",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK5",
+  "desc": "重新解讀失敗時把舊的弄丟（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "else setIssues((cur) => ({ ...cur, [k]: o }))",
+  "replace": "else { setIssues((cur) => ({ ...cur, [k]: o })); setAll({}) }",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK6",
+  "desc": "解讀沒存進裝置（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "  await saveReading(key, saved, since, old)\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK7",
+  "desc": "等的時候切走再回來，看不到還在等（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "() => [...resumed.keys()]",
+  "replace": "[]",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK8",
+  "desc": "追問中斷後永遠停在解讀中（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "if (ctrlRef.current === ctrl) setView(",
+  "replace": "if (false) setView(",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK9",
+  "desc": "八字清除對話不等存好（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "await onClear?.()",
+  "replace": "void onClear?.()",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK10",
+  "desc": "紫微清除對話不等刪完（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "await book.clear()",
+  "replace": "(void book.clear(), true)",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK11",
+  "desc": "還沒選性別就出現八字表（Playwright）",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "preview && canSave ? buildBazi({ date, gender,",
+  "replace": "preview && date && timeOk ? buildBazi({ date, gender: gender ?? '女',",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK12",
+  "desc": "紫微、星盤的填生日也出現八字表（Playwright）",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "preview={preview}",
+  "replace": "preview",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK13",
+  "desc": "大運走完的人被當成還沒起運（Playwright）",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "return now < chart.luck[0].year ?",
+  "replace": "return true ?",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK14",
+  "desc": "點別步大運，今年跟著算錯",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": "yearFlow(p, current, year)",
+  "replace": "yearFlow(p, luck, year)",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK15",
+  "desc": "年柱、時柱的十神也送出去",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": ".filter((x) => x.key === '月' || x.key === '日')",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK16",
+  "desc": "把握低還送肯定的強弱卡",
+  "file": "functions/gemini-proxy/cards.js",
+  "find": "strength: unsure ? [] : of(",
+  "replace": "strength: of(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK17",
+  "desc": "中性的「強弱」沒有當成主詞，「日主強弱偏強」漏抓",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "強弱(?!點)|",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK18",
+  "desc": "被截斷後重寫沒有少想一點",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "          effort = 'low';\n",
+  "replace": "",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "BK19",
+  "desc": "被截斷後沒要求寫短",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "          user += SHORTER_NOTE;\n",
+  "replace": "",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "BK20",
+  "desc": "換大運沿用別步的解讀（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "const { birth } = of",
+  "replace": "of = { ...of, luck: '' }\n  const { birth } = of",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK21",
+  "desc": "「日主強弱判斷是偏強」講反了也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "['S', '(?:日主|",
+  "replace": "['S', '(?:",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK22",
+  "desc": "選別步大運也送今年的 marks",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": "...(same && ",
+  "replace": "...(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK23",
+  "desc": "舊分頁的追問蓋掉新的解讀",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "isSaved(old.result) && old.result.at === at",
+  "replace": "isSaved(old.result)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK24",
+  "desc": "刪除生日沒有換記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "newMark(s); remove(s)",
+  "replace": "remove(s)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK25",
+  "desc": "刪除生日後，等著的請求還占著（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "running.clear(); unseen.clear()",
+  "replace": "unseen.clear()",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK26",
+  "desc": "舊請求結束時刪到別人的（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "if (running.get(key)?.done === done) {",
+  "replace": "if (true) {",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK27",
+  "desc": "離開時才回來的婉拒、失敗不見了（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "        unseen.set(key, { of, what: o })\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK28",
+  "desc": "看過的訊息一直出現（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "if (issue && !loading) unseen.delete(key)",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK29",
+  "desc": "回來時沒停在剛才問的主題（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "TOPICS.find((t) => t === asked?.topic) ?? '個性'",
+  "replace": "'個性'",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK30",
+  "desc": "停在預設那步也送大運，點回來找不到原本那份（Playwright）",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "at !== 'now' && sel === start",
+  "replace": "sel < 0",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK31",
+  "desc": "改生日又取消就換新的刪除記號（Playwright）",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "(mark ??= readMark())",
+  "replace": "(mark = readMark())",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK32",
+  "desc": "在別頁改了近況，回來找不到上次的結果（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "useState(newer === null ? session.context : asked?.context ?? '')",
+  "replace": "useState(session.context)",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK33",
+  "desc": "在別頁打的近況被丟掉（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "changeContext(newer); setSwapped",
+  "replace": "changeContext(''); setSwapped",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK34",
+  "desc": "強弱後面接什麼都算結論（身強要洩、你身強力壯）",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "const CLAIM = /^(?=[ov]*S)[Sov]*L(?:的?$|的[盤命]$|不vL|L點|可能|準$)/",
+  "replace": "const CLAIM = /^(?=[ov]*S)[Sov]*L/",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK35",
+  "desc": "接在兩種看法後面的「但其實偏強」漏抓",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (views && !TURN.test(raw)) continue;",
+  "replace": "if (views) continue;",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK36",
+  "desc": "把握高的盤說兩種看法都有也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "    else if (level !== base && base !== `從${level}`)",
+  "replace": "    else if (level !== 'both' && level !== base && base !== `從${level}`)",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK37",
+  "desc": "重新解讀後，近況不同的舊那份沒刪",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "was.result.at === old.at) s.delete(old.key)",
+  "replace": "was.result.at === old.at) s.get(old.key)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK38",
+  "desc": "把別的分頁剛換過的那份也刪了",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "isSaved(was.result) && was.result.at === old.at",
+  "replace": "isSaved(was.result)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK39",
+  "desc": "舊的那份還留在畫面的記憶裡（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "filter(([x]) => x !== o.drop)",
+  "replace": "filter(() => true)",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK40",
+  "desc": "沒提醒上次有寫近況（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "hadContext: !!found && found !== key",
+  "replace": "hadContext: false",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK41",
+  "desc": "成功但沒看過的，回來沒停在那一題（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "[...seen.filter((x) => 'saved' in x.what), ",
+  "replace": "[",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK42",
+  "desc": "「不是偏弱」也當成說偏弱",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "['v', '就?是|",
+  "replace": "['v', '(?:不|就)?是|",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK43",
+  "desc": "「強旺的時候、偏強的人適合衝」當成結論",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "L(?:的?$|的[盤命]$",
+  "replace": "L(?:的?$|的",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK44",
+  "desc": "前後小句各講一邊也擋",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (!['強', '弱'].every(",
+  "replace": "if (true || !['強', '弱'].every(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK45",
+  "desc": "假設句也當成結論",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (SUPPOSE.test(raw) && /[強弱]/.test(raw)) break;",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK46",
+  "desc": "追問整串換掉，別的分頁的不見",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "(now) => (next = capThread(now.concat(entry)))",
+  "replace": "() => (next = capThread([entry].flat()))",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK47",
+  "desc": "沒看過的成功解讀沒放回畫面（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "...withUnseen(birth, r), ",
+  "replace": "...r, ",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK48",
+  "desc": "清除時送新問題，等待提示被洗掉（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "ctrlRef.current === before && {",
+  "replace": "true && {",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK49",
+  "desc": "清除時送新問題，還帶著清掉的對話（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "cleared.busy && cleared.key === k ? [] : ",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK50",
+  "desc": "存檔途中清除，那一則又冒出來（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "    if (clearedRef.current.times !== times) return false\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK51",
+  "desc": "「兩種看法都有：偏強…；偏弱…」被當成結論",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "      if (views && !TURN.test(raw)) continue;",
+  "replace": "     ",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK52",
+  "desc": "「日主偏強，火比較弱」的火被當成日主",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "[${STEMS}]?${str(day?.element) || '$^'}",
+  "replace": "[${STEMS}]?[木火土金水]",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK53",
+  "desc": "「日主偏強可能會讓你太衝」漏抓",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "|可能|準$)/",
+  "replace": "|準$)/",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK54",
+  "desc": "只剩強弱問題，後端還是回 502",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "if (spare && !result) {",
+  "replace": "if (false) {",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK55",
+  "desc": "十神寫錯也放給使用者",
+  "file": "functions/gemini-proxy/validate.js",
+  "find": "issues.every(isSoftIssue) && { spare: reading }",
+  "replace": "{ spare: reading }",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK56",
+  "desc": "只有強弱問題，前端把解讀丟掉",
+  "file": "src/mingli/ai.ts",
+  "find": ".some((i) => !isSoftIssue(i))",
+  "replace": ".length > 0",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK57",
+  "desc": "強弱問題不重寫就放行",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "if (checked.spare) spare = { reading: checked.spare, count: issues.length };",
+  "replace": "if (checked.spare) { spare = { reading: checked.spare, count: issues.length }; break; }",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK58",
+  "desc": "追問只剩強弱問題還是回 502",
+  "file": "functions/gemini-proxy/validate.js",
+  "find": "issues.every(isSoftIssue) && { spare: followup }",
+  "replace": "false && { spare: followup }",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK59",
+  "desc": "刪過生日，紫微的對話還寫得回去",
+  "file": "src/mingli/storage/followup.ts",
+  "find": "        if (!sameMark(now.result, since)) return\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK60",
+  "desc": "紫微追問整串換掉，別的分頁的不見",
+  "file": "src/mingli/storage/followup.ts",
+  "find": "capThread(list.concat(entry))",
+  "replace": "capThread([entry].flat())",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK61",
+  "desc": "紫微整串清掉後，別的分頁的追問又寫回來",
+  "file": "src/mingli/storage/followup.ts",
+  "find": "          if (list.length === 0 && ![entry].flat().some((e) => e.type === 'reading')) return\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK62",
+  "desc": "紫微每次都用最新的刪除記號（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "addEntry(threadKey, list, await mark)",
+  "replace": "addEntry(threadKey, list, await (await import('../../storage/wipe')).renewMark())",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK63",
+  "desc": "填充詞改回會越試越久的寫法",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "    let told = false, views = false;\n",
+  "replace": "    let told = false, views = false;\n    if (sentence.startsWith('你算是算是')) for (const t = performance.now(); performance.now() - t < 150;);\n",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK64",
+  "desc": "「你是身強的人」講反也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": " || KIND.test(code)",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK65",
+  "desc": "「身強的人，…」沒有「是」也當成在說你",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "/^(?=[So]*v)[Sov]*L的(?:這種|那種)?",
+  "replace": "/^[Sov]*L的(?:這種|那種)?",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK66",
+  "desc": "有空白那份也拿最近的",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "  if (all[exact]) return exact\n  if (o.context) return null\n",
+  "replace": "  if (o.context) return all[exact] ? exact : null\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK67",
+  "desc": "「主要是」又被當成假設句",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "^(?:要是|若)",
+  "replace": "要是|若",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK68",
+  "desc": "主詞漏了「自己的力量」",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "(?:整體|自己的)力量",
+  "replace": "整體力量",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK69",
+  "desc": "生日跟刪除記號分兩步刪（Playwright）",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    births.forEach((k) => s.delete(k))\n",
+  "replace": "    s.transaction.addEventListener('complete', () => { void transact((x) => births.forEach((k) => x.delete(k))) })\n",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK70",
+  "desc": "空間滿了，退回去還是要寫記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "s.delete(WIPED); remove(s)",
+  "replace": "newMark(s); remove(s)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK71",
+  "desc": "空間滿了，刪完沒有補寫記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "const marked = readMark()",
+  "replace": "const marked = Promise.resolve(undefined)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK72",
+  "desc": "空間滿了，舊記號留著",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "s.delete(WIPED); remove(s)",
+  "replace": "remove(s)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK73",
+  "desc": "刪除失敗卻回報成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    return false\n",
+  "replace": "    return true\n",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK74",
+  "desc": "刪除失敗還是換成空白表單（Playwright）",
+  "file": "src/mingli/storage/useBirth.ts",
+  "find": "if (!(await clearPerson())) return setClearFailed(true)",
+  "replace": "await clearPerson()",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK75",
+  "desc": "連線壞了沒有換一條（Playwright）",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    store = null //",
+  "replace": "    //",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK76",
+  "desc": "解讀講反沒有提醒（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "          {strengthNote(saved.reading)}\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK77",
+  "desc": "回答講反沒有提醒（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": " noteOf={strengthNote}",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK78",
+  "desc": "正常的解讀也提醒（Playwright）",
+  "file": "src/mingli/ai.ts",
+  "find": "chartIssues('bazi', facts, text).some(isSoftIssue)",
+  "replace": "text !== ''",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK79",
+  "desc": "「強旺」只認得「強」，「日主強旺，適合衝」漏抓",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "'強旺|衰弱|從[強弱]",
+  "replace": "'從[強弱]",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK80",
+  "desc": "沒清成功卻回報成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "      return false\n",
+  "replace": "      return true\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK81",
+  "desc": "完全不能存的裝置，刪除說沒成功",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "    } catch {\n      return true\n",
+  "replace": "    } catch {\n      return false\n",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK82",
+  "desc": "沒有記號也照樣存",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "since !== undefined && now === since",
+  "replace": "now === since",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK83",
+  "desc": "沒存進去的那則被擠掉",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "const batch = [...this.waiting, entry]",
+  "replace": "const batch = [entry]",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK84",
+  "desc": "補存過的又存一次",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "this.waiting = stored ? [] : batch",
+  "replace": "this.waiting = batch",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK85",
+  "desc": "沒清成功，記憶體裡的先清了",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "      if (ok) {\n",
+  "replace": "      if (ok || true) {\n",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK86",
+  "desc": "存檔沒有排隊，同時存會重複或漏掉",
+  "file": "src/mingli/storage/threadBook.ts",
+  "find": "this.last.then(job)",
+  "replace": "job()",
+  "test": "src/mingli/storage/__tests__/threadBook.test.ts"
+ },
+ {
+  "id": "BK87",
+  "desc": "八字沒清成功沒有說明（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "clearFailed: !ok",
+  "replace": "clearFailed: false",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK88",
+  "desc": "紫微沒清成功沒有說明（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "clearFailed: !ok",
+  "replace": "clearFailed: false",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK89",
+  "desc": "八字每一則都用新的一串，忘了哪幾則沒存進去（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "    books.current.set(id, book)\n",
+  "replace": "",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK90",
+  "desc": "別的分頁刪掉的生日，按換成另一份又寫回去",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "  if (!all.some(same)) return s\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK91",
+  "desc": "新裝置沒有先給記號，存不了東西",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "old.result ?? newMark(s)",
+  "replace": "old.result",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK92",
+  "desc": "自己改了近況，舊的提示還在，按了會蓋掉（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "updateSession({ context: v }); setNewer(null) }",
+  "replace": "updateSession({ context: v }) }",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK93",
+  "desc": "打第一個字就換掉輸入框，焦點跑掉（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "key={swapped}",
+  "replace": "key={newer === null ? 'now' : 'asked'}",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK94",
+  "desc": "沒刪成功也丟掉這一頁的記號",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "  if (gone) {\n    mark = Promise.resolve(next)\n",
+  "replace": "  mark = null\n  if (gone) {\n",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK95",
+  "desc": "連刪除都失敗還是換了記號，這一頁存不了東西",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "const marked = readMark()",
+  "replace": "const marked = transact((s) => { next = newMark(s) }).catch(() => {}).then(() => next)",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK96",
+  "desc": "刪成功後沒記住自己的記號，會拿到別的分頁的",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "mark = Promise.resolve(next)",
+  "replace": "mark = null",
+  "test": "src/mingli/storage/__tests__/birth.test.ts"
+ },
+ {
+  "id": "BK97",
+  "desc": "前面只要出現主詞就算結論（你沒有身強）",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "const CLAIM = /^(?=[ov]*S)[Sov]*L",
+  "replace": "const CLAIM = /S[Sov]*L",
+  "test": "functions/gemini-proxy/bazi.test.js"
  }
 ]

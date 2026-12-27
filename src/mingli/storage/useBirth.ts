@@ -11,6 +11,7 @@ export interface BirthState {
   redo: () => void
   cancel?: () => void
   clear: () => Promise<void>
+  clearFailed: boolean // 剛才按「刪除生日」沒刪成功
   pick: (p: Person) => Promise<void>
   saved: (p: Person) => void
 }
@@ -21,7 +22,10 @@ export function useBirth(ready: (p: Person) => boolean, given: Person | null): B
   const [person, setPerson] = useState<Person | null>(given)
   const [others, setOthers] = useState<Person[]>([])
 
+  const [clearFailed, setClearFailed] = useState(false)
+
   const show = (p: Person | null) => {
+    setClearFailed(false)
     setPerson(p)
     setPhase(p && ready(p) ? 'chart' : 'form')
   }
@@ -45,11 +49,13 @@ export function useBirth(ready: (p: Person) => boolean, given: Person | null): B
   }, [])
 
   return {
-    phase, person, others,
+    phase, person, others, clearFailed,
     redo: () => setPhase('form'),
     cancel: person && ready(person) ? () => setPhase('chart') : undefined,
     clear: async () => {
-      await clearPerson()
+      setClearFailed(false)
+      // 沒刪成功就留在原處說明，不可以換成空白表單，看起來像刪了
+      if (!(await clearPerson())) return setClearFailed(true)
       open({ current: null, others: [], undecided: false })
     },
     pick: async (p) => open(await choosePerson(p)),

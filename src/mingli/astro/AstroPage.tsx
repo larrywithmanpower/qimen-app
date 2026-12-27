@@ -6,7 +6,7 @@ import ChartTabs from '../ui/ChartTabs'
 import Phrases from '../ui/Phrases'
 import { BirthGate } from '../ui/BirthPage'
 import { BirthWho } from '../ui/BirthHead'
-import { OtherBirths } from '../ui/BirthKit'
+import { ClearFailed, OtherBirths } from '../ui/BirthKit'
 import { zodiacImage } from '../ui/images'
 import ChartWheel from './ChartWheel'
 import { PLANET_GLYPH, T } from './wheel'
@@ -161,6 +161,7 @@ function ChartView({ person, state }: { person: Person; state: BirthState }) {
           <a key={sg} className="ml-v-ol" href={`#/horoscope?sign=${signId(sg)}`} data-testid="ml-astro-today">看{sg}座今天的運勢</a>
         ))}
         <button type="button" className="ml-v-ol" data-testid="ml-clear-birth" onClick={() => { void state.clear() }}>刪除生日</button>
+        <ClearFailed state={state} />
         <OtherBirths others={state.others} onPick={state.pick} />
         <p className="ml-v-mu" data-testid="ml-privacy-line">生日只存在這台裝置，不會上傳。</p>
       </div>

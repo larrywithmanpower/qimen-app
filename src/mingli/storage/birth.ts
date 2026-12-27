@@ -1,9 +1,9 @@
 // 生辰：八字、紫微、本命星盤共用同一份，只存在這台裝置的 IndexedDB，不碰 localStorage、不送任何網路請求
 // 舊版紫微（ml-birth）、星盤（ml-natal）各存各的：讀不到新的共用資料時從這兩筆合併，舊的兩筆原樣留著，按「清除」才一起刪
-import { delMany, get, set } from 'idb-keyval'
+import { get, set } from 'idb-keyval'
 import type { Gender } from '../ziwei/engine'
-import { clearThreadsOf } from './followup'
 import { TIMES, timeIndexOf } from './times'
+import { renewMark, wipeSaved } from './wipe'
 
 export const BIRTH_KEY = 'ml-birth' // 舊版紫微
 export const NATAL_KEY = 'ml-natal' // 舊版星盤
@@ -102,6 +102,7 @@ export function personText(p: Person): string {
 
 // 無痕模式等情況 IndexedDB 可能拒絕存取，讀不到就當作沒存過
 export async function loadPerson(): Promise<PersonStore> {
+  await renewMark()
   try {
     const v = (await get(PERSON_KEY)) as Partial<PersonStore> | undefined
     if (v && isPerson(v.current)) return { current: v.current, others: (v.others ?? []).filter(isPerson), undecided: false }
@@ -127,22 +128,18 @@ export async function updatePerson(patch: Partial<Person> & { date: string }): P
   return next
 }
 
-// 換成舊版存過的另一份；原本用的那份換到「另一份」裡
+// 換成舊版存過的另一份；原本用的那份換到「另一份」裡。別的分頁已經刪掉的不寫回去
 export async function choosePerson(pick: Person): Promise<PersonStore> {
   const s = await loadPerson()
   const same = (a: Person) => JSON.stringify(a) === JSON.stringify(pick)
-  const others = [s.current, ...s.others].filter((p): p is Person => !!p && !same(p))
+  const all = [s.current, ...s.others].filter((p): p is Person => !!p)
+  if (!all.some(same)) return s
+  const others = all.filter((p) => !same(p))
   await write(pick, others)
   return { current: pick, others, undecided: false }
 }
 
-// 清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄
-export async function clearPerson(): Promise<void> {
-  const s = await loadPerson()
-  for (const p of [s.current, ...s.others]) if (p?.gender) await clearThreadsOf({ solarDate: p.date, gender: p.gender })
-  try {
-    await delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
-  } catch {
-    // 沒有可清的東西
-  }
+// 回傳有沒有刪成功。清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄、八字的 AI 解讀與追問
+export async function clearPerson(): Promise<boolean> {
+  return wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
 }

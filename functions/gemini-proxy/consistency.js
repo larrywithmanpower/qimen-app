@@ -166,6 +166,55 @@ const LINK = '(?:\\s|的|是|為|走|到|在|逢|「|：|:)*';
 const RUN = '(?:大運|運(?!勢|氣|程|途|用|作|轉))';
 const AND = '(?:、|和|與|跟|及)';
 
+// ───────── 強弱的結論 ─────────
+// 只抓明確下結論的小句：開頭到強弱之間只有主詞與填充詞，強弱後面就收尾。中間或後面有任何認不得的字，一律放過
+// 漏掉一句沒關係，誤判會多花一次 AI；所以漏判才補詞，誤判時不要加例外，改成少認一點
+const LEVEL = '強旺|衰弱|從[強弱]|中和|[偏太很較極]?[強弱]';
+// 照順序認詞，長的在前面。代號：S 主詞、v 是／屬於／算、L 強弱，填充詞拿掉，認不得的字原樣留著
+const WORDS = [
+  ['S', '(?:日主|命格|命盤|命局|八字|這張盤|(?:整體|自己的)力量|強弱(?!點)|你|身)的?'],
+  ['L', LEVEL],
+  ['v', '就?是|屬於?|算是?|判?為'],
+  ['', '看起來|看來|來[說看]|說到底|^.*看得出|綜合|整體|因為|所以|以|但|不過|可是|然而|反而|而|最後|判[斷定]?|我|認為|覺得|其實|實際上|事實上|本身|自己|應該|大致|還是|仍然?|又|也|確實|明顯|比較|相當|更|傾向|主要|程度|結論|結果|狀態|情況|力量|一個|這種|典型|[ 　：:]'],
+];
+const WORD = new RegExp(WORDS.map(([, w]) => `(${w})`).join('|'), 'g');
+// 強弱後面可以接的：結束、「的盤、的命」、「而不是偏弱」、「弱點…」、「可能會…」、「比較準」
+const CLAIM = /^(?=[ov]*S)[Sov]*L(?:的?$|的[盤命]$|不vL|L點|可能|準$)/;
+const KIND = /^(?=[So]*v)[Sov]*L的(?:這種|那種)?(?:人|類型|體質|狀態)$/; // 你是身強的人
+const CARRIED = /^[ov]*L$/; // 前面的小句講過命盤：「日主不弱，反而偏強」
+const BOTH = /^[Sov]*L.*L都說得通$/;
+const TURN = /^(?:但|不過|可是|然而|其實|實際上|事實上|整體)/; // 講完兩種看法，又轉回來選一邊
+const SUPPOSE = /如果|假[如設]|倘若|^(?:要是|若)|不管|[無不]論/;
+
+// 回傳每個下了結論的小句 { text, level }；level 是強、弱、中和、從強、從弱，「both」是說強弱兩邊都對
+// day：日主的天干、五行。火、水單獨出現是另一個主詞，跟日主同一個五行（代號 o）才算在講日主
+function levelClaims(text, day) {
+  const out = [];
+  const own = new RegExp(`[${STEMS}]?${str(day?.element) || '$^'}`, 'g');
+  for (const sentence of text.split(/[。！？\n]/)) {
+    const found = [];
+    let told = false, views = false;
+    for (const raw of sentence.split(/[，,；]/)) {
+      if (SUPPOSE.test(raw) && /[強弱]/.test(raw)) break; // 「如果身強…，身弱…」後面都還是假設
+      let level = '';
+      const code = raw.replace(/[「」『』]/g, '').replace(own, 'o').replace(WORD, (w, ...m) => {
+        const kind = WORDS[m.findIndex((x) => x !== undefined)][0];
+        if (kind === 'L') level ||= w;
+        return kind;
+      });
+      views ||= /兩種[看說]法/.test(raw);
+      const carried = (told || views) && CARRIED.test(code) && (code.includes('o') || /^[偏從]/.test(level));
+      if (views && !TURN.test(raw)) continue; // 正在列兩種看法
+      if (BOTH.test(code)) found.push({ text: raw, level: 'both' });
+      else if (carried || CLAIM.test(code) || KIND.test(code)) found.push({ text: raw, level: /^從|中和/.test(level) ? level : level.includes('強') ? '強' : '弱' });
+      told ||= code.includes('S');
+    }
+    // 前後小句各講一邊（從月份看弱，從天干看強）：看不出選哪邊，放過
+    if (!['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push(...found);
+  }
+  return out;
+}
+
 function baziProblems(facts, text) {
   const out = [];
   let type = '十神';
@@ -184,7 +233,7 @@ function baziProblems(facts, text) {
       return '　'.repeat(all.length);
     });
     // 「流年支、今年干」講的是流年，不是年柱
-    const re = new RegExp(`((?<!流|今)年|[月日時])(柱|支|干)(?:的|裡|上)*(天干|地支)?(?:的|裡)*(?:主氣|本氣)?(?:的十神)?(?:是|為|坐著?|有|透出|透|：|:)+(?:一個|了)?「?(${alt(GODS)})`, 'g');
+    const re = new RegExp(`((?<!流|今)年|[月日時])(柱|支|干)(?:的|裡|上)*(?:(天干|地支)(?:的|裡)*)?(?:主氣|本氣)?(?:的十神)?(?:是|為|坐著?|有|透出|透|：|:)+(?:一個|了)?「?(${alt(GODS)})`, 'g');
     for (const m of text.matchAll(re)) {
       const p = at.get(m[1]);
       if (!p) { say(m[0], `沒有${m[1]}柱`); continue; }
@@ -211,26 +260,11 @@ function baziProblems(facts, text) {
   }
 
   type = '強弱';
-  // 3. 強弱：先拿掉「兩種看法」裡的「偏強的看法、有人認為偏弱」這類說明，剩下的才算下結論
-  const base = str(facts.strength?.base);
-  if (base) {
-    const low = facts.strength?.certainty === '低';
-    const re = /(?:日主(?:[甲乙丙丁戊己庚辛壬癸][木火土金水])?|身|命格|整體力量|自己的力量|你的力量|你)(?:其實|本身|自己)?(?:就是|是|屬於|算是|算|比較|明顯)*(?:身)?(偏強|偏弱|太強|太弱|很強|很弱|強旺|衰弱|從強|從弱|強|弱|中和)(?!項|點|勢|調|迫|求|處|制|烈|化|撐|硬|壯|韌|忍|行)/g;
-    for (const m of text.matchAll(re)) {
-      const got = m[1].startsWith('從') || m[1] === '中和' ? m[1] : m[1].includes('強') ? '強' : '弱';
-      const clause = text.slice(Math.max(0, m.index - 14), m.index), tail = text.slice(m.index + m[0].length, m.index + m[0].length + 8);
-      const quoted = /(看法|算法|角度|一種|另一|有人|如果|要是|假如|不算|不是|不代表|無論|不管|或|還是)[^。；！？]*$/.test(clause) || /^(的看法|的算法|的角度|或|還是|與否|來看)/.test(tail);
-      if (quoted) continue;
-      // 講的是能力、做法，不是命盤強弱：你比較強的是溝通、你很強大
-      if (m[0].startsWith('你') && /^(大|的(是|地方|部分|項目|面向|領域|能力|技能|一面))/.test(tail)) continue;
-      // 拿來比較的別人：比身強的人更需要休息、不看身強身弱
-      if (/(比起?|跟|和|像)$/.test(clause) && /^(的人|的命|的盤|者)/.test(tail)) continue;
-      if (m[0].startsWith('身') && /^(、|和|與)?身[強弱]/.test(tail)) continue;
-      // 火來中和冬天的寒氣：動詞，不是強弱
-      if (got === '中和' && /^(掉|一下|了|這|那|冬|夏|寒|壓|冷|過)/.test(tail)) continue;
-      if (low) { if (!(got === '中和' && base === '中和')) say(m[0], '把握低，兩種看法都有'); }
-      else if (got !== base && !(base === '從強' && got === '強') && !(base === '從弱' && got === '弱')) say(m[0], base);
-    }
+  // 3. 強弱：把握低時不可以下結論；把握高時結論要跟盤上一樣，也不可以說兩邊都對
+  const base = str(facts.strength?.base), low = facts.strength?.certainty === '低';
+  if (base) for (const { text: said, level } of levelClaims(text, facts.dayMaster)) {
+    if (low) { if (level !== 'both' && !(level === '中和' && base === '中和')) say(said, '把握低，兩種看法都有'); }
+    else if (level !== base && base !== `從${level}`) say(said, base);
   }
 
   type = '格局';
@@ -273,5 +307,8 @@ export function chartIssues(kind, facts, text) {
   if (kind === 'combo') return [...run(meihuaProblems, isObj(f.meihua) ? f.meihua : {}, '卦象'), ...run(tarotProblems, isObj(f.tarot) ? f.tarot : {}, '牌位')];
   return [];
 }
+
+// 強弱是用文字規則猜語意，會猜錯：後端照樣請 AI 重寫一次，但不能因為它丟掉整份解讀。其他類別錯了就擋
+export const isSoftIssue = (issue) => issue.type === '強弱';
 
 export const chartProblems = (kind, facts, text) => chartIssues(kind, facts, text).map((p) => p.message);

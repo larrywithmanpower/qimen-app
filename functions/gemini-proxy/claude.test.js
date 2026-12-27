@@ -52,6 +52,14 @@ describe('callClaude 回傳 { reading, usage, model }', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(lastOpts.signal.aborted).toBe(true);
   });
+  it('平常不指定想多少（用模型預設）；要調低時才帶進去，回報思考用了多少', async () => {
+    apiResponse = { model: 'm', content: [{ type: 'text', text: '{}' }], usage: { output_tokens: 900, output_tokens_details: { thinking_tokens: 700 } }, stop_reason: 'end_turn' };
+    expect((await callClaude('s', 'u')).thinkingTokens).toBe(700);
+    expect(lastArgs.output_config).not.toHaveProperty('effort');
+    await callClaude('s', 'u', undefined, { effort: 'low' });
+    expect(lastArgs.output_config.effort).toBe('low');
+    expect(lastArgs.output_config.format.schema).toBe(READING_TOOL.input_schema);
+  });
   it('沒傳 schema 用解讀的；傳了就換成傳入的', async () => {
     apiResponse = { model: 'm', content: [{ type: 'text', text: '{}' }], usage: {} };
     await callClaude('s', 'u');

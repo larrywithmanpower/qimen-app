@@ -3,15 +3,10 @@ import { buildHistory, fetchFollowup, validateFollowup, ziweiFacts } from '../ai
 import type { AiReading, ThreadEntry } from '../ai'
 import { buildChart, horoscope } from '../ziwei/engine'
 
-// 用記憶體 Map 假裝 IndexedDB
-const store = new Map<string, unknown>()
-vi.mock('idb-keyval', () => ({
-  get: async (k: string) => store.get(k),
-  set: async (k: string, v: unknown) => { store.set(k, v) },
-  del: async (k: string) => { store.delete(k) },
-  keys: async () => [...store.keys()],
-}))
-const { FOLLOWUP_MAX, capThread, clearThread, clearThreadsOf, loadThread, saveThread, threadKey } = await import('../storage/followup')
+vi.mock('idb-keyval', async () => (await import('../storage/__tests__/fakeDb')).fakeIdb())
+const { db: store } = await import('../storage/__tests__/fakeDb')
+const { FOLLOWUP_MAX, addEntry, capThread, clearThread, loadThread, threadKey } = await import('../storage/followup')
+const { renewMark } = await import('../storage/wipe')
 
 const chart = buildChart({ solarDate: '1990-07-05', timeIndex: 4, gender: '男' })
 const hs = horoscope({ solarDate: '1990-07-05', timeIndex: 4, gender: '男' }, '2026-10-21')
@@ -112,6 +107,7 @@ describe('buildHistory', () => {
 
 describe('本機對話紀錄', () => {
   beforeEach(() => store.clear())
+  const saveThread = async (k: string, es: ThreadEntry[]) => { store.set(k, es.slice(0, -1)); await addEntry(k, es.at(-1)!, await renewMark()) }
   it('存了再讀得回來；不同盤互不影響', async () => {
     const k1 = threadKey('1990-07-05', 4, '男')
     const k2 = threadKey('1990-07-05', 5, '男')
@@ -132,17 +128,12 @@ describe('本機對話紀錄', () => {
     store.set('ml-followup:x', [{ type: 'nope' }, 3])
     expect(await loadThread('ml-followup:x')).toEqual([])
   })
-  it('clearThread 清單張盤；clearThreadsOf 清同生辰所有時辰，不動別人的', async () => {
-    const a = threadKey('1990-07-05', 4, '男')
-    const b = threadKey('1990-07-05', 7, '男')
-    const other = threadKey('1991-01-01', 4, '男')
-    for (const k of [a, b, other]) await saveThread(k, [fu('q', 'a')])
+  it('clearThread 只清那一張盤', async () => {
+    const a = threadKey('1990-07-05', 4, '男'), b = threadKey('1990-07-05', 7, '男')
+    for (const k of [a, b]) await saveThread(k, [rd('a'), fu('q', 'a')])
     await clearThread(a)
     expect(await loadThread(a)).toEqual([])
-    expect(await loadThread(b)).toHaveLength(1)
-    await clearThreadsOf({ solarDate: '1990-07-05', gender: '男' })
-    expect(await loadThread(b)).toEqual([])
-    expect(await loadThread(other)).toHaveLength(1)
+    expect(await loadThread(b)).toHaveLength(2)
   })
 })
 

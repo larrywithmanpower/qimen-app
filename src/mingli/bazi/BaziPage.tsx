@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from 'react'
 import './bazi.css'
 import { prefersReduced, setRealm } from '../ui/fx'
 import { BirthGate } from '../ui/BirthPage'
-import { OtherBirths } from '../ui/BirthKit'
+import { ClearFailed, OtherBirths } from '../ui/BirthKit'
 import ChartTabs from '../ui/ChartTabs'
 import { IMAGES } from '../ui/images'
 import { TIMES } from '../storage/times'
@@ -16,6 +16,8 @@ import { BRANCHES, ELEMENTS, STEMS, buildBazi, elementOf, flowYearAt, hiddenStem
 import { STRENGTH_NOTE, plainOf, stepText, yearText, type Plain } from './plain'
 import { GOD_WORDS, type Say } from './words'
 import BaziAi from './BaziAi'
+import { birthKey } from '../storage/baziReading'
+import { pendingOf } from './useBaziReading'
 
 const todayIso = () => {
   const d = new Date()
@@ -191,22 +193,28 @@ function centerCell(row: RefObject<HTMLElement | null>, i: number, smooth: boole
   box.scrollBy({ left: c.left + c.width / 2 - b.left - b.width / 2, behavior: smooth && !prefersReduced() ? 'smooth' : 'instant' })
 }
 
-// 目前走到哪一步大運；還沒起運是 -1
-const stepAt = (chart: BaziChart, now: number) => chart.luck.findIndex((s) => s.year <= now && now < s.year + 10)
+// 目前走到哪一步大運。before＝還沒起運，先看第一步；after＝排得出來的九步都走完了，停在最後一步。這兩種都沒有「現在這一步」
+interface Now { i: number; at: 'before' | 'now' | 'after' }
+function stepAt(chart: BaziChart, now: number): Now {
+  const i = chart.luck.findIndex((s) => s.year <= now && now < s.year + 10)
+  if (i >= 0) return { i, at: 'now' }
+  return now < chart.luck[0].year ? { i: 0, at: 'before' } : { i: chart.luck.length - 1, at: 'after' }
+}
 function yearAt(chart: BaziChart, year: number): FlowYear {
   const stem = STEMS[(year + 6) % 10], branch = BRANCHES[(year + 8) % 12], day = chart.pillars[2].stem
   return { year, stem, branch, stemGod: tenGod(day, stem), branchGod: tenGod(day, hiddenStems(branch)[0]) }
 }
 
 function Luck({ chart, plain, now, sel, setSel }: { chart: BaziChart; plain: Plain; now: number; sel: number; setSel: (i: number) => void }) {
-  const current = stepAt(chart, now)
+  const { i: start, at } = stepAt(chart, now)
+  const current = at === 'now' ? start : -1
   const thisYear = yearAt(chart, now)
   const step = chart.luck[sel]
   const narrow = useNarrow()
   const stepRow = useRef<HTMLDivElement>(null)
   const yearRow = useRef<HTMLOListElement>(null)
   // 打開時停在現在那一步；換一步大運，流年停在今年（那十年沒有今年就停在第一年）
-  useLayoutEffect(() => { centerCell(stepRow, Math.max(0, current), false) }, [narrow, current])
+  useLayoutEffect(() => { centerCell(stepRow, start, false) }, [narrow, start])
   useLayoutEffect(() => { centerCell(yearRow, Math.max(0, step.years.findIndex((y) => y.year === now)), false) }, [narrow, step, now])
   return (
     <section className="ml-bz-luck" aria-label="現在走什麼運" data-testid="ml-bz-luck">
@@ -227,6 +235,11 @@ function Luck({ chart, plain, now, sel, setSel }: { chart: BaziChart; plain: Pla
           </button>
         ))}
       </div>
+      {at !== 'now' && (
+        <p className="ml-bz-body" data-testid="ml-bz-no-step">{at === 'before'
+          ? `還沒開始走大運，第一步從 ${chart.luck[0].year} 年開始，先給你看第一步。今年只看流年。`
+          : `這裡排的九步大運到 ${chart.luck[start].year + 9} 年為止，都已經走完了，下面停在最後一步讓你回頭看。今年只看流年。`}</p>
+      )}
       <h3 className="ml-bz-h3" data-testid="ml-bz-years-title">{step.stem}{step.branch}大運裡的十年{!narrow && '（由右往左看）'}</h3>
       {/* 流年沒有可點的東西：手機上讓整排可以用鍵盤聚焦，左右鍵捲動 */}
       <ol className="ml-bz-steps" data-n="10" data-testid="ml-bz-years" ref={yearRow} tabIndex={narrow ? 0 : undefined} aria-label={`${step.stem}${step.branch}大運裡的十年`} data-ml-marquee>
@@ -258,7 +271,7 @@ export default function BaziPage({ params }: { params: URLSearchParams }) {
   useEffect(() => { setRealm('east') }, [])
   const chart = useMemo(() => (phase === 'chart' && ready(person) ? buildBazi(inputOf(person)) : null), [phase, person])
 
-  if (!chart || !person) return <section data-testid="ml-bazi" data-phase={phase}><BirthGate birth={birth} need={lack} /></section>
+  if (!chart || !person) return <section data-testid="ml-bazi" data-phase={phase}><BirthGate birth={birth} need={lack} preview /></section>
 
   return <ChartView key={whoText(person)} chart={chart} person={person} state={birth} />
 }
@@ -266,9 +279,10 @@ export default function BaziPage({ params }: { params: URLSearchParams }) {
 function ChartView({ chart, person, state }: { chart: BaziChart; person: Person; state: BirthState }) {
   const now = flowYearAt(todayIso())
   const [plain] = useState(() => plainOf(chart)) // 換一個人整頁重建（key），不用重算
-  // 還沒起運先看第一步
-  const current = stepAt(chart, now)
-  const [sel, setSel] = useState(Math.max(0, current))
+  const { i: start, at } = stepAt(chart, now)
+  // 剛才問 AI 的那一步還沒看到結果就離開過：回來停在那一步，看得到結果
+  const [asked] = useState(() => pendingOf(birthKey(person)))
+  const [sel, setSel] = useState(() => { const i = chart.luck.findIndex((s) => s.stem + s.branch === asked?.luck); return i < 0 ? start : i })
   return (
     <section className="ml-v ml-bazi" data-testid="ml-bazi" data-phase="chart">
       <div className="ml-bz-top">
@@ -291,13 +305,14 @@ function ChartView({ chart, person, state }: { chart: BaziChart; person: Person;
       <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={setSel} />
       <Scene id="work" side="left" label="文昌，適合做什麼工作" img={IMAGES.baziWork} say={plain.work} />
       <Scene id="love" side="right" label="月老，感情與人際" img={IMAGES.baziLove} say={plain.love} />
-      {/* 還沒起運、或選回別步大運：AI 看的是畫面上選中的那一步 */}
-      <BaziAi chart={chart} plain={plain} luck={current < 0 && sel === 0 ? undefined : chart.luck[sel]} year={yearAt(chart, now)} />
+      {/* AI 看的是畫面上選中的那一步；還沒起運或已經走完的人停在預設那步時不送大運，免得被說成現在；點走再點回來也一樣 */}
+      <BaziAi person={person} chart={chart} plain={plain} luck={at !== 'now' && sel === start ? undefined : chart.luck[sel]} current={at === 'now' ? chart.luck[start] : undefined} year={yearAt(chart, now)} />
       <div className="ml-bz-foot">
         <button type="button" className="ml-v-ol" data-testid="ml-bz-clear" onClick={() => { void state.clear() }}>刪除生日</button>
+        <ClearFailed state={state} />
         <OtherBirths others={state.others} onPick={state.pick} />
         <p className="ml-bz-note" data-testid="ml-bz-method">以出生地時鐘時間排盤，節氣時刻用台灣時間。</p>
-        <p className="ml-bz-note" data-testid="ml-bz-privacy">生日只存在這台裝置，不會上傳。</p>
+        <p className="ml-bz-note" data-testid="ml-bz-privacy">生日只存在這台裝置，不會上傳。AI 解讀和追問也存在這台裝置，刪除生日會一起清掉。</p>
       </div>
     </section>
   )

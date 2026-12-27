@@ -1,5 +1,5 @@
 import { findAbsolute } from './safety.js';
-import { chartIssues } from './consistency.js';
+import { chartIssues, isSoftIssue } from './consistency.js';
 import { FOLLOWUP_ACTIONS, FOLLOWUP_FOCUSES } from './prompt.js';
 // 請求與回應的格式檢查（純函式）
 // combo＝梅花＋塔羅合併解讀（同一題各算一次，facts 裡各放一份）
@@ -53,7 +53,8 @@ export function isIsoDate(s) {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-// 檢查 Claude 的回傳：通過回 { reading }，不過回 { problem }（哪一條沒過，只給日誌用）；盤面對不上時多帶 issues，給重寫時用
+// 檢查 Claude 的回傳：通過回 { reading }，不過回 { problem }（哪一條沒過，只給日誌用）；盤面對不上時多帶 issues，給重寫時用；
+// 只有強弱問題時再帶 spare（整理好的解讀）：重寫也沒過就用它，不讓猜錯的規則丟掉整份解讀
 // allowedCards：這次請求選出的知識卡；每段 cards 只能引用其中的 id
 // kind 是 combo 時，basis 要分得出哪條來自梅花、哪條來自塔羅，兩邊都要用到
 // facts：這次的盤面；有帶就做盤面核對（解讀寫的位置要跟盤一致）
@@ -88,17 +89,15 @@ export function checkReading(out, tone, allowedCards = [], kind, facts) {
   const allText = [out.verdict, ...(advice ? [advice] : []), pr.claim, ...paragraphs.flatMap((p) => [p.title, p.text, ...p.basis])].join('\n');
   if (findAbsolute(allText).length > 0) return fail('absolute');
   const issues = facts === undefined ? [] : chartIssues(kind, facts, allText);
-  if (issues.length > 0) return fail('chart', issues);
-  return {
-    reading: {
-      verdict: out.verdict,
-      tone: out.tone,
-      ...(advice ? { advice } : {}),
-      paragraphs,
-      prediction: { claim: pr.claim, dueDate: pr.dueDate },
-    },
-    problem: null,
+  const reading = {
+    verdict: out.verdict,
+    tone: out.tone,
+    ...(advice ? { advice } : {}),
+    paragraphs,
+    prediction: { claim: pr.claim, dueDate: pr.dueDate },
   };
+  if (issues.length > 0) return { ...fail('chart', issues), ...(issues.every(isSoftIssue) && { spare: reading }) };
+  return { reading, problem: null };
 }
 
 // 通過回傳整理過的物件，不過回 null
@@ -137,6 +136,6 @@ export function checkFollowup(out, allowedCards = [], kind = 'ziwei', facts) {
   const followText = [out.text, ...basis.filter((b) => typeof b === 'string')].join('\n');
   if (findAbsolute(followText).length > 0) return fail('absolute');
   const issues = facts === undefined ? [] : chartIssues(kind, facts, followText);
-  if (issues.length > 0) return fail('chart', issues);
+  if (issues.length > 0) return { ...fail('chart', issues), ...(issues.every(isSoftIssue) && { spare: followup }) };
   return { followup, problem: null };
 }
