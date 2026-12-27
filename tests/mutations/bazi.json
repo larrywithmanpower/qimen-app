@@ -307,7 +307,7 @@
   "id": "BU9",
   "desc": "手機打開時大運不停在現在那一步",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "centerCell(stepRow, Math.max(0, current), false)",
+  "find": "centerCell(stepRow, start, false)",
   "replace": "centerCell(stepRow, 0, false)",
   "test": "e2e/mingli/bazi.spec.ts",
   "runner": "playwright"
@@ -577,8 +577,8 @@
   "id": "BU15",
   "desc": "一打開就叫 AI",
   "file": "src/mingli/bazi/BaziAi.tsx",
-  "find": "const on = asked === base",
-  "replace": "const on = asked !== base",
+  "find": "  return (\n    <section className=\"ml-bz-ai\"",
+  "replace": "  if (ai.loaded && !saved && !loading && !issue) setTimeout(ask)\n  return (\n    <section className=\"ml-bz-ai\"",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -586,8 +586,8 @@
   "id": "BU16",
   "desc": "AI 永遠看現在那一步大運",
   "file": "src/mingli/bazi/BaziPage.tsx",
-  "find": "chart.luck[sel]} year",
-  "replace": "chart.luck[current]} year",
+  "find": "undefined : chart.luck[sel]} current",
+  "replace": "undefined : chart.luck[start]} current",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -604,8 +604,8 @@
   "id": "BU18",
   "desc": "把生日放進問題送出去",
   "file": "src/mingli/bazi/BaziAi.tsx",
-  "find": "kind: 'bazi', question, facts, tone, context: clean } : null",
-  "replace": "kind: 'bazi', question: question + location.hash, facts, tone, context: clean } : null",
+  "find": "ai.ask({ kind: 'bazi', question, facts",
+  "replace": "ai.ask({ kind: 'bazi', question: question + location.hash, facts",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
  },
@@ -708,6 +708,176 @@
   "find": "AI_SLOW_MS = 20_000",
   "replace": "AI_SLOW_MS = 200_000",
   "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK1",
+  "desc": "刪除生日沒有清掉八字解讀",
+  "file": "src/mingli/storage/birth.ts",
+  "find": "  await clearReadings()\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK2",
+  "desc": "刪除生日後，晚到的回答又寫回來",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "  if (since !== wipes) return false\n",
+  "replace": "",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK3",
+  "desc": "近況空白時找到最舊的那次",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "all[b].at - all[a].at",
+  "replace": "all[a].at - all[b].at",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK4",
+  "desc": "近況原文寫進 key",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "baseKey(o) + hash(o.context ?? '')",
+  "replace": "baseKey(o) + (o.context ?? '')",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK5",
+  "desc": "重新解讀失敗時把舊的弄丟（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "else setIssue({ key: k, what: o })",
+  "replace": "else { setIssue({ key: k, what: o }); setAll({}) }",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK6",
+  "desc": "解讀沒存進裝置（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "(await saveReading(key, saved, since)) ?",
+  "replace": "true ?",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK7",
+  "desc": "等的時候切走再回來，看不到還在等（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "() => [...resumed.keys()]",
+  "replace": "[]",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK8",
+  "desc": "追問中斷後永遠停在解讀中（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "if (ctrlRef.current === ctrl) setView(",
+  "replace": "if (false) setView(",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK9",
+  "desc": "八字清除對話不等存好（Playwright）",
+  "file": "src/mingli/ui/useFollowup.ts",
+  "find": "await onChange?.([])",
+  "replace": "void onChange?.([])",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK10",
+  "desc": "紫微清除對話不等刪完（Playwright）",
+  "file": "src/mingli/ziwei/ui/useZiweiFollowup.ts",
+  "find": "await clearThread(key)",
+  "replace": "void clearThread(key)",
+  "test": "e2e/mingli/followup.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK11",
+  "desc": "還沒選性別就出現八字表（Playwright）",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "preview && canSave ? buildBazi({ date, gender,",
+  "replace": "preview && date && timeOk ? buildBazi({ date, gender: gender ?? '女',",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK12",
+  "desc": "紫微、星盤的填生日也出現八字表（Playwright）",
+  "file": "src/mingli/ui/BirthPage.tsx",
+  "find": "preview={preview}",
+  "replace": "preview",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK13",
+  "desc": "大運走完的人被當成還沒起運（Playwright）",
+  "file": "src/mingli/bazi/BaziPage.tsx",
+  "find": "return now < chart.luck[0].year ?",
+  "replace": "return true ?",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK14",
+  "desc": "點別步大運，今年跟著算錯",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": "yearFlow(p, current, year)",
+  "replace": "yearFlow(p, luck, year)",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK15",
+  "desc": "年柱、時柱的十神也送出去",
+  "file": "src/mingli/bazi/aiFacts.ts",
+  "find": ".filter((x) => x.key === '月' || x.key === '日')",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK16",
+  "desc": "把握低還送肯定的強弱卡",
+  "file": "functions/gemini-proxy/cards.js",
+  "find": "strength: unsure ? [] : of(",
+  "replace": "strength: of(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK17",
+  "desc": "「日主強弱」被當成說身強",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "|弱(?!點)|強(?![項調化])",
+  "replace": "",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK18",
+  "desc": "被截斷後重寫沒有少想一點",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "          effort = 'low';\n",
+  "replace": "",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "BK19",
+  "desc": "被截斷後沒要求寫短",
+  "file": "functions/gemini-proxy/handler.js",
+  "find": "          user += SHORTER_NOTE;\n",
+  "replace": "",
+  "test": "functions/gemini-proxy/handler.test.js"
+ },
+ {
+  "id": "BK20",
+  "desc": "換大運沿用別步的解讀（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "const { birth } = of",
+  "replace": "of = { ...of, luck: '' }\n  const { birth } = of",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  }
 ]

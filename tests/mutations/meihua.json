@@ -7,6 +7,6 @@
   { "id": "M6", "desc": "動爻 3 爻誤判為上卦動", "file": "src/mingli/meihua/engine.ts", "find": "const yongIsLower = moving <= 3", "replace": "const yongIsLower = moving < 3", "test": "src/mingli/meihua" },
   { "id": "M7", "desc": "閏月不取絕對值", "file": "src/mingli/meihua/engine.ts", "find": "month: Math.abs(rawMonth),", "replace": "month: rawMonth,", "test": "src/mingli/meihua" },
   { "id": "M8", "desc": "體剋用誤標成用剋體", "file": "src/mingli/meihua/engine.ts", "find": "return '體剋用'", "replace": "return '用剋體'", "test": "src/mingli/meihua" },
-  { "id": "M9", "desc": "體生用的吉凶改成吉", "file": "src/mingli/meihua/engine.ts", "find": "體生用: { tone: '平', level: '小凶' }", "replace": "體生用: { tone: '吉', level: '小凶' }", "test": "src/mingli/meihua" },
+  { "id": "M9", "desc": "體生用的吉凶改成吉", "file": "src/mingli/meihua/engine.ts", "find": "體生用: '耗', 用剋體: '凶'", "replace": "體生用: '吉', 用剋體: '凶'", "test": "src/mingli/meihua" },
   { "id": "M10", "desc": "23 點的時支誤成亥", "file": "src/mingli/meihua/engine.ts", "find": "hour >= 23 ? 1 :", "replace": "hour >= 23 ? 12 :", "test": "src/mingli/meihua" }
 ]
