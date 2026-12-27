@@ -430,7 +430,8 @@ for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]]) {
     await ask(page, '那明年呢，感情那段再講細一點')
     await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
     await page.getByTestId('ml-followup-input').fill('下一個問題')
-    await page.getByTestId('ml-followup-input').scrollIntoViewIfNeeded()
+    // 固定捲到追問區的底：停在它剛從畫面下緣露出來的地方時，輸入列本來就還沒完全進畫面，量了會偶爾失敗
+    await page.locator('.ml-followup').evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
     for (const id of ['ml-followup-input', 'ml-followup-send', 'ml-followup-clear']) {
       const box = await page.getByTestId(id).boundingBox()
       expect(box!.height, `${width} ${id} 高`).toBeGreaterThanOrEqual(44)
