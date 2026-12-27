@@ -1,5 +1,5 @@
 import type { Page } from 'playwright/test'
-import { BASE, SIZES, checkContrast, checkLayout, expect, pickDate, prepare, test } from './checks'
+import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, prepare, test } from './checks'
 
 // 四柱八字：命盤表、大運流年、生辰三種盤共用一份（虛構生辰）
 test.use({ viewport: { width: 390, height: 844 } })
@@ -141,11 +141,9 @@ test('從首頁進八字：填生辰 → 出盤 → 重整還在 → 清除', as
   await page.goto(BASE)
   await page.getByTestId('ml-go-bazi').click()
   await expect(page.getByTestId('ml-bazi')).toHaveAttribute('data-phase', 'form')
-  await expect(page.getByTestId('ml-bz-make')).toBeDisabled()
-  await pickDate(page, '1990-05-15', 'ml-bz-date')
-  await page.getByTestId('ml-bz-time').fill('08:30')
-  await page.getByTestId('ml-bz-gender-女').click()
-  await page.getByTestId('ml-bz-make').click()
+  await expect(page.getByTestId('ml-make-chart')).toBeDisabled()
+  await fillBirth(page, { date: '1990-05-15', clock: '08:30', gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
   await page.reload()
   await expect(page.getByTestId('ml-bazi')).toHaveAttribute('data-phase', 'chart')
@@ -172,21 +170,16 @@ test('只知道時辰、不知道時辰、離交界太近：都排得出來並�
   await expect(page.getByTestId('ml-bz-warn')).toContainText('離 9 點換時辰只差 5 分鐘')
 })
 
-test('填一次生日，三種盤都排得出來：八字 → 紫微直接出盤 → 星盤只問出生地', async ({ page }) => {
+test('填一次生日，三種盤都排得出來：八字 → 紫微直接出盤 → 星盤直接出盤', async ({ page }) => {
   await visit(page, '#/bazi')
-  await pickDate(page, '1990-05-15', 'ml-bz-date')
-  await page.getByTestId('ml-bz-time').fill('08:30')
-  await page.getByTestId('ml-bz-gender-女').click()
-  await page.getByTestId('ml-bz-make').click()
+  await fillBirth(page, { date: '1990-05-15', clock: '08:30', gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-bz-table')).toBeVisible()
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
   await visit(page, '#/me?v=astro')
-  await expect(page.getByTestId('ml-prefill-note')).toContainText('1990 年 5 月 15 日・08:30')
-  await expect(page.getByTestId('ml-astro-date')).toHaveCount(0)
-  await expect(page.getByTestId('ml-astro-time')).toHaveCount(0)
-  await page.getByTestId('ml-astro-make').click()
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
+  await expect(page.getByTestId('ml-who')).toContainText('1990 年 5 月 15 日 08:30')
   // 再回八字、紫微，還是同一份
   await visit(page, '#/bazi')
   await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
@@ -204,8 +197,9 @@ test('舊版只存過紫微（ml-birth）：紫微、八字直接出盤，舊資
   await expect(page.getByTestId('ml-bz-table')).toBeVisible()
   expect(await row(page, 'branch')).toEqual(['午', '巳', '辰', '辰'])
   await visit(page, '#/me?v=astro')
-  await expect(page.getByTestId('ml-prefill-note')).toContainText('1990 年 5 月 15 日')
-  await expect(page.getByTestId('ml-astro-time')).toBeVisible()
+  await expect(page.getByTestId('ml-prefill-note')).toContainText('幾點幾分')
+  await expect(page.getByTestId('ml-birth-form')).toHaveAttribute('data-date', '1990-05-15')
+  await expect(page.getByTestId('ml-time-4')).toHaveAttribute('aria-pressed', 'true')
   expect(await readKey(page, 'ml-birth')).toEqual(old)
 })
 
@@ -215,11 +209,11 @@ test('舊版只存過星盤（ml-natal）：星盤直接出盤，八字、紫微
   await visit(page, '#/me?v=astro')
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
   await visit(page, '#/bazi')
-  await expect(page.getByTestId('ml-prefill-note')).toContainText('1990 年 5 月 15 日・08:30')
-  await expect(page.getByTestId('ml-bz-date')).toHaveCount(0)
-  await expect(page.getByTestId('ml-bz-time')).toHaveCount(0)
-  await page.getByTestId('ml-bz-gender-女').click()
-  await page.getByTestId('ml-bz-make').click()
+  await expect(page.getByTestId('ml-prefill-note')).toContainText('再選性別')
+  await expect(page.getByTestId('ml-birth-form')).toHaveAttribute('data-date', '1990-05-15')
+  await expect(page.getByTestId('ml-birth-clock')).toHaveValue('08:30')
+  await page.getByTestId('ml-gender-女').click()
+  await page.getByTestId('ml-make-chart').click()
   await expect(page.getByTestId('ml-bz-who')).toContainText('女，國曆 1990 年 5 月 15 日 08:30（辰時）')
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
@@ -237,9 +231,10 @@ test('舊版兩邊生日不一樣：請使用者選一份，另一份留著可�
   await page.getByTestId('ml-birth-pick').first().click()
   await expect(page.getByTestId('ml-bz-who')).toContainText('1990 年 5 月 15 日')
   await page.getByTestId('ml-birth-swap').click()
-  await expect(page.getByTestId('ml-prefill-note')).toContainText('1975 年 7 月 1 日・14:20')
+  await expect(page.getByTestId('ml-birth-form')).toHaveAttribute('data-date', '1975-07-01')
+  await expect(page.getByTestId('ml-birth-clock')).toHaveValue('14:20')
   await visit(page, '#/me?v=astro')
-  await expect(page.getByTestId('ml-astro-who')).toContainText('1975 年 7 月 1 日')
+  await expect(page.getByTestId('ml-who')).toContainText('1975 年 7 月 1 日')
 })
 
 test('排盤與存檔全程沒有任何請求帶出生日、時間', async ({ page }) => {
@@ -247,13 +242,10 @@ test('排盤與存檔全程沒有任何請求帶出生日、時間', async ({ pa
   page.on('request', (r) => seen.push(decodeURIComponent(`${r.url()}\n${JSON.stringify(r.headers())}\n${r.postData() ?? ''}`)))
   page.on('websocket', (ws) => ws.on('framesent', (f) => seen.push(String(f.payload))))
   await visit(page, '#/bazi')
-  await pickDate(page, '1990-05-15', 'ml-bz-date')
-  await page.getByTestId('ml-bz-time').fill('08:37')
-  await page.getByTestId('ml-bz-gender-女').click()
-  await page.getByTestId('ml-bz-make').click()
+  await fillBirth(page, { date: '1990-05-15', clock: '08:37', gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
   await page.getByTestId('ml-bz-step').nth(5).click()
   await visit(page, '#/me?v=astro')
-  await page.getByTestId('ml-astro-make').click()
   await expect(page.getByTestId('ml-astro')).toHaveAttribute('data-phase', 'chart')
   await visit(page, '#/ziwei')
   await expect(page.getByTestId('ml-chart')).toBeVisible()
@@ -269,18 +261,18 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height })
     const check = async (what: string) => {
       expect(await checkLayout(page), what).toEqual([])
-      expect(await checkContrast(page, '.ml-bazi'), what).toEqual([])
-      const small = await page.locator('.ml-bazi *').evaluateAll((els) => els
+      expect(await checkContrast(page, '[data-testid="ml-bazi"]'), what).toEqual([])
+      const small = await page.locator('[data-testid="ml-bazi"] *').evaluateAll((els) => els
         .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15)
         .map((e) => `${e.textContent} ${getComputedStyle(e).fontSize}`))
       expect(small, what).toEqual([])
       // 標題離上方選單有留白，不貼著
-      const gap = await page.evaluate(() => document.querySelector('.ml-bazi .ml-z-sub')!.getBoundingClientRect().top - document.querySelector('.ml-header')!.getBoundingClientRect().bottom)
-      expect(gap, what).toBeGreaterThanOrEqual(24)
+      const gap = await page.evaluate(() => document.querySelector('.ml-bazi .ml-bh-who, .ml-bi h1')!.getBoundingClientRect().top - document.querySelector('.ml-header')!.getBoundingClientRect().bottom)
+      expect(gap, what).toBeGreaterThanOrEqual(what.startsWith('表單') ? 12 : 24) // 填生日頁照稿比較靠上
     }
     await visit(page, '#/bazi')
     for (const m of ['clock', 'hour', 'unknown']) {
-      await page.getByTestId(`ml-bz-mode-${m}`).click()
+      await page.getByTestId(`ml-birth-mode-${m}`).click()
       await check(`表單 ${m}`)
     }
     await visit(page, SAMPLE.slice(BASE.length))

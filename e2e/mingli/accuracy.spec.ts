@@ -1,7 +1,7 @@
 import type { Page } from 'playwright/test'
 import { BASE, SIZES, checkLayout, expect, prepare, test } from './checks'
 
-// 準度：AI 預測到期後首頁提醒、準度頁回填中／沒中／說不準、命中率滿 10 筆才顯示
+// 準度：AI 預測到期後首頁提醒、準度頁回填中／沒中／看不出來、命中率滿 10 筆才顯示
 test.use({ viewport: { width: 390, height: 844 } })
 
 // 台灣 2026-11-27 中午
@@ -56,8 +56,10 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(NOW)
 })
 
-test('沒有紀錄：準度頁說明怎麼開始，首頁不出提醒', async ({ page }) => {
+test('沒有紀錄：說明怎麼開始；只有範例解讀時說明為什麼不能對答案；首頁不出提醒', async ({ page }) => {
   await page.goto(`${BASE}#/accuracy`)
+  await expect(page.getByTestId('ml-rec-empty')).toContainText('問一件事，這裡就會幫你記下來')
+  await seed(page, [rec({ reading: null })], '#/accuracy')
   await expect(page.getByTestId('ml-acc-empty')).toBeVisible()
   await expect(page.getByTestId('ml-acc-empty')).toContainText('範例解讀')
   await page.goto(`${BASE}#/`)
@@ -104,12 +106,13 @@ test('回填後紀錄更新：重新整理還在、提醒少一個、紀錄頁�
   await expect(page.getByTestId('ml-home-due')).toHaveCount(0)
   await page.goto(`${BASE}#/records`)
   await expect(page.getByTestId('ml-rec-prediction')).toHaveCount(2)
-  await page.getByTestId('ml-rec').first().locator('.ml-rec-sum').click()
+  await page.getByTestId('ml-rc-tab-asked').click()
+  await page.getByTestId('ml-rec').first().locator('summary').click()
   await expect(page.getByTestId('ml-rec').first().getByTestId('ml-rec-prediction')).toBeVisible()
 })
 
-test('命中率：中＋沒中不到 10 筆不給百分比；滿 10 筆跟手算一致，說不準不算', async ({ page }) => {
-  // 梅花 6 中 3 沒中 2 說不準（9 筆，不給）；塔羅問感情 7 中 3 沒中（10 筆，70%）
+test('命中率：中＋沒中不到 10 筆不給百分比；滿 10 筆跟手算一致，看不出來不算', async ({ page }) => {
+  // 梅花 6 中 3 沒中 2 看不出來（9 筆，不給）；塔羅問感情 7 中 3 沒中（10 筆，70%）
   const list = [
     ...Array.from({ length: 6 }, () => answered('hit')),
     ...Array.from({ length: 3 }, () => answered('miss')),
@@ -120,12 +123,12 @@ test('命中率：中＋沒中不到 10 筆不給百分比；滿 10 筆跟手算
   await seed(page, list, '#/accuracy')
   // 全部：13 中 6 沒中 → 68%
   await expect(page.getByTestId('ml-acc-total')).toContainText('68%')
-  await expect(page.getByTestId('ml-acc-total')).toContainText('中 13・沒中 6・說不準 2')
+  await expect(page.getByTestId('ml-acc-total')).toContainText('中 13，沒中 6，看不出來 2')
   const kindRow = (name: string) => page.getByTestId('ml-acc-bykind').locator(`[data-name="${name}"]`)
   await expect(kindRow('梅花')).toHaveAttribute('data-rate', '')
   await expect(kindRow('梅花')).toContainText('還差 1 筆')
   await expect(kindRow('塔羅')).toHaveAttribute('data-rate', '70')
-  await expect(kindRow('合併')).toContainText('還沒有')
+  await expect(kindRow('兩種合看')).toContainText('還沒有')
   const topicRow = (name: string) => page.getByTestId('ml-acc-bytopic').locator(`[data-name="${name}"]`)
   await expect(topicRow('感情')).toHaveAttribute('data-rate', '70')
   await expect(topicRow('工作')).toContainText('還差 1 筆')
@@ -149,3 +152,35 @@ for (const size of SIZES) {
     expect(await checkLayout(page)).toEqual([])
   })
 }
+
+test('舊網址 #/accuracy 開在「對答案」；手機兩個分頁、三種篩選都切得動', async ({ page }) => {
+  await seed(page, [rec({ due: '2026-11-27' }), rec({ kind: 'tarot', reading: null }), rec({ kind: 'combo', reading: null })], '#/accuracy')
+  await expect(page.getByTestId('ml-rc-tab-due')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('ml-accuracy')).toBeVisible()
+  await expect(page.getByTestId('ml-rec-list')).toBeHidden()
+  await page.getByTestId('ml-rc-tab-asked').click()
+  await expect(page.getByTestId('ml-accuracy')).toBeHidden()
+  await expect(page.getByTestId('ml-rec')).toHaveCount(3)
+  for (const k of ['meihua', 'tarot', 'combo']) {
+    await page.getByTestId(`ml-rc-kind-${k}`).click()
+    await expect(page.getByTestId('ml-rec')).toHaveCount(1)
+    await expect(page.getByTestId('ml-rec')).toHaveAttribute('data-kind', k)
+  }
+  await page.getByTestId('ml-rc-kind-all').click()
+  await expect(page.getByTestId('ml-rec')).toHaveCount(3)
+  // 到期那筆展開後也能直接對答案；儲存的值還是 unsure
+  await page.getByTestId('ml-rc-kind-meihua').click()
+  await page.getByTestId('ml-rec').locator('summary').click()
+  await page.getByTestId('ml-rec-unsure').click()
+  await expect(page.getByTestId('ml-rec-state')).toHaveText('看不出來')
+  expect((await readStored(page)).filter((r) => r.outcome).map((r) => (r.outcome as { result: string }).result)).toEqual(['unsure'])
+})
+
+test('電腦版：沒有到期的預測時，右上放還沒到期的', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await seed(page, [rec({ due: '2026-12-30', claim: '年底前有面試' })], '#/records')
+  const top = page.getByTestId('ml-accuracy')
+  await expect(top.getByTestId('ml-acc-pending')).toHaveCount(1)
+  await expect(top).toContainText('年底前有面試')
+  await expect(page.getByTestId('ml-acc-pending')).toHaveCount(1) // 同一筆不重複列
+})

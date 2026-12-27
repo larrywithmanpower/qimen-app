@@ -80,10 +80,10 @@ test('同一天重新整理、重開都是同一張；打開頁面不送任何 A
 test('台灣 00:00 換日：日期跟著換，30 天裡不會天天同一張', async ({ page }) => {
   await page.clock.setFixedTime(MIDNIGHT - 1000)
   await page.goto(`${BASE}#/daily`)
-  await expect(page.getByTestId('ml-daily')).toContainText('11/26')
+  await expect(page.getByTestId('ml-daily')).toContainText('11 月 26 日')
   await page.clock.setFixedTime(MIDNIGHT)
   await page.reload()
-  await expect(page.getByTestId('ml-daily')).toContainText('11/27')
+  await expect(page.getByTestId('ml-daily')).toContainText('11 月 27 日')
   const seen = new Set<string>()
   for (let d = 0; d < 30; d++) {
     await page.clock.setFixedTime(MIDNIGHT + d * 86400_000 + 60_000)

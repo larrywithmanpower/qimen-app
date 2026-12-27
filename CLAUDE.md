@@ -24,17 +24,21 @@ npm run deploy       # 確認 HEAD 已推到 main 且 GitHub Actions 全套測�
 
 ## 架構
 
-- 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`：`/` 首頁、`/tarot`、`/meihua`、`/ziwei`、`/bazi`、`/records`、`/accuracy`、`/me`。
+- 路由：`src/mingli/ui/route.ts` 的 hash 路由，頁面在 `MingliApp.tsx`。主選單四格：今天 `/`、問一件事 `/ask`、命盤 `/me`、紀錄 `/records`。其他頁：`/tarot`、`/meihua`、`/daily`、`/combo`（問事）、`/birth` 填生日、`/bazi`、`/ziwei`、`/astro`（命盤，頁內切換是 `ui/ChartTabs.tsx`）、`/horoscope`、`/privacy`、`/terms`；`/accuracy` 是紀錄頁的「對答案」。沒填過生日時命盤頁直接顯示填生日。
+- 新介面共用樣式在 `ui/v3.css`（頁面最外層加 `ml-v`），首頁沿用自己的 `home.css`。頁面大圖的檔名集中在 `ui/images.ts`，換圖改那裡。版面寬度：手機、平板直放（820，左右留白 48、選單在上方）、1100 以上照電腦版。首頁以外最小字 15px、可點處 44px，`e2e/mingli/ui-v3.spec.ts` 四種寬度都量。
 - 排盤引擎都是純函式：`tarot/engine.ts`（同一牌序編號洗出同一副牌）、`meihua/engine.ts`、`ziwei/engine.ts`（包 iztro，流派設定寫死）。
-- 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
+- 八字：`bazi/engine.ts`（lunar-javascript，流派常數寫在檔頭：換年立春、換月以節比到分鐘、23:00 換日 `setSect(1)`、起運分鐘折算、歲數虛歲；不做真太陽時、夏令時間，節氣時刻是台灣時間）。畫面 `bazi/BaziPage.tsx`（新介面，文昌、月老的大圖在 `ui/images.ts`）。測試網址 `#/bazi?d=1990-05-15&t=08:30&g=女`（t 也可填 0～12 時辰或 unknown，不寫儲存）。答案檔 `tests/oracle/bazi_answers.json` 由 `bazi_oracle.py`（sxtwl＋ephem，不用 lunar-javascript）產生。
 - 八字判斷（全部純函式、不叫 AI）：`bazi/judge.ts`（強弱、格局、喜忌、調候、把握度，每個理由帶規則編號 S／P／Y／T）、`bazi/flow.ts`（大運流年對喜忌的影響，L 開頭）、`bazi/tiaohou.ts`（調候表 120 格，測試鎖內容）、`bazi/plain.ts`＋`bazi/words.ts`（組成白話）。說話的分寸：強弱把握低一律寫「兩種看法」，喜忌一律標「參考」，成敗與運勢用溫和的說法（沒拿古籍命例驗過）。預期輸出 `bazi/__tests__/bazi.expected.json` 是我們自己的試算程式產的、不是古籍答案，不可為了讓測試過而改；其中 7 張跟規則文字不一致，以規則為準，列在 `judge.test.ts`。
-- 生辰：八字、紫微、本命星盤共用 `storage/birth.ts` 的一份（IndexedDB key `ml-person`）；欄位 null＝還沒問過、`'unknown'`＝使用者不知道，頁面只問缺的欄位（`ui/BirthKit.tsx`）。舊版 `ml-birth`、`ml-natal` 讀得到就合併、原樣保留；兩份生日不同時請使用者選，另一份留著可換回。「清除」三個 key 一起刪。
-- 問題：首頁輸入後存在 `ui/session.ts`；塔羅、梅花頁可用 `ui/QuestionBar.tsx` 在抽牌／起卦前修改。沒有問題不能開始，範例問題只當 placeholder。紫微問題可空。
+- 生辰：八字、紫微、本命星盤共用 `storage/birth.ts` 的一份（IndexedDB key `ml-person`）；欄位 null＝還沒問過、`'unknown'`＝使用者不知道，填生日頁 `ui/BirthPage.tsx`（邊填邊排四柱；國曆／農曆切換用 `ui/lunarDate.ts`，存檔一律國曆，答案檔 `tests/oracle/lunar_answers.json` 由 `lunar_oracle.py` 產生，不用 lunar-javascript），各命盤頁用 `storage/useBirth.ts` 讀。舊版 `ml-birth`、`ml-natal` 讀得到就合併、原樣保留；兩份生日不同時請使用者選，另一份留著可換回。「清除」三個 key 一起刪。
+- 問題：首頁輸入後存在 `ui/session.ts`；也可在 `/ask`（塔羅、梅花共同入口）輸入；塔羅、梅花頁可用 `ui/QuestionBar.tsx` 在抽牌／起卦前修改。沒有問題不能開始，範例問題只當 placeholder。紫微問題可空。
+- 不叫 AI 的白話：紫微 `ziwei/ui/plain.ts`（一句話、工作、感情、這十年、今年…，每段附依據，測試用 `chartProblems` 核對 30 張盤）、梅花 `meihua/plain.ts`（64 卦、體用不寫「剋」、爻辭白話取自知識卡）、星盤 `astro/short.ts`。
+- 塔羅、梅花結果頁共用 `ui/ResultParts.tsx`；紀錄頁 `ui/RecordsPage.tsx` 含對答案，畫面寫「看不出來」、存的值仍是 `unsure`。
 - 樣式：色碼只准寫在 `styles/tokens.css`，class 一律 `ml-` 開頭（`__tests__/static.test.ts` 會檢查）。
 
 ## AI 解讀
 
 - 前端 `src/mingli/ai.ts`：組盤面事實（不含生日、姓名）→ POST 到 `VITE_GEMINI_PROXY_URL` → 收回後再驗一次（tone 一致、每段 basis 非空、牌名／卦名／星名都在盤上）。沒設網址、逾時 30 秒、非 200 或檢查沒過，一律退回程式範本並維持「範例解讀」那行。
+- `advice`（可以這樣做，選填）：解讀多一句馬上能做的小事，前後端跟其他文字一起檢查；沒有這欄（後端還沒更新）前端整列不顯示。
 - 塔羅、梅花看解讀時自動呼叫；紫微按「AI 解讀這張盤」才呼叫。
 - 後端 `functions/gemini-proxy/`（資料夾與函式名 `geminiProxy` 線上已部署，不要改名）：用 `@anthropic-ai/sdk` 呼叫 `claude-sonnet-5-5`（模型寫死），用 `output_config` 指定 JSON schema 結構化輸出（Sonnet 5.5 不支援 tool_choice 強制指定工具）；Origin 白名單（沒帶 Origin 也 403）、`AI_ENABLED` 緊急開關、`DAILY_LIMIT`（程式預設 200，正式設 60）每日上限（Firestore `usage/{台灣日期}`）。環境變數見 `functions/gemini-proxy/.env.example`；`ANTHROPIC_API_KEY` 正式由 Secret Manager 掛載，不寫進程式。日誌不記錄 question 與 facts。
 - 成本紀錄：每次請求（含重叫、失敗）寫 Firestore `ai_calls` 與 `ai_cost_daily/{台灣日期}`，只存 token 數、項目、狀態，不存問題與盤面；寫入失敗不影響使用者。`firestore.rules` 全拒絕前端讀寫，只有後端（服務帳號）能碰。報表：`npm run ai-cost -- --month 2026-10`（需 gcloud 登入；單價在 `scripts/ai-cost-lib.mjs`，換模型或官方調價要更新）。

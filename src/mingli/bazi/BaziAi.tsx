@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { AI_LIMIT_TEXT, clipContext, proxyUrl } from '../ai'
 import ContextField from '../ui/ContextField'
-import { AiHelpLine, AiLoading, AiRefusalView } from '../ui/AiReadingView'
+import { AiHelpLine, AiLoading, AiReadingView, AiRefusalView } from '../ui/AiReadingView'
 import { session, updateSession } from '../ui/session'
 import { useAiReading } from '../ui/useAiReading'
 import { useFollowup } from '../ui/useFollowup'
@@ -35,22 +35,24 @@ export default function BaziAi({ chart, plain, luck, year }: { chart: BaziChart;
   }
   return (
     <section className="ml-bz-ai" aria-label="AI 解讀" data-testid="ml-bz-ai">
-      <h2 className="ml-bz-h">想看得更細</h2>
+      <h2 className="ml-v-h2 ml-bz-h">想看得更細</h2>
       <p className="ml-bz-note">選一個主題，AI 會照上面算好的結果寫給你看。生日和時間不會送出去。</p>
-      <div className="ml-bz-topics" role="group" aria-label="主題">
+      <div className="ml-v-sg ml-bz-topics" role="group" aria-label="主題">
         {TOPICS.map((t) => (
-          <button key={t} type="button" className="ml-pill" data-testid={`ml-bz-topic-${t}`} aria-pressed={t === topic} disabled={ai.status === 'loading'} onClick={() => setTopic(t)}>
-            <span className="ml-pill-name">{t}</span>
-          </button>
+          <button key={t} type="button" data-testid={`ml-bz-topic-${t}`} aria-pressed={t === topic} disabled={ai.status === 'loading'} onClick={() => setTopic(t)}>{t}</button>
         ))}
       </div>
       <ContextField value={context} canEdit={ai.status !== 'loading'} onChange={(v) => { setContext(v); updateSession({ context: v }) }} />
       {ai.status === 'loading' && <AiLoading />}
       {ai.status === 'ok' && (
-        <FollowupPanel
-          entries={followup.entries} status={followup.status} refusal={followup.refusal} canAsk questionInHeader
-          suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear}
-        />
+        <>
+          <AiReadingView reading={ai.reading} />
+          {/* 跟塔羅、梅花一樣接在解讀下面，不黏在畫面底部 */}
+          <FollowupPanel
+            entries={followup.entries} status={followup.status} refusal={followup.refusal} canAsk inline
+            suggestions={SUGGESTIONS} onSend={followup.send} onClear={followup.clear}
+          />
+        </>
       )}
       {ai.status === 'refused' && <AiRefusalView refusal={ai.refusal} />}
       {ai.status === 'fail' && (
@@ -60,9 +62,7 @@ export default function BaziAi({ chart, plain, luck, year }: { chart: BaziChart;
         </>
       )}
       {(ai.status === 'idle' || ai.status === 'fail') && (
-        <div className="ml-zactions ml-zactions-start">
-          <button type="button" className="ml-zcta" data-testid="ml-bz-ai-go" onClick={ask}>AI 解讀我的{topic}</button>
-        </div>
+        <button type="button" className="ml-v-btn" data-testid="ml-bz-ai-go" onClick={ask}>AI 解讀我的{topic}</button>
       )}
     </section>
   )

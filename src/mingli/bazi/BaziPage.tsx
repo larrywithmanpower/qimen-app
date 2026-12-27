@@ -1,22 +1,21 @@
 // 四柱八字：開頭一句結論 → 命盤表 → 怎麼判斷 → 大運流年 → 工作 → 感情 → AI 解讀
 // 判斷與看得到的白話都用規則算（judge.ts、plain.ts），不叫 AI；只有按了最下面的按鈕才叫。生辰跟紫微、本命星盤共用一份
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { FormEvent, ReactNode, RefObject } from 'react'
-import '../ziwei/ui/ziwei.css'
+import type { ReactNode, RefObject } from 'react'
 import './bazi.css'
 import { prefersReduced, setRealm } from '../ui/fx'
-import DatePicker from '../ui/DatePicker'
-import { BirthCarried, BirthChooser, OtherBirths } from '../ui/BirthKit'
+import { BirthGate } from '../ui/BirthPage'
+import { OtherBirths } from '../ui/BirthKit'
+import ChartTabs from '../ui/ChartTabs'
+import { IMAGES } from '../ui/images'
 import { TIMES } from '../storage/times'
-import { choosePerson, clearPerson, isClock, loadPerson, mergePerson, updatePerson, type Person, type PersonStore } from '../storage/birth'
+import { isClock, mergePerson, type Person } from '../storage/birth'
+import { useBirth, type BirthState } from '../storage/useBirth'
 import type { Gender } from '../ziwei/engine'
 import { BRANCHES, ELEMENTS, STEMS, buildBazi, elementOf, flowYearAt, hiddenStems, tenGod, type BaziChart, type BaziInput, type FlowYear, type Pillar } from './engine'
 import { STRENGTH_NOTE, plainOf, stepText, yearText, type Plain } from './plain'
 import { GOD_WORDS, type Say } from './words'
 import BaziAi from './BaziAi'
-
-type Phase = 'loading' | 'choose' | 'form' | 'chart'
-type TimeMode = 'clock' | 'hour' | 'unknown'
 
 const todayIso = () => {
   const d = new Date()
@@ -84,12 +83,12 @@ function PillarTable({ chart }: { chart: BaziChart }) {
         </tbody>
       </table>
       <div className="ml-bz-marks">
-      <p className="ml-bz-note" data-testid="ml-bz-void">
-        空亡在{chart.voids.join('、')}，{hit.length ? `這張盤${hit.join('、')}碰到` : '這張盤沒有碰到'}。
-      </p>
-      <p className="ml-bz-note ml-bz-count" data-testid="ml-bz-elements">
-        五行顏色與數量{ELEMENTS.map((e) => <span key={e} data-wx={WX[e]}>{e}{chart.elements[e]}</span>)}
-      </p>
+        <p className="ml-bz-note" data-testid="ml-bz-void">
+          空亡在{chart.voids.join('、')}，{hit.length ? `這張盤${hit.join('、')}碰到` : '這張盤沒有碰到'}。
+        </p>
+        <p className="ml-bz-note ml-bz-count" data-testid="ml-bz-elements">
+          五行顏色與數量{ELEMENTS.map((e) => <span key={e} data-wx={WX[e]}>{e}{chart.elements[e]}</span>)}
+        </p>
       </div>
       <Terms chart={chart} />
     </div>
@@ -121,7 +120,7 @@ const Todo = ({ text }: { text: string }) => <p className="ml-bz-do"><b>可以�
 function Judge({ plain }: { plain: Plain }) {
   return (
     <section className="ml-bz-judge" aria-label="這張盤怎麼判斷" data-testid="ml-bz-judge">
-      <h2 className="ml-bz-h">這張盤怎麼判斷</h2>
+      <h2 className="ml-v-h2 ml-bz-h">這張盤怎麼判斷</h2>
       <table>
         <tbody>
           {plain.rows.map((r) => (
@@ -145,7 +144,7 @@ function Scene({ id, side, label, img, say }: { id: string; side: 'left' | 'righ
       <div className="ml-bz-pic" aria-hidden="true"><img src={img} alt="" loading="lazy" /></div>
       <div className="ml-bz-scene-t">
         <p className="ml-bz-h3">{label}</p>
-        <h2 className="ml-bz-h ml-bz-big"><Title lines={say.title} /></h2>
+        <h2 className="ml-v-h2 ml-bz-big"><Title lines={say.title} /></h2>
         <p className="ml-bz-body">{say.text}</p>
         <Todo text={say.todo} />
         <p className="ml-bz-ev"><b>依據</b>{say.basis}</p>
@@ -212,7 +211,7 @@ function Luck({ chart, plain, now, sel, setSel }: { chart: BaziChart; plain: Pla
   return (
     <section className="ml-bz-luck" aria-label="現在走什麼運" data-testid="ml-bz-luck">
       <div className="ml-bz-luck-head">
-        <h2 className="ml-bz-h">現在走什麼運</h2>
+        <h2 className="ml-v-h2 ml-bz-h">現在走什麼運</h2>
         <p className="ml-bz-note">{narrow ? '左右滑動' : '由右往左看'}，點一步大運看那十年。歲數是虛歲</p>
       </div>
       <div className="ml-bz-steps" data-n="9" role="group" aria-label="大運九步" ref={stepRow} data-testid="ml-bz-steps" data-ml-marquee>
@@ -249,155 +248,35 @@ function Luck({ chart, plain, now, sel, setSel }: { chart: BaziChart; plain: Pla
   )
 }
 
+// 還差哪一欄
+const lack = (p: Person) => `再選${[p.timeIndex === null && '出生時間', p.gender === null && '性別'].filter(Boolean).join('、')}就能排。`
+
 export default function BaziPage({ params }: { params: URLSearchParams }) {
-  const [phase, setPhase] = useState<Phase>('loading')
-  const [person, setPerson] = useState<Person | null>(null)
-  const [others, setOthers] = useState<Person[]>([])
-  // 紫微、星盤填過的生辰：有值時表單只問缺的欄位
-  const [carried, setCarried] = useState<Person | null>(null)
-  const [date, setDate] = useState('')
-  const [mode, setMode] = useState<TimeMode>('clock')
-  const [clock, setClock] = useState('')
-  const [hour, setHour] = useState<number | null>(null)
-  const [gender, setGender] = useState<Gender | null>(null)
-
-  const fill = (p: Person | null) => {
-    setDate(p?.date ?? '')
-    setClock(isClock(p?.clock) ? p!.clock! : '')
-    setHour(typeof p?.timeIndex === 'number' ? p.timeIndex : null)
-    setMode(!p || isClock(p.clock) || p.timeIndex === null ? 'clock' : p.timeIndex === 'unknown' ? 'unknown' : 'hour')
-    setGender(p?.gender ?? null)
-  }
-  const open = (s: PersonStore) => {
-    setOthers(s.others)
-    setPerson(s.current)
-    fill(s.current)
-    setCarried(ready(s.current) ? null : s.current)
-    setPhase(ready(s.current) ? 'chart' : 'form')
-  }
-
-  useEffect(() => {
-    setRealm('east')
-    let alive = true
-    const given = personFromParams(params)
-    if (given) open({ current: given, others: [], undecided: false })
-    else {
-      loadPerson().then((s) => {
-        if (!alive) return
-        if (s.undecided && s.current) {
-          setOthers([s.current, ...s.others])
-          setPhase('choose')
-        } else open(s)
-      })
-    }
-    return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
+  const [given] = useState(() => personFromParams(params))
+  const birth = useBirth(ready, given)
+  const { phase, person } = birth
+  useEffect(() => { setRealm('east') }, [])
   const chart = useMemo(() => (phase === 'chart' && ready(person) ? buildBazi(inputOf(person)) : null), [phase, person])
 
-  const askTime = !carried || carried.timeIndex === null
-  const askGender = !carried || carried.gender === null
-  const timeOk = !askTime || (mode === 'clock' ? isClock(clock) : mode === 'hour' ? hour !== null : true)
-  const canMake = validDate(date) && timeOk && gender !== null
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!canMake) return
-    // 只知道時辰＝幾點幾分不知道，星盤就不再問一次
-    const time: Partial<Person> = !askTime ? {}
-      : mode === 'clock' ? { clock } : mode === 'hour' ? { clock: 'unknown', timeIndex: hour } : { timeIndex: 'unknown' }
-    setPerson(await updatePerson({ date, gender, ...time }))
-    setCarried(null)
-    setPhase('chart')
-    window.scrollTo(0, 0)
-  }
-  const redo = () => { fill(person); setCarried(null); setPhase('form') }
-  const clear = async () => {
-    await clearPerson()
-    open({ current: null, others: [], undecided: false })
-  }
-  const pick = async (p: Person) => open(await choosePerson(p))
+  if (!chart || !person) return <section data-testid="ml-bazi" data-phase={phase}><BirthGate birth={birth} need={lack} /></section>
 
-  if (phase === 'loading') return <section className="ml-view ml-bazi" data-testid="ml-bazi" data-phase="loading" />
-  if (phase === 'choose') {
-    return <section className="ml-view ml-bazi" data-testid="ml-bazi" data-phase="choose"><BirthChooser people={others} onPick={pick} /></section>
-  }
-
-  const method = <p className="ml-bz-note" data-testid="ml-bz-method">以出生地時鐘時間排盤，節氣時刻用台灣時間。</p>
-  const privacy = <p className="ml-privacy" data-testid="ml-bz-privacy">生辰只存在這台裝置，不會上傳</p>
-
-  if (phase === 'form' || !chart || !person) {
-    return (
-      <section className="ml-view ml-bazi" data-testid="ml-bazi" data-phase="form">
-        <form className="ml-zform" data-testid="ml-bz-form" onSubmit={submit}>
-          <div className="ml-zhead">
-            <span className="ml-z-sub">四柱八字・生辰</span>
-            <h1 className="ml-z-title">你的生辰</h1>
-          </div>
-          {carried && <BirthCarried person={carried} need={`再選${[askTime && '出生時間', askGender && '性別'].filter(Boolean).join('、')}就能排。`} onEdit={() => setCarried(null)} />}
-          {!carried && <div className="ml-field">
-            <span className="ml-field-k">出生日期（西曆）</span>
-            <DatePicker testid="ml-bz-date" min="1900-01-01" max={todayIso()} value={date} onChange={setDate} />
-          </div>}
-          {askTime && <div className="ml-field" role="group" aria-label="出生時間">
-            <span className="ml-field-k">出生時間</span>
-            <div className="ml-bz-modes">
-              {([['clock', '知道幾點幾分'], ['hour', '只知道時辰'], ['unknown', '不知道']] as const).map(([m, label]) => (
-                <button key={m} type="button" className="ml-pill" data-testid={`ml-bz-mode-${m}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
-                  <span className="ml-pill-name">{label}</span>
-                </button>
-              ))}
-            </div>
-            {mode === 'clock' && <input type="time" aria-label="幾點幾分" data-testid="ml-bz-time" value={clock} onChange={(e) => setClock(e.target.value)} />}
-            {mode === 'hour' && (
-              <div className="ml-pills">
-                {TIMES.map(([name, range], i) => (
-                  <button key={name} type="button" className="ml-pill" data-testid={`ml-bz-hour-${i}`} aria-pressed={hour === i} onClick={() => setHour(i)}>
-                    <span className="ml-pill-name">{name}</span>
-                    <span className="ml-pill-range">{range}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {mode === 'unknown' && <p className="ml-bz-note">不知道時辰也能排，會少掉時柱，不會亂猜。</p>}
-          </div>}
-          {askGender && <div className="ml-field" role="group" aria-label="性別">
-            <span className="ml-field-k">性別（決定大運順行或逆行）</span>
-            <div className="ml-pills ml-pills-gender">
-              {(['男', '女'] as const).map((g) => (
-                <button key={g} type="button" className="ml-pill" data-testid={`ml-bz-gender-${g}`} aria-pressed={gender === g} onClick={() => setGender(g)}>
-                  <span className="ml-pill-name">{g}</span>
-                </button>
-              ))}
-            </div>
-          </div>}
-          {method}
-          {privacy}
-          <div className="ml-zactions">
-            <button type="submit" className="ml-zcta" data-testid="ml-bz-make" disabled={!canMake}>排八字</button>
-          </div>
-        </form>
-      </section>
-    )
-  }
-
-  return <ChartView key={whoText(person)} chart={chart} person={person} onRedo={redo} onClear={clear} foot={<>{method}{privacy}</>} others={<OtherBirths others={others} onPick={pick} />} />
+  return <ChartView key={whoText(person)} chart={chart} person={person} state={birth} />
 }
 
-function ChartView({ chart, person, onRedo, onClear, foot, others }: { chart: BaziChart; person: Person; onRedo: () => void; onClear: () => void; foot: ReactNode; others: ReactNode }) {
+function ChartView({ chart, person, state }: { chart: BaziChart; person: Person; state: BirthState }) {
   const now = flowYearAt(todayIso())
   const [plain] = useState(() => plainOf(chart)) // 換一個人整頁重建（key），不用重算
   // 還沒起運先看第一步
   const current = stepAt(chart, now)
   const [sel, setSel] = useState(Math.max(0, current))
   return (
-    <section className="ml-view ml-bazi" data-testid="ml-bazi" data-phase="chart">
+    <section className="ml-v ml-bazi" data-testid="ml-bazi" data-phase="chart">
       <div className="ml-bz-top">
         <div className="ml-bz-side">
-          <span className="ml-z-sub">四柱八字</span>
-          <p className="ml-bz-who" data-testid="ml-bz-who">{whoText(person)}<br />{chart.lunarText}，{chart.monthJie}後換{chart.pillars[1].branch}月</p>
-          <button type="button" className="ml-bz-redo" data-testid="ml-bz-redo" onClick={onRedo}>重新輸入生辰</button>
-          <h1 className="ml-bz-head" data-testid="ml-bz-head"><Title lines={plain.head.title} /></h1>
+          <ChartTabs now="bazi" />
+          <p className="ml-bh-who" data-testid="ml-bz-who">{whoText(person)}<br />{chart.lunarText}，{chart.monthJie}後換{chart.pillars[1].branch}月</p>
+          <button type="button" className="ml-v-ol ml-bh-edit" data-testid="ml-bz-redo" onClick={state.redo}>改生日</button>
+          <h1 className="ml-v-h1 ml-bz-head" data-testid="ml-bz-head"><Title lines={plain.head.title} /></h1>
           <p className="ml-bz-body">{plain.head.text}</p>
           <Todo text={plain.head.todo} />
           {chart.warnings.length > 0 && (
@@ -410,16 +289,15 @@ function ChartView({ chart, person, onRedo, onClear, foot, others }: { chart: Ba
       </div>
       <Judge plain={plain} />
       <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={setSel} />
-      <Scene id="work" side="left" label="文昌，適合做什麼工作" img="/mingli/east/wenchang.webp" say={plain.work} />
-      <Scene id="love" side="right" label="月老，感情與人際" img="/mingli/home/yuelao.webp" say={plain.love} />
+      <Scene id="work" side="left" label="文昌，適合做什麼工作" img={IMAGES.baziWork} say={plain.work} />
+      <Scene id="love" side="right" label="月老，感情與人際" img={IMAGES.baziLove} say={plain.love} />
       {/* 還沒起運、或選回別步大運：AI 看的是畫面上選中的那一步 */}
       <BaziAi chart={chart} plain={plain} luck={current < 0 && sel === 0 ? undefined : chart.luck[sel]} year={yearAt(chart, now)} />
       <div className="ml-bz-foot">
-        {foot}
-        <div className="ml-zactions ml-zactions-start">
-          <button type="button" className="ml-ghost" data-testid="ml-bz-clear" onClick={onClear}>清除這台裝置上的生辰</button>
-          {others}
-        </div>
+        <button type="button" className="ml-v-ol" data-testid="ml-bz-clear" onClick={() => { void state.clear() }}>刪除生日</button>
+        <OtherBirths others={state.others} onPick={state.pick} />
+        <p className="ml-bz-note" data-testid="ml-bz-method">以出生地時鐘時間排盤，節氣時刻用台灣時間。</p>
+        <p className="ml-bz-note" data-testid="ml-bz-privacy">生日只存在這台裝置，不會上傳。</p>
       </div>
     </section>
   )

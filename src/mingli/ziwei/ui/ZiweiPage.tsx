@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
-import './ziwei.css'
+import './zwPage.css'
 import { setRealm } from '../../ui/fx'
 import { AI_LIMIT_TEXT, clipContext, clipQuestion, proxyUrl, ziweiFacts } from '../../ai'
 import type { AiFocus } from '../../ai'
@@ -12,18 +12,24 @@ import { session, updateSession } from '../../ui/session'
 import { MAX_QUESTION_LEN } from '../../ui/QuestionBar'
 import ContextField from '../../ui/ContextField'
 import DatePicker from '../../ui/DatePicker'
-import { choosePerson, clearPerson, loadPerson, updatePerson, ziweiBirthOf } from '../../storage/birth'
-import { BirthCarried, BirthChooser, OtherBirths } from '../../ui/BirthKit'
+import Phrases from '../../ui/Phrases'
+import ChartTabs from '../../ui/ChartTabs'
+import { BirthGate } from '../../ui/BirthPage'
+import { BirthWho } from '../../ui/BirthHead'
+import { OtherBirths } from '../../ui/BirthKit'
+import { bgOf, IMAGES } from '../../ui/images'
+import { ziweiBirthOf } from '../../storage/birth'
+import type { Birth, Person } from '../../storage/birth'
+import { useBirth } from '../../storage/useBirth'
+import type { BirthState } from '../../storage/useBirth'
 import { TIMES } from '../../storage/times'
 import { clearThreadsOf, threadKey } from '../../storage/followup'
-import type { Birth, Person, PersonStore } from '../../storage/birth'
 import { buildChart, candidates, horoscope, sortMinorStars } from '../engine'
-import type { Gender, HoroscopeFacts, HoroscopeLayer, HoroscopeLayerKey, ZiweiFacts, ZiweiPalace, ZiweiStar } from '../engine'
+import type { Gender, HoroscopeFacts, HoroscopeLayer, ZiweiFacts, ZiweiPalace, ZiweiStar } from '../engine'
 import { BRANCHES, palaceByBranch, palaceReadout, periodReadout, periodWord } from './readout'
-import type { LayerChoice } from './readout'
-
-type Phase = 'loading' | 'choose' | 'form' | 'chart' | 'candidates'
-
+import type { LayerChoice, PalaceReadout } from './readout'
+import { plainDecade, plainPeriod, plainReading } from './plain'
+import type { PlainBlock, PlainPeriod } from './plain'
 
 // 宮格 4×4：外圈十二宮的地支位置 [列, 欄]
 const CELL: Record<string, [number, number]> = {
@@ -49,14 +55,15 @@ const validDate = (s: string) => {
 }
 
 // 網址帶參數（測試用）：?d=1990-07-05&t=4&g=男，t 可為 unknown
-function birthFromParams(params: URLSearchParams): Birth | null {
+function personFromParams(params: URLSearchParams): Person | null {
   const d = params.get('d')
   const t = params.get('t')
   const g = params.get('g')
   if (!d || !validDate(d) || (g !== '男' && g !== '女')) return null
-  if (t === 'unknown') return { solarDate: d, timeIndex: null, gender: g }
+  const make = (timeIndex: Person['timeIndex']): Person => ({ date: d, clock: null, timeIndex, gender: g, cityId: null })
+  if (t === 'unknown') return make('unknown')
   const n = t === null || t === '' ? NaN : Number(t)
-  return Number.isInteger(n) && n >= 0 && n <= 12 ? { solarDate: d, timeIndex: n, gender: g } : null
+  return Number.isInteger(n) && n >= 0 && n <= 12 ? make(n) : null
 }
 
 const soulStars = (f: ZiweiFacts) => {
@@ -64,18 +71,8 @@ const soulStars = (f: ZiweiFacts) => {
   return p && p.majorStars.length ? p.majorStars.map((s) => s.name).join('、') : '空宮'
 }
 
-function LockIcon() {
-  return (
-    <svg className="ml-lock" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5" />
-    </svg>
-  )
-}
-
-// 分層按鈕：白話名稱＋括號內原名（小限不放按鈕）
 const LAYER_CHOICES: LayerChoice[] = ['natal', 'decadal', 'yearly', 'monthly', 'daily']
 const LAYER_ORIG: Record<LayerChoice, string> = { natal: '本命', decadal: '大限', yearly: '流年', monthly: '流月', daily: '流日' }
-const LAYER_PREFIX: Record<HoroscopeLayerKey, string> = { decadal: '大', age: '小', yearly: '年', monthly: '月', daily: '日' }
 
 // 某宮的三方四正：對宮與左右三合
 const surroundOf = (branch: string): string[] => {
@@ -100,6 +97,8 @@ function useChartIntro() {
   return { mode, skip: () => setMode(null) }
 }
 
+const Mut = ({ m }: { m?: string }) => (m ? <span className="ml-zm" data-m={m}>{m}</span> : null)
+
 function Chart({ facts, gender, sel, onSel, layer, hs }: {
   facts: ZiweiFacts; gender: Gender; sel: string; onSel: (b: string) => void; layer: LayerChoice; hs: HoroscopeFacts | null
 }) {
@@ -108,6 +107,7 @@ function Chart({ facts, gender, sel, onSel, layer, hs }: {
   const around = sel ? surroundOf(sel) : []
   const intro = useChartIntro()
   const soulIdx = BRANCHES.indexOf(facts.palaces.find((x) => x.isSoul)!.branch as (typeof BRANCHES)[number])
+  const firstAge = Math.min(...facts.palaces.map((p) => p.decadalRange[0]))
   return (
     <div
       className="ml-chart" data-testid="ml-chart" data-layer={layer} data-intro={intro.mode ?? undefined}
@@ -119,7 +119,6 @@ function Chart({ facts, gender, sel, onSel, layer, hs }: {
         const order = (soulIdx - BRANCHES.indexOf(branch as (typeof BRANCHES)[number]) + 12) % 12
         const [row, col] = CELL[branch]
         const lmuts = L ? L.mutagens.filter((m) => m.branch === branch) : []
-        const lstars = L ? L.stars[branch] ?? [] : []
         return (
           <button
             key={branch}
@@ -138,62 +137,40 @@ function Chart({ facts, gender, sel, onSel, layer, hs }: {
             style={{ gridRow: row, gridColumn: col, '--i': order } as CSSProperties}
             onClick={() => onSel(branch)}
           >
-            {L && <span className="ml-pa-over" data-testid="ml-pa-over" data-layer={layer}>{L.palaceNames[branch]}</span>}
             <span className="ml-pa-stars">
               {p.majorStars.map((s) => (
                 <span className="ml-pa-star" key={s.name}>
                   {s.name}
                   {s.brightness && <span className="ml-pa-br">{s.brightness}</span>}
-                  {s.mutagen && <span className="ml-pa-mut">{s.mutagen}</span>}
+                  <Mut m={s.mutagen} />
                 </span>
               ))}
             </span>
             {p.minorStars.length > 0 && (
               <span className="ml-pa-minor">
-                {sortMinorStars(p.minorStars).slice(0, 2).map((s) => (
-                  <span key={s.name}>
-                    {s.name}
-                    {s.mutagen && <span className="ml-pa-mut">{s.mutagen}</span>}
-                    {' '}
-                  </span>
-                ))}
+                {sortMinorStars(p.minorStars).map((s) => <span key={s.name}>{s.name}<Mut m={s.mutagen} /></span>)}
               </span>
             )}
-            {lmuts.length > 0 && (
-              <span className="ml-pa-lmuts">
-                {lmuts.map((m) => (
-                  <span className="ml-pa-lmut" data-layer={layer} data-testid="ml-pa-lmut" key={m.star}>{m.star}{LAYER_PREFIX[layer as HoroscopeLayerKey]}{m.mutagen}</span>
-                ))}
+            {L && (
+              <span className="ml-pa-layer" data-layer={layer}>
+                <span className="ml-pa-over" data-testid="ml-pa-over" data-layer={layer}>{L.palaceNames[branch]}</span>
+                {lmuts.map((m) => <span className="ml-pa-lmut" data-testid="ml-pa-lmut" key={m.star}>{m.star}化{m.mutagen}</span>)}
               </span>
             )}
-            {lstars.length > 0 && <span className="ml-pa-micro ml-pa-lstars" data-layer={layer}>{lstars.slice(0, 3).join(' ')}</span>}
-            {p.adjectiveStars.length > 0 && <span className="ml-pa-micro">{p.adjectiveStars.slice(0, 2).join(' ')}</span>}
-            <span className="ml-pa-micro">
-              {layer === 'yearly' && L?.suiqian && L.jiangqian
-                ? `${L.suiqian[branch]} ${L.jiangqian[branch]}`
-                : `${p.changsheng12} ${p.boshi12}`}
-            </span>
             <span className="ml-pa-foot">
-              <span className="ml-pa-name">{p.name}</span>
+              <span className="ml-pa-name">{p.name}{p.isBody && <span className="ml-pa-tag">身宮</span>}</span>
+              <span className="ml-pa-age">{p.decadalRange[0]}–{p.decadalRange[1]}</span>
               <span className="ml-pa-branch">{p.stem}{branch}</span>
-            </span>
-            {/* 身宮、來因宮標在大限這行右邊，不擠宮名那行 */}
-            <span className="ml-pa-micro ml-pa-dec">
-              <span>{p.decadalRange[0]}–{p.decadalRange[1]}</span>
-              {(p.isBody || p.isOriginal) && (
-                <span className="ml-pa-tags">
-                  {p.isBody && <span className="ml-pa-tag">身</span>}
-                  {p.isOriginal && <span className="ml-pa-tag">因</span>}
-                </span>
-              )}
             </span>
           </button>
         )
       })}
       <div className="ml-zcenter">
-        <div className="ml-zc-title">{yin}{gender}・{facts.fiveElementsClass}</div>
-        <div className="ml-zc-line" data-testid="ml-soul">命主 {facts.soul}・身主 {facts.body}</div>
-        <div className="ml-zc-line">{facts.lunarDate.replace('闰', '閏')}</div>
+        <span className="ml-zc-wide">{yin}{gender}，農曆{facts.lunarDate.replace('闰', '閏').replace(/^.*年/, '')}</span>
+        <b className="ml-zc-title">{facts.fiveElementsClass}</b>
+        <span>{firstAge} 歲起走第一個十年</span>
+        <span data-testid="ml-soul">命主{facts.soul}，身主{facts.body}</span>
+        <span className="ml-zc-wide">{facts.chineseDate.split(' ').join('　')}</span>
       </div>
     </div>
   )
@@ -236,84 +213,119 @@ function FullList({ p, facts, L, word }: { p: ZiweiPalace; facts: ZiweiFacts; L:
   )
 }
 
-export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URLSearchParams; testid?: string }) {
-  const [phase, setPhase] = useState<Phase>('loading')
-  const [birth, setBirth] = useState<Birth | null>(null)
-  const [picked, setPicked] = useState<number | null>(null)
-  const [sel, setSel] = useState('')
+// 點一宮的說明：電腦放在左欄；手機與平板從下方滑出（<dialog>：Esc、點外面、關閉鈕都能關）
+function PalacePanel({ detail, facts, branch, L, word, onClose }: {
+  detail: PalaceReadout; facts: ZiweiFacts; branch: string; L: HoroscopeLayer | null; word: string; onClose: () => void
+}) {
+  const wide = useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia('(min-width: 1100px)')
+      m.addEventListener('change', cb)
+      return () => m.removeEventListener('change', cb)
+    },
+    () => window.matchMedia('(min-width: 1100px)').matches,
+  )
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [wide])
+  const body = (
+    <div className="ml-pdetail" data-testid="ml-palace-detail" data-branch={branch} aria-live="polite">
+      <div className="ml-pdetail-head">
+        <h2 className="ml-v-h2" id="ml-pdetail-t">{detail.title}</h2>
+        <button type="button" className="ml-v-link" data-testid="ml-palace-close" onClick={onClose}>{wide ? '回到整張盤' : '關閉'}</button>
+      </div>
+      {detail.sentences.map((s, k) => <p key={k}>{s}。</p>)}
+      <p className="ml-zw-basis" data-testid="ml-basis"><span className="ml-v-gd ml-v-bk">依據</span>{detail.basis}</p>
+      <FullList p={palaceByBranch(facts, branch)} facts={facts} L={L} word={word} />
+    </div>
+  )
+  if (wide) return body
+  return (
+    <dialog
+      ref={ref} className="ml-v ml-zw-sheet" data-testid="ml-palace-sheet" aria-labelledby="ml-pdetail-t"
+      onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      {body}
+    </dialog>
+  )
+}
+
+const Basis = ({ text }: { text: string }) => <p className="ml-zw-basis" data-testid="ml-plain-basis"><span className="ml-v-gd ml-v-bk">依據</span>{text}</p>
+
+const Do = ({ text }: { text: string }) => <p className="ml-zw-do"><b>可以這樣做</b><span>{text}</span></p>
+
+function Topic({ name, b, testid }: { name: string; b: PlainBlock; testid: string }) {
+  return (
+    <section data-testid={testid}>
+      <h3 className="ml-zw-k">{name}</h3>
+      <h2 className="ml-v-h2"><Phrases text={b.title} /></h2>
+      <p className="ml-zw-lead">{b.lead}</p>
+      <Do text={b.act} />
+      <Basis text={b.basis} />
+    </section>
+  )
+}
+
+const Period = ({ p, testid }: { p: PlainPeriod; testid: string }) => (
+  <div data-testid={testid}>
+    <p><b className="ml-zw-pk">{p.label}</b>{p.text}</p>
+    <Basis text={p.basis} />
+  </div>
+)
+
+// 十年一格，由右往左；手機左右滑，一打開就把現在這格放中間
+function Decades({ facts, age }: { facts: ZiweiFacts; age: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const cells = [...facts.palaces].sort((a, b) => a.decadalRange[0] - b.decadalRange[0]).slice(0, 9).reverse()
+  useEffect(() => {
+    const box = ref.current
+    const now = box?.querySelector<HTMLElement>('[aria-current]') ?? box?.lastElementChild as HTMLElement | null
+    if (box && now) box.scrollLeft = now.offsetLeft - (box.clientWidth - now.offsetWidth) / 2
+  }, [age])
+  return (
+    <div className="ml-zw-dc" ref={ref} tabIndex={0} role="group" aria-label="每十年的運" data-testid="ml-decades">
+      {cells.map((p) => {
+        const now = age >= p.decadalRange[0] && age <= p.decadalRange[1]
+        return (
+          <div key={p.branch} data-testid="ml-decade" aria-current={now ? 'true' : undefined}>
+            <small>{p.decadalRange[0]}–{p.decadalRange[1]} 歲</small>
+            {p.majorStars.length ? p.majorStars.map((s) => <b key={s.name}>{s.name}<Mut m={s.mutagen} /></b>) : <b>無主星</b>}
+            <span>{p.name}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+const LEGEND = [['祿', '順利'], ['權', '主導'], ['科', '名聲'], ['忌', '卡住']] as const
+const nextYear = (iso: string) => `${Number(iso.slice(0, 4)) + 1}${iso.slice(4) === '-02-29' ? '-02-28' : iso.slice(4)}`
+
+interface ChartProps { person: Person; birth: Birth; timeIndex: number; assumed?: number; state: BirthState; onBack?: () => void; onClear: () => void }
+
+function ZiweiChart({ person, birth, timeIndex, assumed, state, onBack, onClear }: ChartProps) {
+  const input = useMemo(() => ({ solarDate: birth.solarDate, timeIndex, gender: birth.gender }), [birth, timeIndex])
+  const facts = useMemo(() => buildChart(input), [input])
+  // 點過的宮；null＝左欄是整張盤的白話
+  const [picked, setPicked] = useState<string | null>(null)
+  const sel = picked ?? facts.soulBranch
   // 運限：查詢日（預設今天）與目前看哪一層
   const [layer, setLayer] = useState<LayerChoice>('natal')
   const [queryDate, setQueryDate] = useState(todayIso)
-  // 表單欄位
-  const [dateStr, setDateStr] = useState('')
-  const [timeIdx, setTimeIdx] = useState<number | 'unknown' | null>(null)
-  const [gender, setGender] = useState<Gender | null>(null)
-  // 八字、星盤填過的生辰：有值時表單只問缺的欄位
-  const [carried, setCarried] = useState<Person | null>(null)
-  // 舊版存過、跟目前這份不同的生辰
-  const [others, setOthers] = useState<Person[]>([])
+  const hs = useMemo(() => horoscope(input, queryDate), [input, queryDate])
+  const L = layer !== 'natal' ? hs[layer] : null
+  // 今天以外的日期，按鈕與說明改用「那一年」這類說法
+  const isToday = queryDate === todayIso()
+  const word = (k: LayerChoice) => periodWord(k, isToday)
 
-  const show = (b: Birth) => {
-    setBirth(b)
-    setPicked(null)
-    if (b.timeIndex === null) {
-      setPhase('candidates')
-    } else {
-      setSel(buildChart({ solarDate: b.solarDate, timeIndex: b.timeIndex, gender: b.gender }).soulBranch)
-      setPhase('chart')
-    }
-  }
+  // 不叫 AI 的白話
+  const plain = useMemo(() => plainReading(facts), [facts])
+  const decade = plainDecade(facts, hs, word('decadal'))
+  const year = plainPeriod(facts, hs.yearly, word('yearly'))
+  const now = layer === 'natal' ? null : layer === 'decadal' ? decade : layer === 'yearly' ? year : plainPeriod(facts, hs[layer], word(layer))
 
-  // 共用的生辰 → 齊了就排盤，缺欄位就只問缺的
-  const open = (s: PersonStore) => {
-    setOthers(s.others)
-    const b = s.current && ziweiBirthOf(s.current)
-    if (b) return show(b)
-    if (s.current) {
-      setDateStr(s.current.date)
-      setTimeIdx(s.current.timeIndex)
-      setGender(s.current.gender)
-    }
-    setCarried(s.current)
-    setPhase('form')
-  }
-
-  useEffect(() => {
-    setRealm('east')
-    let alive = true
-    const given = birthFromParams(params)
-    if (given) {
-      // 帶參數時只在畫面上用，不寫進儲存
-      show(given)
-    } else {
-      loadPerson().then((s) => {
-        if (!alive) return
-        if (s.undecided && s.current) {
-          setOthers([s.current, ...s.others])
-          setPhase('choose')
-        } else open(s)
-      })
-    }
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const cands = useMemo(
-    () => (phase === 'candidates' && birth ? candidates(birth.solarDate, birth.gender) : []),
-    [phase, birth],
-  )
-  const timeIndex = birth ? (birth.timeIndex ?? picked) : null
-  const facts = useMemo(
-    () => (birth && timeIndex !== null ? buildChart({ solarDate: birth.solarDate, timeIndex, gender: birth.gender }) : null),
-    [birth, timeIndex],
-  )
-  // AI 解讀整張命盤：紫微沒有吉凶，tone 固定送「平」；生辰不送，只送排好的盤
-  const hs = useMemo(
-    () => (birth && timeIndex !== null ? horoscope({ solarDate: birth.solarDate, timeIndex, gender: birth.gender }, queryDate) : null),
-    [birth, timeIndex, queryDate],
-  )
   // 想問的事（選填）：預設帶別頁問過的，畫面看得到、可改可清；只影響 AI，留空就看整體運勢
   const [ask, setAsk] = useState(session.question)
   const changeAsk = (v: string) => {
@@ -326,29 +338,42 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
     setContext(v)
     updateSession({ context: v })
   }
-  const aiFacts = useMemo(() => (facts ? ziweiFacts(facts, hs ?? undefined, layer) : null), [facts, hs, layer])
-  // 今天以外的日期，按鈕與說明改用「那一年」這類說法
-  const isToday = queryDate === todayIso()
-  const word = (k: LayerChoice) => periodWord(k, isToday)
+  // AI 解讀整張命盤：紫微沒有吉凶，tone 固定送「平」；生辰不送，只送排好的盤
+  const aiFacts = useMemo(() => ziweiFacts(facts, hs, layer), [facts, hs, layer])
   // 問題與近況也算進 key：改了，已顯示的解讀就清掉、回到按鈕狀態
-  const chartKey = aiFacts ? JSON.stringify([ask.trim(), clipContext(context) ?? '', aiFacts]) : ''
+  const keyOf = (q: string, f: unknown) => JSON.stringify([q.trim(), clipContext(context) ?? '', f])
+  const chartKey = keyOf(ask, aiFacts)
   // 按鈕才呼叫：asked[盤] 是這張盤按過幾次（重試會加一）；換盤後沒按過，自然回到按鈕狀態
   const [asked, setAsked] = useState<Record<string, number>>({})
   const askedN = asked[chartKey]
+  const send = (key: string) => setAsked((cur) => ({ ...cur, [key]: (cur[key] ?? 0) + 1 }))
   const ai = useAiReading(
-    aiFacts && askedN !== undefined
+    askedN !== undefined
       ? { kind: 'ziwei', question: clipQuestion(ask.trim()), facts: aiFacts, tone: '平', focus: layer, context: clipContext(context) }
       : null,
     `${chartKey}#${askedN ?? 0}`,
   )
   const canAsk = proxyUrl() !== ''
+  const canSend = ai.status !== 'ok' && ai.status !== 'refused' && ai.status !== 'loading'
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (canSend) send(chartKey)
+  }
+  // 建議問題：問「明年」就連盤一起換到明年
+  const pick = (q: string, next = false) => {
+    changeAsk(q)
+    if (!next) return send(keyOf(q, aiFacts))
+    const date = nextYear(todayIso())
+    setLayer('yearly')
+    setQueryDate(date)
+    send(keyOf(q, ziweiFacts(facts, horoscope(input, date), 'yearly')))
+  }
   // 追問：對話串存在本機，一張盤一串
   const followup = useZiweiFollowup({
-    threadKey: birth && timeIndex !== null ? threadKey(birth.solarDate, timeIndex, birth.gender) : null,
+    threadKey: threadKey(birth.solarDate, timeIndex, birth.gender),
     factsFor: (l: AiFocus, date: string) => {
-      if (!birth || timeIndex === null || !facts) return null
       try {
-        return ziweiFacts(facts, l === 'natal' ? undefined : horoscope({ solarDate: birth.solarDate, timeIndex, gender: birth.gender }, date), l)
+        return ziweiFacts(facts, l === 'natal' ? undefined : horoscope(input, date), l)
       } catch {
         return null
       }
@@ -375,266 +400,174 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
   // 對話串一直顯示：改了問題，舊解讀照樣留著並標出當時問的事，按鈕再出現可問新的
   const showThread = followup.entries.length > 0
   const detail = useMemo(() => {
-    if (!facts || !sel) return null
-    if (layer === 'natal' || !hs) return palaceReadout(facts, sel)
-    return periodReadout(facts, sel, { key: layer, word: periodWord(layer, isToday), L: hs[layer] })
-  }, [facts, sel, layer, hs, isToday])
+    if (!picked) return null
+    if (layer === 'natal') return palaceReadout(facts, picked)
+    return periodReadout(facts, picked, { key: layer, word: periodWord(layer, isToday), L: hs[layer] })
+  }, [facts, picked, layer, hs, isToday])
 
-  const canMake = validDate(dateStr) && timeIdx !== null && gender !== null
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!canMake || timeIdx === null || gender === null) return
-    const b: Birth = { solarDate: dateStr, timeIndex: timeIdx === 'unknown' ? null : timeIdx, gender }
-    await updatePerson({ date: dateStr, timeIndex: timeIdx, gender })
-    show(b)
-    window.scrollTo(0, 0)
-  }
+  return (
+    <>
+      <div className="ml-zw-bg" style={bgOf(IMAGES.ziweiBg)} aria-hidden="true" />
+      <div className="ml-zw-hd" data-followup-loaded={followup.loaded}>
+        <div className="ml-zw-l">
+          <ChartTabs now="ziwei" />
+          <BirthWho person={person} assumed={assumed} onEdit={state.redo} />
+          {onBack && <button type="button" className="ml-v-link ml-zw-back" data-testid="ml-back-candidates" onClick={onBack}>回到 13 張可能的盤</button>}
+          <div className="ml-zw-sum" data-picked={picked !== null}>
+            {now ? (
+              <div data-testid="ml-plain-now">
+                <p className="ml-zw-k">{now.label}</p>
+                <h1 className="ml-v-h1"><Phrases text={now.text} /></h1>
+                <Basis text={now.basis} />
+                <p className="ml-zw-info" data-testid="ml-layer-info" data-layer={layer} data-soul={L!.soulBranch}>
+                  {word(layer)}（{LAYER_ORIG[layer]}・{L!.stem}{L!.branch}）的重心在{L!.soulBranch}宮，農曆{hs.lunar.year}年{hs.lunar.month}月{hs.lunar.day}日，虛歲 {hs.nominalAge}
+                  {layer === 'decadal' && hs.isChildhood ? '（童限）' : ''}
+                </p>
+              </div>
+            ) : (
+              <div data-testid="ml-plain-self">
+                <h1 className="ml-v-h1"><Phrases text={plain.self.title} /></h1>
+                <p className="ml-zw-lead">{plain.self.lead}</p>
+                <Do text={plain.self.act} />
+                <Basis text={plain.self.basis} />
+              </div>
+            )}
+          </div>
+          {detail && picked && <PalacePanel detail={detail} facts={facts} branch={picked} L={L} word={word(layer)} onClose={() => setPicked(null)} />}
+        </div>
+        <div className="ml-zw-r" data-testid="ml-layerbar">
+          <div className="ml-zw-day">
+            <span>運勢看哪一天</span>
+            <DatePicker testid="ml-query-date" label="選擇查詢日期" min="1900-01-01" max="2100-12-31" value={queryDate} onChange={(v) => setQueryDate(v || todayIso())} />
+          </div>
+          <div className="ml-v-sg" role="group" aria-label="看哪一段時間">
+            {LAYER_CHOICES.map((k) => (
+              <button key={k} type="button" data-testid={`ml-layer-${k}`} data-layer={k} aria-label={`${word(k)}（${LAYER_ORIG[k]}）`} aria-pressed={layer === k} onClick={() => setLayer(k)}>{word(k)}</button>
+            ))}
+          </div>
+          <Chart facts={facts} gender={birth.gender} sel={sel} onSel={setPicked} layer={layer} hs={hs} />
+          <div className="ml-zw-cap">
+            <p data-testid="ml-layer-hint" data-layer={layer}>
+              {layer === 'natal' ? '點任一宮看說明。亮的四格一起看。廟旺有力，陷比較費力' : `藍框是${word(layer)}的重心。點任一宮看說明`}
+            </p>
+            <p className="ml-zw-lg">{LEGEND.map(([m, t]) => <span key={m}><b data-m={m}>{m}</b> {t}</span>)}</p>
+          </div>
+        </div>
+      </div>
 
-  const redo = () => {
-    if (birth) {
-      setDateStr(birth.solarDate)
-      setTimeIdx(birth.timeIndex === null ? 'unknown' : birth.timeIndex)
-      setGender(birth.gender)
-    }
-    setCarried(null)
-    setPicked(null)
-    setPhase('form')
-  }
+      <h2 className="ml-v-h2 ml-zw-s">現在走什麼運 <span className="ml-zw-wide">由右往左看，一格十年，歲數是虛歲</span></h2>
+      <p className="ml-v-mu ml-zw-narrow">左右滑動，一格十年，歲數是虛歲</p>
+      <Decades facts={facts} age={hs.nominalAge} />
+      <div className="ml-zw-run">
+        <Period p={decade} testid="ml-plain-decade" />
+        <Period p={year} testid="ml-plain-year" />
+      </div>
+      <div className="ml-zw-tp">
+        <Topic name="適合做什麼工作" b={plain.job} testid="ml-plain-job" />
+        <Topic name="感情與人際" b={plain.love} testid="ml-plain-love" />
+      </div>
+
+      {canAsk && (
+        <section className="ml-zw-ask" aria-label="問這張盤">
+          <h2 className="ml-v-h2">想問這張盤什麼？</h2>
+          <form className="ml-v-ask" onSubmit={submit}>
+            <input
+              data-testid="ml-ziwei-question" aria-label="想問的事，可以不填"
+              placeholder="例如：今年適合換工作嗎？"
+              maxLength={MAX_QUESTION_LEN} autoComplete="off" value={ask} onChange={(e) => changeAsk(e.target.value)}
+            />
+            {ask !== '' && <button type="button" className="ml-v-x" aria-label="清除問題" data-testid="ml-ziwei-question-clear" onClick={() => changeAsk('')}>清除</button>}
+            {canSend && <button type="submit" className="ml-v-btn" data-testid="ml-ai-ziwei-btn">問</button>}
+          </form>
+          <p className="ml-v-mu ml-zw-count">按「問」才會請 AI 解讀，扣一次今天的次數。不寫問題就看整體。</p>
+          <ContextField value={context} canEdit onChange={changeContext} />
+          {!showThread && canSend && (
+            <div className="ml-v-chips" role="group" aria-label="建議問題">
+              <button type="button" data-testid="ml-zw-sug" onClick={() => pick('感情方面呢？')}>感情方面呢？</button>
+              <button type="button" data-testid="ml-zw-sug" onClick={() => pick('那明年呢？', true)}>那明年呢？</button>
+              <button type="button" data-testid="ml-zw-sug" onClick={() => pick('我該注意什麼？')}>我該注意什麼？</button>
+            </div>
+          )}
+          {ai.status === 'fail' && <p className="ml-v-mu" data-testid="ml-ai-error" role="status">{ai.limited ? AI_LIMIT_TEXT : 'AI 暫時無法解讀，稍後再試'}</p>}
+          {ai.status === 'fail' && <AiHelpLine />}
+          {ai.status === 'loading' && <AiLoading />}
+          {ai.status === 'refused' && <AiRefusalView refusal={ai.refusal} />}
+        </section>
+      )}
+      {showThread && (
+        <FollowupPanel
+          entries={followup.entries}
+          status={followup.status}
+          refusal={followup.refusal}
+          canAsk={canAsk}
+          suggestions={['感情方面呢？', '那明年呢？', '我該注意什麼？']}
+          onSend={followup.send}
+          onClear={followup.clear}
+        />
+      )}
+      <BirthFoot state={state} onClear={onClear} />
+    </>
+  )
+}
+
+function BirthFoot({ state, onClear }: { state: BirthState; onClear: () => void }) {
+  return (
+    <div className="ml-zw-ft">
+      <button type="button" className="ml-v-ol" data-testid="ml-clear-birth" onClick={onClear}>刪除生日</button>
+      <OtherBirths others={state.others} onPick={state.pick} />
+      <p className="ml-v-mu" data-testid="ml-privacy-line">生日只存在這台裝置，不會上傳。問問題時只送出盤和你寫的字，不含生日。</p>
+    </div>
+  )
+}
+
+const ready = (p: Person) => ziweiBirthOf(p) !== null
+const lack = (p: Person) => `再選${[p.timeIndex === null && '時辰', p.gender === null && '性別'].filter(Boolean).join('、')}就能排。`
+
+export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URLSearchParams; testid?: string }) {
+  const [given] = useState(() => personFromParams(params))
+  const state = useBirth(ready, given)
+  const { phase, person } = state
+  useEffect(() => { setRealm('east') }, [])
+  const birth = useMemo(() => (person ? ziweiBirthOf(person) : null), [person])
+  // 不知道時辰：先列 13 張，選了才進盤；換一份生辰就重選
+  const [pick, setPick] = useState<{ birth: Birth; i: number } | null>(null)
+  const picked = pick && pick.birth === birth ? pick.i : null
+  const unknown = phase === 'chart' && birth?.timeIndex === null
+  const cands = useMemo(() => (unknown && birth ? candidates(birth.solarDate, birth.gender) : []), [unknown, birth])
   const clear = async () => {
     if (birth) await clearThreadsOf(birth)
-    await clearPerson()
-    setBirth(null)
-    setCarried(null)
-    setOthers([])
-    setPicked(null)
-    setDateStr('')
-    setTimeIdx(null)
-    setGender(null)
-    setPhase('form')
-  }
-  const pickCandidate = (i: number) => {
-    setPicked(i)
-    setSel(cands[i].soulBranch)
-    window.scrollTo(0, 0)
+    await state.clear()
   }
 
-  if (phase === 'loading') return <section className="ml-view ml-ziwei" data-testid={testid} data-phase="loading" />
+  if (phase !== 'chart' || !person || !birth) return <div className="ml-zw-gate" data-testid={testid} data-phase={phase}><BirthGate birth={state} need={lack} /></div>
 
-  const privacy = (
-    <p className="ml-privacy" data-testid="ml-privacy-line"><LockIcon />生辰只存在這台裝置，不會上傳</p>
-  )
-
-  if (phase === 'choose') {
+  const timeIndex = birth.timeIndex ?? picked
+  if (timeIndex === null) {
     return (
-      <section className="ml-view ml-ziwei" data-testid={testid} data-phase="choose">
-        <BirthChooser people={others} onPick={async (p) => open(await choosePerson(p))} />
-      </section>
-    )
-  }
-
-  if (phase === 'form') {
-    return (
-      <section className="ml-view ml-ziwei" data-testid={testid} data-phase="form">
-        <form className="ml-zform" data-testid="ml-birth-form" onSubmit={submit}>
-          <div className="ml-zhead">
-            <span className="ml-z-sub">紫微斗數・生辰</span>
-            <h1 className="ml-z-title">你的生辰</h1>
-          </div>
-          {carried && <BirthCarried person={carried} need={`再選${[carried.timeIndex === null && '時辰', carried.gender === null && '性別'].filter(Boolean).join('、')}就能排。`} onEdit={() => setCarried(null)} />}
-          {!carried && <div className="ml-field">
-            <span className="ml-field-k">出生日期（西曆）</span>
-            <DatePicker testid="ml-birth-date" min="1900-01-01" max={todayIso()} value={dateStr} onChange={setDateStr} />
-          </div>}
-          {(!carried || carried.timeIndex === null) && <div className="ml-field" role="group" aria-label="出生時辰">
-            <span className="ml-field-k">出生時辰</span>
-            <div className="ml-pills">
-              {TIMES.map(([name, range], i) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="ml-pill"
-                  data-testid={`ml-time-${i}`}
-                  aria-pressed={timeIdx === i}
-                  onClick={() => setTimeIdx(i)}
-                >
-                  <span className="ml-pill-name">{name}</span>
-                  <span className="ml-pill-range">{range}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="ml-pill ml-pill-wide"
-                data-testid="ml-time-unknown"
-                aria-pressed={timeIdx === 'unknown'}
-                onClick={() => setTimeIdx('unknown')}
-              >
-                <span className="ml-pill-name">不知道</span>
-              </button>
-            </div>
-            {timeIdx === 12 && <p className="ml-z-hint" data-testid="ml-latezi-note">23 點後出生依晚子時算隔天</p>}
-          </div>}
-          {(!carried || carried.gender === null) && <div className="ml-field" role="group" aria-label="性別">
-            <span className="ml-field-k">性別</span>
-            <div className="ml-pills ml-pills-gender">
-              {(['男', '女'] as const).map((g) => (
-                <button key={g} type="button" className="ml-pill" data-testid={`ml-gender-${g}`} aria-pressed={gender === g} onClick={() => setGender(g)}>
-                  <span className="ml-pill-name">{g}</span>
-                </button>
-              ))}
-            </div>
-          </div>}
-          {privacy}
-          <div className="ml-zactions">
-            <button type="submit" className="ml-zcta" data-testid="ml-make-chart" disabled={!canMake}>排命盤</button>
-          </div>
-        </form>
-      </section>
-    )
-  }
-
-  if (phase === 'candidates' && picked === null) {
-    return (
-      <section className="ml-view ml-ziwei" data-testid={testid} data-phase="candidates">
-        <div className="ml-zhead">
-          <span className="ml-z-sub">紫微斗數・不知時辰</span>
-          <h1 className="ml-z-title">13 張可能的命盤</h1>
-          <p className="ml-z-hint">不知道時辰，先把每個時辰的命盤都排出來。點一張，看那個時辰的樣子。</p>
-        </div>
+      <section className="ml-v ml-zw" data-testid={testid} data-phase="candidates">
+        <ChartTabs now="ziwei" />
+        <BirthWho person={person} onEdit={state.redo} />
+        <h1 className="ml-v-h1 ml-zw-ch">13 張可能的命盤</h1>
+        <p className="ml-zw-lead">不知道時辰，先把每個時辰的命盤都排出來。點一張，看那個時辰的樣子。</p>
         <div className="ml-cands">
           {cands.map((f, i) => (
-            <button key={i} type="button" className="ml-cand" data-testid="ml-candidate" data-index={i} onClick={() => pickCandidate(i)}>
-              <span className="ml-cand-t">{TIMES[i][0]}時<span className="ml-cand-r">{TIMES[i][1]}</span></span>
+            <button key={i} type="button" className="ml-cand" data-testid="ml-candidate" data-index={i} onClick={() => { setPick({ birth, i }); window.scrollTo(0, 0) }}>
+              <span className="ml-cand-t">{TIMES[i][0]}時<span className="ml-cand-r">{TIMES[i][1]} 點</span></span>
               <span className="ml-cand-s">命宮 {soulStars(f)}</span>
             </button>
           ))}
         </div>
-        <div className="ml-zactions">
-          <button type="button" className="ml-ghost" data-testid="ml-redo" onClick={redo}>重新輸入生辰</button>
-          <button type="button" className="ml-ghost" data-testid="ml-clear-birth" onClick={clear}>清除這台裝置上的生辰</button>
-          <OtherBirths others={others} onPick={async (p) => open(await choosePerson(p))} />
-        </div>
-        {privacy}
+        <BirthFoot state={state} onClear={clear} />
       </section>
     )
   }
-
-  // 命盤（已知時辰，或不知時辰但已選一張候選盤）
   return (
-    <section className="ml-view ml-ziwei" data-testid={testid} data-phase="chart">
-      {facts && birth && (
-        <div className="ml-zchart-wrap">
-          <div className="ml-zchart-main">
-            <div className="ml-zhead ml-zhead-row">
-              <div className="ml-zhead-left">
-                <span className="ml-z-sub">紫微斗數・命盤{birth.timeIndex === null && picked !== null ? `・假設${TIMES[picked][0]}時` : ''}</span>
-                <h1 className="ml-z-title">十二宮</h1>
-              </div>
-              <span className="ml-z-local">資料只存這台裝置</span>
-            </div>
-            <div className="ml-zlayers" data-testid="ml-layerbar">
-              <div className="ml-zdate">
-                <span className="ml-field-k">想看哪一天的運勢</span>
-                <DatePicker testid="ml-query-date" label="選擇查詢日期" min="1900-01-01" max="2100-12-31" value={queryDate} onChange={(v) => setQueryDate(v || todayIso())} />
-              </div>
-              <div className="ml-zlayer-pills" role="group" aria-label="運限分層">
-                {LAYER_CHOICES.map((k) => (
-                  <button key={k} type="button" className="ml-zlayer" data-testid={`ml-layer-${k}`} data-layer={k} aria-pressed={layer === k} onClick={() => setLayer(k)}>
-                    <span className="ml-zlayer-w">{word(k)}</span>
-                    <span className="ml-zlayer-o">（{LAYER_ORIG[k]}）</span>
-                  </button>
-                ))}
-              </div>
-              <p className="ml-zlayer-hint" data-testid="ml-layer-hint" data-layer={layer}>
-                {layer === 'natal'
-                  ? '選「一生」，看這張命盤本來的樣子；選其他按鈕，盤上會標出那段時間的重心落在哪一宮'
-                  : `選「${word(layer)}」，盤上會標出${word(layer)}的重心落在哪一宮`}
-              </p>
-              {hs && layer !== 'natal' && (
-                <p className="ml-zlayer-info" data-testid="ml-layer-info" data-layer={layer} data-soul={hs[layer].soulBranch}>
-                  {word(layer)}（{LAYER_ORIG[layer]}・{hs[layer].stem}{hs[layer].branch}）的重心在{hs[layer].soulBranch}宮・農曆{hs.lunar.year}年{hs.lunar.month}月{hs.lunar.day}日・虛歲 {hs.nominalAge}
-                  {layer === 'decadal' && hs.isChildhood ? '（童限）' : ''}
-                </p>
-              )}
-            </div>
-            <Chart facts={facts} gender={birth.gender} sel={sel} onSel={setSel} layer={layer} hs={hs} />
-          </div>
-          <div className="ml-zside" data-followup-loaded={followup.loaded}>
-            <p className="ml-z-hint ml-z-hint-top">資料只存這台裝置・點任一宮看說明</p>
-            {detail && (
-              <div className="ml-pdetail" data-testid="ml-palace-detail" data-branch={sel}>
-                <div className="ml-pdetail-head">
-                  <span className="ml-zseal" data-soul={palaceByBranch(facts, sel).isSoul} aria-hidden="true">{palaceByBranch(facts, sel).name[0]}</span>
-                  <h2 className="ml-pdetail-title">{detail.title}</h2>
-                </div>
-                <div className="ml-pdetail-body">
-                  {detail.sentences.map((s, k) => <p className="ml-pdetail-text" key={k}>{s}。</p>)}
-                </div>
-                <FullList p={palaceByBranch(facts, sel)} facts={facts} L={hs && layer !== 'natal' ? hs[layer] : null} word={word(layer)} />
-                <span className="ml-zbasis" data-testid="ml-basis">依據：{detail.basis}</span>
-                <p className="ml-znote">範例說明，正式版由 AI 依星曜規則卡撰寫</p>
-              </div>
-            )}
-            {ai.status === 'loading' && <AiLoading />}
-            {showThread && (
-              <FollowupPanel
-                entries={followup.entries}
-                status={followup.status}
-                refusal={followup.refusal}
-                canAsk={canAsk}
-                suggestions={['感情方面呢？', '那明年呢？', '我該注意什麼？']}
-                onSend={followup.send}
-                onClear={followup.clear}
-              />
-            )}
-            {ai.status === 'refused' && <AiRefusalView refusal={ai.refusal} />}
-            {canAsk && (
-              <label className="ml-zask">
-                <span className="ml-field-k">想問的事（選填）</span>
-                <span className="ml-zask-row">
-                  <input
-                    className="ml-zask-input"
-                    data-testid="ml-ziwei-question"
-                    placeholder="例：今年適合換工作嗎？留空就看整體運勢"
-                    maxLength={MAX_QUESTION_LEN}
-                    autoComplete="off"
-                    value={ask}
-                    onChange={(e) => changeAsk(e.target.value)}
-                  />
-                  {ask !== '' && (
-                    <button type="button" className="ml-ghost ml-zask-clear" data-testid="ml-ziwei-question-clear" onClick={() => changeAsk('')}>清除</button>
-                  )}
-                </span>
-              </label>
-            )}
-            {canAsk && <ContextField value={context} canEdit onChange={changeContext} />}
-            {canAsk && ai.status !== 'ok' && ai.status !== 'refused' && (
-              <>
-                {ai.status === 'fail' && <p className="ml-z-hint" data-testid="ml-ai-error" role="status">{ai.limited ? AI_LIMIT_TEXT : 'AI 暫時無法解讀，稍後再試'}</p>}
-                {ai.status === 'fail' && <AiHelpLine />}
-                <button
-                  type="button"
-                  className="ml-ghost"
-                  data-testid="ml-ai-ziwei-btn"
-                  disabled={ai.status === 'loading'}
-                  onClick={() => setAsked((cur) => ({ ...cur, [chartKey]: (cur[chartKey] ?? 0) + 1 }))}
-                >
-                  AI 解讀這張盤
-                </button>
-              </>
-            )}
-            <p className="ml-z-hint ml-z-hint-bottom">點任一宮看說明</p>
-            <div className="ml-zactions ml-zactions-start">
-              {birth.timeIndex === null && (
-                <button type="button" className="ml-ghost" data-testid="ml-back-candidates" onClick={() => setPicked(null)}>回到候選清單</button>
-              )}
-              <button type="button" className="ml-ghost" data-testid="ml-redo" onClick={redo}>重新輸入生辰</button>
-              <button type="button" className="ml-ghost" data-testid="ml-clear-birth" onClick={clear}>清除這台裝置上的生辰</button>
-              <OtherBirths others={others} onPick={async (p) => open(await choosePerson(p))} />
-            </div>
-            {privacy}
-          </div>
-        </div>
-      )}
+    <section className="ml-v ml-zw" data-testid={testid} data-phase="chart">
+      <ZiweiChart
+        key={`${birth.solarDate}|${timeIndex}|${birth.gender}`}
+        person={person} birth={birth} timeIndex={timeIndex} assumed={birth.timeIndex === null ? timeIndex : undefined}
+        state={state} onBack={birth.timeIndex === null ? () => setPick(null) : undefined} onClear={clear}
+      />
     </section>
   )
 }

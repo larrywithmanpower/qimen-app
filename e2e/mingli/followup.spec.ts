@@ -253,7 +253,7 @@ test('「清除對話」清掉整串，重新整理也不會回來', async ({ pa
   await expect(page.getByTestId('ml-followup-input')).toHaveCount(0)
 })
 
-test('「清除這台裝置上的生辰」一起清掉這張盤的對話', async ({ page }) => {
+test('「刪除生日」一起清掉這張盤的對話', async ({ page }) => {
   await setup(page, [json(answer('回答'))])
   await openWithReading(page)
   await ask(page, '問')

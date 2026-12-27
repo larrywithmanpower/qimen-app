@@ -72,8 +72,12 @@ export default function ChartWheel({ chart }: { chart: NatalChart }) {
         )
       })}
       {chart.asc && (() => {
-        const [ax, ay] = pt(chart.asc.lon, R_HOUSE_IN - 6)
-        return <text className="ml-wheel-asc" x={ax} y={ay - 7} textAnchor="start">上升</text>
+        // 「上升」寫在左邊水平線下面；那裡有行星就改寫上面，兩邊都有就放中間圓裡
+        const near = (from: number, to: number) => shown.some((l) => { const d = norm(l - chart.asc!.lon); return d >= from && d <= to })
+        const y = !near(0, 13) ? C + 13 : !near(347, 360) ? C - 7 : null
+        return y === null
+          ? <text className="ml-wheel-asc" x={C - R_ASPECT + 3} y={C - 7}>上升</text>
+          : <text className="ml-wheel-asc" x={C - R_SIGN + 7} y={y}>上升</text>
       })()}
     </svg>
   )

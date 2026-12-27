@@ -239,3 +239,43 @@ html[data-ml-side="star"]:has([data-ml-realm="home"]), html[data-ml-side="star"]
   /* 紙張纖維紋理（SVG 雜訊，顏色寫在矩陣裡） */
   --ml-paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .3  0 0 0 .2 0'/></filter><rect width='240' height='240' filter='url(%23g)'/></svg>");
 }
+
+/* ===== 2026-12 新介面（問一件事、填生日、塔羅、梅花、紫微、星盤、紀錄）=====
+   色碼取自 ui-v3 設計稿；套在各頁最外層的 .ml-v，沿用同一組變數名稱，舊元件不用改寫 */
+:root {
+  --ml-v-bg: #0D0C13; --ml-v-panel: #17151F; --ml-v-bar: #14121B;
+  --ml-v-ink: #F1E8D6; --ml-v-lead: #EADFCB; --ml-v-body: #E3D8C3; --ml-v-soft: #CFC4AE; --ml-v-muted: #BDB19B; --ml-v-hold: #B9AE9B;
+  --ml-v-gold: #EBC27A; --ml-v-on-gold: #1A150B; --ml-v-edge: #8B8271; --ml-v-edge-dim: #6E675A;
+  --ml-v-gold-60: rgba(235, 194, 122, .6); --ml-v-gold-50: rgba(235, 194, 122, .5); --ml-v-gold-45: rgba(235, 194, 122, .45); --ml-v-gold-30: rgba(235, 194, 122, .3);
+  --ml-v-gold-26: rgba(235, 194, 122, .26); --ml-v-gold-20: rgba(235, 194, 122, .2); --ml-v-gold-12: rgba(235, 194, 122, .12); --ml-v-gold-06: rgba(235, 194, 122, .06);
+  --ml-v-bg-0: rgba(13, 12, 19, 0); --ml-v-bg-10: rgba(13, 12, 19, .1); --ml-v-bg-66: rgba(13, 12, 19, .66); --ml-v-bg-75: rgba(13, 12, 19, .75); --ml-v-bg-86: rgba(13, 12, 19, .86);
+  --ml-v-night: #232B4E; --ml-v-night-40: rgba(35, 43, 78, .4); --ml-v-shadow: rgba(0, 0, 0, .65);
+  --ml-v-lu: #8FCBA6; --ml-v-quan: #F08E76; --ml-v-ke: #8DB6EC; --ml-v-ji: #E0A8E8; /* 祿權科忌 */
+  --ml-v-red: #F08E76; --ml-v-yao: #E9DDC4; --ml-v-ring: #C9A25E; --ml-v-mask: #000; /* 遮罩用：只看透明度 */
+}
+.ml-v, html:has(.ml-v) {
+  --ml-ground: #0D0C13; --ml-ground-deep: #0D0C13;
+  --ml-surface: #17151F; --ml-surface-glass: rgba(23, 21, 31, .92); --ml-surface-sunk: #14121B; --ml-surface-chart: #14121B;
+  --ml-nav: #14121B; --ml-nav-glass: rgba(20, 18, 27, .96); --ml-veil: rgba(255, 255, 255, .03);
+  --ml-line: rgba(235, 194, 122, .26); --ml-line-strong: rgba(235, 194, 122, .45); --ml-line-soft: rgba(235, 194, 122, .2); --ml-track: #2A2730;
+  --ml-ink: #F1E8D6; --ml-ink-body: #E3D8C3; --ml-ink-soft: #CFC4AE; --ml-ink-muted: #BDB19B; --ml-ink-faint: #B9AE9B;
+  --ml-paper: #EBC27A; --ml-on-paper: #1A150B; --ml-paper-soft: rgba(235, 194, 122, .08); --ml-paper-glow: rgba(235, 194, 122, .12);
+  --ml-cinnabar-text: #F08E76; --ml-jade: #8FCBA6; --ml-accent: #EBC27A; --ml-on-accent: #1A150B; --ml-accent-soft: rgba(235, 194, 122, .08);
+  --ml-chip: rgba(255, 255, 255, .03); --ml-gold: #EBC27A; --ml-stone-blue: #8DB6EC;
+  --ml-star: #EBC27A; --ml-star-line: rgba(235, 194, 122, .35); --ml-silver: #CFC4AE; --ml-silver-soft: rgba(235, 194, 122, .06); --ml-silver-line: rgba(235, 194, 122, .26);
+  --ml-west-gold: #C9A25E; --ml-east-gold: #C9A25E; --ml-on-gold: #1A150B;
+  --ml-wx-wood: #8FCBA6; --ml-wx-fire: #F08E76; --ml-wx-earth: #D59F58; --ml-wx-metal: #E3E9F5; --ml-wx-water: #8DB6EC;
+  --ml-wheel-asp-soft: rgba(141, 182, 236, .6); --ml-wheel-asp-hard: rgba(240, 142, 118, .6); --ml-wheel-face: rgba(20, 18, 27, .6);
+  color-scheme: dark;
+}
+.ml-v {
+  --ml-radius-tag: 6px; --ml-radius-control: 8px; --ml-radius-card: 8px;
+  /* 最小字 15px：把舊元件用到的小字級一起拉到 15 */
+  --ml-fs-body-sm: .9375rem; --ml-fs-label: .9375rem; --ml-fs-caption: .9375rem; --ml-fs-tab: .9375rem; --ml-fs-micro: .9375rem;
+}
+.ml-v .ml-ritual {
+  --ml-ground: #0D0C13; --ml-surface: rgba(235, 194, 122, .05); --ml-surface-glass: rgba(23, 21, 31, .92); --ml-surface-sunk: #14121B;
+  --ml-line: rgba(235, 194, 122, .26); --ml-line-strong: rgba(235, 194, 122, .45); --ml-line-soft: rgba(235, 194, 122, .2);
+  --ml-ink: #F1E8D6; --ml-ink-body: #E3D8C3; --ml-ink-soft: #CFC4AE; --ml-ink-muted: #BDB19B; --ml-ink-faint: #B9AE9B;
+  --ml-paper: #EBC27A; --ml-on-paper: #1A150B; --ml-accent: #EBC27A; --ml-on-accent: #1A150B; --ml-cinnabar-text: #F08E76; --ml-star: #EBC27A;
+}

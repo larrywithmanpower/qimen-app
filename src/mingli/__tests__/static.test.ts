@@ -48,12 +48,17 @@ describe('class 名稱帶 ml- 前綴', () => {
   });
 
   it('同一個 class 只在一個 CSS 檔裡定義（防不同元件撞名）', () => {
+    // 選擇器最前面那個 class 才是「定義」；`.頁面 .共用元件` 是頁面在自己範圍內調整，不會影響別頁，不算撞名。
+    // .ml-app、.ml-v 是全站外框，略過它看下一個；沒有下一個就不檢查
+    const FRAME = new Set(['ml-app', 'ml-v'])
     const owner = new Map<string, Set<string>>()
     for (const f of files.filter(f => f.endsWith('.css'))) {
-      const selectors = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{[^{}]*\}/g, '\n')
-      for (const m of selectors.matchAll(/\.(ml-[\w-]+)/g)) {
-        if (!owner.has(m[1])) owner.set(m[1], new Set())
-        owner.get(m[1])!.add(rel(f))
+      const selectors = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{[^{}]*\}/g, '\n').replace(/@[^{\n]*\{/g, '\n')
+      for (const one of selectors.replace(/\([^()]*\)/g, '').replace(/\([^()]*\)/g, '').split(/[\n,]/)) {
+        const lead = [...one.matchAll(/\.(ml-[\w-]+)/g)].map((m) => m[1]).find((c) => !FRAME.has(c))
+        if (!lead) continue
+        if (!owner.has(lead)) owner.set(lead, new Set())
+        owner.get(lead)!.add(rel(f))
       }
     }
     const dup = [...owner].filter(([, fs]) => fs.size > 1).map(([c, fs]) => `${c}: ${[...fs].join(', ')}`)

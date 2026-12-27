@@ -1,14 +1,13 @@
 /* 梅花易數頁（東方：墨、宣紙白、朱砂）。顏色一律走 tokens */
-.ml-meihua { gap: 22px; padding-top: var(--ml-space-2); }
-.ml-mboard { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.ml-mhead { display: flex; flex-direction: column; gap: 6px; }
-.ml-mh-sub { font-family: var(--ml-font-serif); font-weight: 700; font-size: var(--ml-fs-body-sm); letter-spacing: .08em; color: var(--ml-cinnabar-text); }
-.ml-mh-question { margin: 0; font-family: var(--ml-font-serif); font-size: var(--ml-fs-heading); font-weight: 700; letter-spacing: .04em; line-height: 1.45; }
+.ml-mboard { display: flex; flex-direction: column; gap: 18px; min-width: 0; padding-top: 8px; }
+.ml-mboard[hidden] { display: none; }
+.ml-mhead { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ml-mh-question { font-size: 27px; }
 
-/* 起卦儀式區：深色黛藍，八卦羅盤在後面慢轉 */
+/* 起卦儀式區：八卦羅盤在後面慢轉 */
 .ml-mritual {
   position: relative; display: flex; flex-direction: column; gap: 18px;
-  margin-inline: calc(-1 * var(--ml-gutter)); padding: 26px var(--ml-gutter) 28px;
+  margin-inline: -20px; padding: 24px 20px 28px;
 }
 .ml-mritual > :not([aria-hidden="true"]) { position: relative; z-index: 1; }
 .ml-mink {
@@ -20,14 +19,8 @@
 @keyframes ml-mink { 15% { opacity: 1; } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .ml-hex { position: relative; }
 
-/* 起卦方式膠囊 */
-.ml-how { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ml-space-2); }
-.ml-chip {
-  min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: var(--ml-radius-pill);
-  border: 1px solid var(--ml-line-strong); background: var(--ml-veil); color: var(--ml-ink-muted);
-  font: inherit; font-size: var(--ml-fs-body-sm); cursor: pointer;
-}
-.ml-chip[aria-pressed="true"] { border-color: var(--ml-paper); background: var(--ml-paper-soft); color: var(--ml-paper); font-weight: 700; }
+/* 起卦方式 */
+.ml-how { max-width: 420px; width: 100%; margin-inline: auto; }
 
 /* 報數輸入 */
 .ml-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ml-space-3); max-width: 420px; width: 100%; margin: 0 auto; }
@@ -70,10 +63,8 @@
 .ml-gua-row .ml-seal { opacity: 0; }
 .ml-gua-row[data-on="true"] .ml-seal { animation: ml-stamp .55s cubic-bezier(.3, 1.6, .5, 1) forwards; }
 @keyframes ml-stamp { from { opacity: 0; transform: rotate(-5deg) scale(1.9); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
-.ml-seal-sm { width: 44px; height: 44px; font-size: var(--ml-fs-heading); flex: 0 0 auto; }
 /* 大吉、小凶兩個字：印章裡改直排兩字、字縮小 */
 .ml-seal[data-len="2"] { writing-mode: vertical-rl; font-size: var(--ml-fs-body); letter-spacing: .05em; line-height: 1; }
-.ml-seal-sm[data-len="2"] { font-size: var(--ml-fs-caption); }
 /* 判那一行：印章右邊寫走勢與時令 */
 .ml-gua-trend { display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: normal; font-size: var(--ml-fs-body-sm); color: var(--ml-ink-body); opacity: 0; }
 .ml-gua-row[data-on="true"] .ml-gua-trend { animation: ml-ch .4s .45s ease-out forwards; }
@@ -81,72 +72,80 @@
 
 .ml-cast-info { margin: 0; text-align: center; font-size: var(--ml-fs-caption); color: var(--ml-ink-faint); letter-spacing: .06em; }
 .ml-mtools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ml-space-3); }
-.ml-cta {
-  min-height: 54px; padding: 0 36px; border-radius: var(--ml-radius-pill); border: 1px solid var(--ml-paper); background: var(--ml-veil);
-  color: var(--ml-paper); font-family: var(--ml-font-serif); font-size: var(--ml-fs-card-title); font-weight: 900; letter-spacing: .4em;
-  cursor: pointer;
-}
-.ml-cta:disabled { opacity: .4; cursor: not-allowed; }
+.ml-cta { min-width: 168px; }
+.ml-cta:disabled { opacity: .45; cursor: not-allowed; }
 
-/* 解讀 */
-.ml-mreading { display: flex; flex-direction: column; gap: var(--ml-space-4); max-width: 680px; width: 100%; margin: 0 auto; min-width: 0; }
-.ml-back-hex { align-self: flex-start; }
-.ml-read-head { display: flex; align-items: center; gap: var(--ml-space-4); }
-.ml-minihex { flex: 0 0 56px; width: 56px; height: auto; }
-.ml-minihex-line { fill: none; stroke: var(--ml-paper); stroke-width: 4; stroke-linecap: round; }
-.ml-minihex-line.ml-moving { stroke: var(--ml-cinnabar); }
-.ml-read-head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ml-read-gua { font-size: var(--ml-fs-label); color: var(--ml-cinnabar-text); letter-spacing: .06em; }
-.ml-read-q { font-family: var(--ml-font-serif); font-size: var(--ml-fs-card-title); font-weight: 700; line-height: 1.4; }
-.ml-mverdict {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--ml-space-3);
-  padding: 20px 22px; border-radius: var(--ml-radius-card); border: 1px solid var(--ml-accent);
-  background: var(--ml-surface);
-}
-.ml-mverdict-k { font-size: var(--ml-fs-caption); letter-spacing: .3em; color: var(--ml-accent); }
-.ml-mverdict-v { margin-top: 6px; font-family: var(--ml-font-serif); font-size: var(--ml-fs-heading); font-weight: 900; letter-spacing: .06em; line-height: 1.5; }
-.ml-mparas { display: flex; flex-direction: column; gap: var(--ml-space-4); }
-.ml-mpara { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ml-space-2); padding: 0 var(--ml-space-1) 14px; border-bottom: 1px solid var(--ml-line); animation: ml-view-in .8s both; }
-.ml-mpara-title { margin: 0; font-family: var(--ml-font-serif); font-size: var(--ml-fs-card-title); font-weight: 700; }
-.ml-mpara-text { margin: 0; font-size: var(--ml-fs-body); line-height: 1.85; color: var(--ml-ink-body); }
-.ml-mbasis {
-  display: inline-block; padding: 3px 10px; border-radius: var(--ml-radius-tag); border: 1px solid var(--ml-cinnabar-line);
-  background: var(--ml-cinnabar-soft); color: var(--ml-cinnabar-text); font-size: var(--ml-fs-caption);
-}
-.ml-mnote { margin: 0; font-size: var(--ml-fs-caption); color: var(--ml-ink-faint); }
-
-/* 手機：解讀是另一個畫面，卦象收起來，用「返回卦象」回去 */
 @media (max-width: 719px) {
-  .ml-meihua[data-read="true"] .ml-mboard { display: none; }
+  .ml-hexwrap { grid-template-columns: 36% minmax(0, 1fr); gap: 12px; }
+  .ml-gua-row { gap: 8px; }
+  .ml-gua-k { flex-basis: 2.4em; letter-spacing: 0; }
+  .ml-gua-qi { white-space: normal; }
 }
 
-/* 平板以上：卦象與解讀同頁，不需要返回鈕與小卦象 */
+/* 結果 */
+.ml-mres-bg {
+  position: absolute; left: -20px; right: -20px; top: calc(-1 * var(--ml-v-top, 60px)); height: 300px; opacity: .5; pointer-events: none;
+  background-repeat: no-repeat; background-size: 600px auto; background-position: -20px -20px;
+  -webkit-mask: linear-gradient(180deg, var(--ml-v-mask) 30%, transparent 95%); mask: linear-gradient(180deg, var(--ml-v-mask) 30%, transparent 95%);
+}
+.ml-mres-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--ml-v-bg-86) 40%, transparent); }
+.ml-mres > :not(.ml-mres-bg) { position: relative; }
+.ml-mres-top { display: flex; flex-direction: column; }
+.ml-mres-top .ml-res-q { color: var(--ml-v-body); }
+.ml-mres-top > .ml-res-do { order: 3; }
+.ml-mres-tr { margin-top: 8px; font: 900 19px/1.6 var(--ml-font-serif); }
+.ml-mres-tr em { display: inline-block; margin-right: 12px; padding: 0 9px; border: 2px solid var(--ml-v-red); border-radius: 5px; font-style: normal; color: var(--ml-v-red); }
+.ml-mres-gs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 22px; border: 1px solid var(--ml-v-gold-45); background: var(--ml-v-bg-75); text-align: center; }
+.ml-mres-gs > div { padding: 12px 16px; min-width: 0; }
+.ml-mres-gs > div + div { border-left: 1px solid var(--ml-v-gold-26); }
+.ml-mres-gs small { display: block; margin-bottom: 8px; font-size: 15px; }
+.ml-mres-gs h3 { margin-top: 10px; font: 900 18px/1.5 var(--ml-font-serif); }
+.ml-mres-hx { display: flex; flex-direction: column; gap: 7px; }
+.ml-mres-hx i { display: flex; gap: 16%; height: 8px; }
+.ml-mres-hx i::before, .ml-mres-hx i::after { content: ""; flex: 1; border-radius: 1px; background: var(--ml-v-yao); }
+.ml-mres-hx i[data-yang="true"]::after { content: none; }
+.ml-mres-hx i[data-moving="true"]::before, .ml-mres-hx i[data-moving="true"]::after { background: var(--ml-v-red); }
+.ml-mres-nt { margin-top: 8px !important; font-size: 15px; color: var(--ml-v-soft); }
+.ml-mres-dh { margin-top: 24px !important; }
+.ml-mres-dt { margin-top: 6px !important; }
+.ml-mres-dt > div { display: flex; padding: 9px 0; border-bottom: 1px solid var(--ml-v-gold-20); font-size: 16px; }
+.ml-mres-dt dt { flex: 0 0 82px; color: var(--ml-v-muted); }
+.ml-mres-dt dd { min-width: 0; overflow-wrap: anywhere; }
+.ml-back-hex { align-self: flex-start; margin-top: 6px; }
+
 @media (min-width: 720px) {
-  .ml-mritual { margin-inline: 0; border-radius: 32px; padding: 32px; }
-  .ml-mboard { max-width: 720px; width: 100%; margin: 0 auto; }
-  .ml-mhead { align-items: center; text-align: center; }
+  .ml-mres-ps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ml-mboard { padding-top: 20px; gap: 26px; }
+  .ml-mh-question { font-size: 46px; }
+  .ml-mritual { margin-inline: 0; border-radius: 12px; padding: 32px; }
   .ml-hexwrap { grid-template-columns: 260px minmax(0, 1fr); gap: var(--ml-space-6); max-width: 620px; margin: 0 auto; width: 100%; }
   .ml-gua-v { font-size: var(--ml-fs-heading); }
   .ml-gua-v-mid { font-size: var(--ml-fs-card-title); }
   .ml-gua-v-sm { font-size: var(--ml-fs-body); }
-  .ml-back-hex, .ml-read-head { display: none; }
-  .ml-mreading { max-width: none; }
-  .ml-mparas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ml-space-6); align-items: start; }
+  .ml-mres-bg { left: -48px; right: -48px; height: 640px; opacity: .6; background-size: cover; background-position: 0 0; transform: scaleX(-1); top: -116px; }
+  .ml-mres-bg::after { background: linear-gradient(180deg, var(--ml-v-bg-86), var(--ml-v-bg-10) 170px), linear-gradient(90deg, var(--ml-v-bg-10), var(--ml-v-bg-66)); }
+  .ml-mres-tr { margin: 0 0 26px; font-size: 22px; }
+  .ml-mres-tr em { padding: 3px 12px; margin-right: 16px; }
+  .ml-mres-top > .ml-res-do { order: 0; }
+  .ml-mres-gs > div { padding: 24px 30px 20px; }
+  .ml-mres-gs small { font-weight: 700; font-size: 17px; margin-bottom: 18px; }
+  .ml-mres-gs h3 { font-size: 23px; margin-top: 18px; }
+  .ml-mres-gs .ml-v-mu { font-size: 16px; }
+  .ml-mres-hx { gap: 11px; }
+  .ml-mres-hx i { height: 14px; }
+  .ml-mres-nt { margin-top: 12px !important; font-size: 16px; }
+  .ml-mres-dh { margin-top: 46px !important; font-size: 25px; }
+  .ml-mres-dt { margin-top: 14px !important; }
+  .ml-mres-dt > div { padding: 13px 0; font-size: 18px; }
+  .ml-mres-dt dt { flex-basis: 120px; }
 }
-
-/* 電腦：左卦象右解讀 */
 @media (min-width: 1100px) {
-  .ml-meihua[data-read="true"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ml-space-6); align-items: center; }
-  .ml-meihua[data-read="true"] .ml-mboard { margin: 0; max-width: none; }
-  .ml-meihua[data-read="true"] .ml-mhead { align-items: flex-start; text-align: left; }
-  .ml-meihua[data-read="true"] .ml-how, .ml-meihua[data-read="true"] .ml-mtools { justify-content: flex-start; }
-  .ml-meihua[data-read="true"] .ml-hexwrap { margin: 0; }
-  .ml-meihua[data-read="true"] .ml-cast-info { text-align: left; }
-  .ml-meihua[data-read="true"] .ml-mreading { margin: 0; max-width: 560px; }
-  .ml-meihua[data-read="true"] .ml-mparas { display: flex; flex-direction: column; gap: var(--ml-space-4); }
-  /* 解讀＋追問會越來越長：兩欄靠上對齊，卦象固定在左邊，右邊自己往下捲（同塔羅） */
-  .ml-meihua[data-read="true"] { align-items: start; }
-  .ml-meihua[data-read="true"] .ml-mboard { position: sticky; top: var(--ml-space-6); }
+  .ml-mres-bg { height: 900px; left: 50%; right: auto; width: 100vw; margin-left: -50vw; }
+  .ml-mres-top { display: grid; grid-template-columns: minmax(0, 640fr) minmax(0, 562fr); column-gap: 70px; grid-template-rows: auto 1fr; }
+  .ml-mres-top > .ml-res-do { grid-column: 1; grid-row: 2; align-self: start; }
+  .ml-mres-gua { grid-column: 2; grid-row: 1 / 3; }
+  .ml-mres-gs { margin-top: 0; }
+  .ml-mres-ps { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 64px; }
 }
 
 /* 體用的兩段各自不換行，放不下就整段換到下一行 */

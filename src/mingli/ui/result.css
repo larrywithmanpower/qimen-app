@@ -1,0 +1,43 @@
+/* 塔羅、梅花結果頁共用：問題、結論、各段解讀、下面的按鈕 */
+.ml-res { position: relative; display: flex; flex-direction: column; padding-top: 8px; min-width: 0; }
+.ml-res-q { font-size: 15px; color: var(--ml-v-muted); overflow-wrap: anywhere; }
+.ml-res .ml-ctx-view { text-align: left; }
+.ml-res-h1[data-long="true"] { font-size: 27px; }
+.ml-res-fail { margin-top: 10px; }
+.ml-res :is(.ml-ai-help, .ml-ai-refusal, .ml-ai-loading, .ml-ai-notice) { margin-inline: 0; max-width: none; text-align: left; justify-content: flex-start; }
+.ml-res .ml-ai-loading { padding: 14px 0; }
+.ml-res .ml-ai-notice { margin: 10px 0; }
+/* 各段：手機一段一段往下，電腦並排 */
+.ml-res-p { padding: 16px 0; border-bottom: 1px solid var(--ml-v-gold-20); min-width: 0; }
+.ml-res p { overflow-wrap: anywhere; }
+.ml-res .ml-res-b { font-size: 15px; color: var(--ml-v-muted); }
+.ml-res-p .ml-ai-cards { margin-top: 8px; }
+.ml-res .ml-note { margin-top: 14px; }
+.ml-res-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+.ml-res-ft p { grid-column: 1 / -1; font-size: 15px; color: var(--ml-v-muted); }
+.ml-res-ft button:first-of-type { grid-column: 1 / -1; }
+.ml-res .ml-combo { margin-top: 12px; }
+.ml-res .ml-combo-btn { align-self: stretch; }
+.ml-res-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+
+@media (min-width: 720px) {
+  .ml-res { padding-top: 20px; padding-bottom: 28px; }
+  .ml-res-q { font-size: 20px; color: var(--ml-v-soft); }
+  .ml-res-h1 { margin: 6px 0 20px; font-size: 48px; }
+  .ml-res-h1[data-long="true"] { font-size: 38px; }
+  .ml-res-do { margin-top: 0; border: 0; padding: 0; font-size: 21px; }
+  .ml-res-ps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 28px; margin-top: 48px; }
+  .ml-res-p { border-bottom: 0; border-top: 1px solid var(--ml-v-gold-30); padding: 20px 0 0; }
+  .ml-res-p h2 { font-size: 25px; margin-bottom: 8px; }
+  .ml-res-p > p, .ml-res .ml-tres-tx > p { font-size: 19px; line-height: 1.75; }
+  .ml-res .ml-res-b { font-size: 16px; line-height: 1.65; margin-top: 10px; }
+  .ml-res-ft { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 34px; }
+  .ml-res-ft p { order: 9; flex: 1 1 340px; margin-left: auto; text-align: right; font-size: 17px; }
+  .ml-res .ml-combo-btn { align-self: flex-start; }
+  .ml-res-ft .ml-v-ol { padding: 11px 24px; }
+}
+@media (min-width: 1100px) {
+  .ml-res-h1 { font-size: 56px; }
+  .ml-res-h1[data-long="true"] { font-size: 42px; }
+  .ml-res-ps { margin-top: 56px; gap: 36px; }
+}
