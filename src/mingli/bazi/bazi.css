@@ -95,3 +95,125 @@ button.ml-bz-step:hover { background: var(--ml-accent-soft); }
   .ml-bz-h { font-size: 32px; }
   .ml-bz-h3 { font-size: 20px; }
 }
+
+/* ===== 判斷與白話（照 2026-12 八字設計稿）===== */
+.ml-bazi[data-phase="chart"] { gap: 44px; }
+.ml-bazi[data-phase="chart"] { position: relative; }
+.ml-bz-side > * { margin-block: 0; }
+.ml-bz-redo {
+  align-self: flex-start; min-height: 44px; padding: 8px 20px; border: 1px solid var(--ml-accent); border-radius: 6px;
+  background: transparent; color: var(--ml-accent); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+}
+.ml-bz-redo:hover { background: var(--ml-accent-soft); }
+.ml-bz-head { margin: 10px 0 0; font-family: var(--ml-font-serif); font-size: 33px; line-height: 1.4; font-weight: 900; text-wrap: balance; }
+.ml-bz-body { margin: 0; font-size: 17px; line-height: 1.8; color: var(--ml-ink-body); text-wrap: pretty; }
+.ml-bz-do { margin: 4px 0 0; font-size: 17px; line-height: 1.75; color: var(--ml-ink); text-wrap: pretty; }
+.ml-bz-do b { margin-right: 14px; font-family: var(--ml-font-serif); font-weight: 900; color: var(--ml-accent); }
+.ml-bz-terms { font-size: 16px; line-height: 1.7; color: var(--ml-ink-body); }
+.ml-bz-terms summary { display: flex; align-items: center; min-height: 44px; color: var(--ml-accent); cursor: pointer; }
+.ml-bz-terms summary::after { content: '＋'; margin-left: 8px; }
+.ml-bz-terms[open] summary::after { content: '－'; }
+.ml-bz-terms dl { display: grid; gap: 4px 24px; margin: 0; }
+.ml-bz-terms dl > div { display: flex; gap: 12px; }
+.ml-bz-terms dt { flex: 0 0 5.4em; font-weight: 700; color: var(--ml-ink); }
+.ml-bz-terms dd { margin: 0; }
+
+/* 怎麼判斷：手機是左邊項目名、右邊往下排；電腦是四欄表格 */
+.ml-bz-judge { display: flex; flex-direction: column; gap: var(--ml-space-3); min-width: 0; }
+.ml-bz-judge table, .ml-bz-judge tbody { display: block; }
+.ml-bz-judge tr { display: grid; grid-template-columns: 62px minmax(0, 1fr); padding: 13px 0; border-top: 1px solid var(--ml-bz-line); }
+.ml-bz-judge th, .ml-bz-judge td { display: block; padding: 0; font-size: 17px; line-height: 1.7; font-weight: 400; text-align: left; text-wrap: pretty; }
+.ml-bz-judge th { grid-row: 1 / span 3; padding-top: 3px; color: var(--ml-ink-soft); }
+.ml-bz-ref { display: block; width: fit-content; margin-top: 2px; padding: 0 6px; border: 1px solid var(--ml-bz-line); border-radius: 4px; font-size: 15px; line-height: 1.5; color: var(--ml-accent); }
+.ml-bz-judge td { grid-column: 2; }
+.ml-bz-judge .ml-bz-val { font-family: var(--ml-font-serif); font-size: 21px; line-height: 1.5; font-weight: 900; color: var(--ml-accent); }
+.ml-bz-val span { margin-right: 6px; }
+.ml-bz-judge .ml-bz-why { margin-top: 7px; font-size: 15px; color: var(--ml-ink-soft); }
+.ml-bz-why b { margin-right: 10px; font-weight: 400; color: var(--ml-accent); }
+
+.ml-bz-say { display: flex; flex-direction: column; gap: 14px; margin-top: var(--ml-space-2); }
+.ml-bz-say p { flex: 1; margin: 0; font-size: 17px; line-height: 1.85; text-wrap: pretty; }
+.ml-bz-say b { margin-right: 14px; font-family: var(--ml-font-serif); font-weight: 900; color: var(--ml-accent); }
+
+/* 文昌、月老：手機圖在上、字疊在圖的下緣；平板以上左右排 */
+.ml-bz-scene { display: flex; flex-direction: column; min-width: 0; }
+.ml-bz-scene-t { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ml-bz-scene-t .ml-bz-h3 { margin: 0; }
+.ml-bz-big { font-size: 29px; line-height: 1.42; letter-spacing: 0; }
+.ml-bz-ev { margin: 10px 0 0; padding-top: 12px; border-top: 1px solid var(--ml-bz-line); font-size: 15px; line-height: 1.8; color: var(--ml-ink-soft); text-wrap: pretty; }
+.ml-bz-ev b { margin-right: 12px; font-weight: 500; color: var(--ml-accent); }
+.ml-bz-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.ml-bz-scene[data-id="love"] .ml-bz-pic {
+  height: 430px; margin: 0 -14px -70px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, black 14%, black 60%, transparent); mask-image: linear-gradient(180deg, transparent, black 14%, black 60%, transparent);
+}
+/* 文昌的圖只有 160px，放大會糊，照原尺寸用圓形淡出 */
+.ml-bz-scene[data-id="work"] .ml-bz-pic {
+  align-self: center; width: 160px; height: 160px; margin-bottom: 8px;
+  -webkit-mask-image: radial-gradient(circle, black 56%, transparent 71%); mask-image: radial-gradient(circle, black 56%, transparent 71%);
+}
+
+.ml-bz-ai { display: flex; flex-direction: column; align-items: stretch; gap: var(--ml-space-4); min-width: 0; padding-top: 28px; border-top: 1px solid var(--ml-bz-line); }
+.ml-bz-ai .ml-ctx-open { align-self: flex-start; }
+.ml-bz-topics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ml-space-2); max-width: 560px; }
+.ml-bz-aifail { margin: 0; font-size: 16px; line-height: 1.7; color: var(--ml-ink-body); }
+.ml-bz-foot { display: flex; flex-direction: column; gap: var(--ml-space-3); }
+
+@media (min-width: 720px) {
+  .ml-bz-head { font-size: 50px; line-height: 1.38; }
+  .ml-bz-body, .ml-bz-do { font-size: 19px; line-height: 1.85; }
+  .ml-bz-do b { font-size: 21px; }
+  .ml-bz-side .ml-bz-do b { display: block; }
+  .ml-bz-terms dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ml-bz-judge tr { grid-template-columns: 78px 222px minmax(0, 1fr); padding: 14px 0; }
+  .ml-bz-judge th, .ml-bz-judge td { font-size: 18px; }
+  .ml-bz-judge td { grid-column: auto; padding-right: 14px; }
+  .ml-bz-judge .ml-bz-val { grid-row: 1 / span 2; font-size: 22px; }
+  .ml-bz-judge .ml-bz-why { grid-column: 3; margin-top: 4px; font-size: 16px; }
+  .ml-bz-why b { display: none; }
+  .ml-bz-say { flex-direction: row; gap: 40px; margin-top: var(--ml-space-3); }
+  .ml-bz-say p { font-size: 19px; }
+  .ml-bz-say b { font-size: 21px; }
+  .ml-bz-scene { display: grid; align-items: center; gap: 0 40px; }
+  .ml-bz-scene[data-side="left"] { grid-template-columns: 240px minmax(0, 1fr); }
+  .ml-bz-scene[data-side="right"] { grid-template-columns: minmax(0, 1fr) 400px; }
+  .ml-bz-scene[data-side="right"] .ml-bz-pic { order: 2; }
+  .ml-bz-scene[data-id="love"] .ml-bz-pic { height: 560px; margin: 0; }
+  .ml-bz-scene[data-id="work"] .ml-bz-pic { justify-self: center; margin: 0; }
+  .ml-bz-scene-t { gap: 14px; }
+  .ml-bz-big { font-size: 36px; }
+  .ml-bz-ev { font-size: 17px; }
+}
+@media (min-width: 1100px) {
+  .ml-bz-judge table { display: table; width: 100%; border-collapse: collapse; }
+  .ml-bz-judge tbody { display: table-row-group; }
+  .ml-bz-judge tr { display: table-row; }
+  .ml-bz-judge th, .ml-bz-judge td { display: table-cell; padding: 17px 24px 17px 0; border-top: 1px solid var(--ml-bz-line); font-size: 19px; line-height: 1.65; vertical-align: top; }
+  .ml-bz-judge th { width: 120px; }
+  .ml-bz-ref { display: inline-block; margin: 0 0 0 8px; }
+  .ml-bz-judge .ml-bz-val { width: 260px; font-size: 25px; line-height: 1.35; }
+  .ml-bz-judge .ml-bz-why { width: 400px; font-size: 17px; line-height: 1.85; }
+  .ml-bz-say { gap: 60px; }
+  .ml-bz-say p { font-size: 20px; }
+  .ml-bz-scene { gap: 0 80px; }
+  .ml-bz-scene[data-side="left"], .ml-bz-scene[data-side="right"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ml-bz-scene[data-id="love"] .ml-bz-pic { height: 660px; -webkit-mask-image: linear-gradient(270deg, black 62%, transparent 98%), linear-gradient(180deg, transparent, black 16%, black 62%, transparent); mask-image: linear-gradient(270deg, black 62%, transparent 98%), linear-gradient(180deg, transparent, black 16%, black 62%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+  .ml-bz-scene-t .ml-bz-h3 { font-size: 22px; }
+  .ml-bz-big { font-size: 42px; }
+  .ml-bz-scene-t .ml-bz-body, .ml-bz-scene-t .ml-bz-do { font-size: 20px; }
+}
+
+/* 開頭後面那層山霧（手機稿沒有）；兩邊各留 8px，電腦的捲軸才不會撐出橫向捲動 */
+@media (min-width: 720px) {
+  .ml-bazi[data-phase="chart"]::before {
+    content: ''; position: absolute; z-index: -1; left: 50%; top: 400px; width: calc(100vw - 16px); height: 560px; opacity: .4; pointer-events: none;
+    background: url('/mingli/east/meihua.webp') 50% 100% / cover no-repeat; transform: translateX(-50%) scaleX(-1);
+    -webkit-mask-image: linear-gradient(180deg, transparent 10%, black 48%, black 60%, transparent 98%); mask-image: linear-gradient(180deg, transparent 10%, black 48%, black 60%, transparent 98%);
+  }
+  .ml-bz-marks { display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .ml-bz-scene[data-id="love"] .ml-bz-pic { margin-right: -24px; }
+}
+@media (min-width: 1100px) {
+  .ml-bazi[data-phase="chart"]::before { top: 180px; opacity: .55; }
+  .ml-bz-scene[data-id="love"] .ml-bz-pic { margin-right: max(-144px, calc((1136px - 100vw) / 2 + 8px)); }
+}
