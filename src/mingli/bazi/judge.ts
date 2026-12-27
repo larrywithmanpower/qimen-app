@@ -471,3 +471,6 @@ function judgeNoHour(pillars: string[]): BaziJudgement {
 
 // 四柱干支（年月日時；不知道時辰只給三柱）→ 全部判斷
 export const judge = (pillars: string[]): BaziJudgement => (pillars.length === 4 ? judgeFull(pillars, true) : judgeNoHour(pillars))
+
+// 含月支的會局不算會時的強弱（S24「會局結論不同」的另一種看法，畫面說明用）
+export const strengthWithoutBureau = (pillars: string[]): Strength => strengthOf(read(pillars, false), pillars.length === 4).strength
