@@ -7,7 +7,7 @@ import { isClock, updatePerson, type Person } from '../storage/birth'
 import { TIMES, timeIndexOf } from '../storage/times'
 import { useBirth, type BirthState } from '../storage/useBirth'
 import type { Gender } from '../ziwei/engine'
-import { BirthChooser } from './BirthKit'
+import { ClearFailed, BirthChooser } from './BirthKit'
 import { daysInMonth, formatDisplay, toIso } from './dateMath'
 import { setRealm } from './fx'
 import { IMAGES, bgOf } from './images'
@@ -41,9 +41,10 @@ interface FormProps {
   onSaved: (p: Person) => void
   onCancel?: () => void
   onClear?: () => void
+  clearFailed?: boolean
 }
 
-export function BirthForm({ person, need, preview = false, onSaved, onCancel, onClear }: FormProps) {
+export function BirthForm({ person, need, preview = false, onSaved, onCancel, onClear, clearFailed = false }: FormProps) {
   const now = new Date()
   const today = toIso(now.getFullYear(), now.getMonth() + 1, now.getDate())
   const [cal, setCal] = useState<Cal>('solar')
@@ -206,6 +207,7 @@ export function BirthForm({ person, need, preview = false, onSaved, onCancel, on
           <div className="ml-bi-sub">
             {onCancel && <button type="button" className="ml-v-ol" data-testid="ml-birth-cancel" onClick={onCancel}>先不改，回命盤</button>}
             {onClear && <button type="button" className="ml-v-ol" data-testid="ml-birth-clear" onClick={onClear}>刪除生日</button>}
+            <ClearFailed state={{ clearFailed }} />
           </div>
         )}
       </div>
@@ -235,7 +237,7 @@ export function BirthGate({ birth, need, preview }: { birth: BirthState; need?: 
   if (birth.phase === 'loading') return <section className="ml-v" data-phase="loading" />
   if (birth.phase === 'choose') return <section className="ml-v" data-phase="choose"><BirthChooser people={birth.others} onPick={birth.pick} /></section>
   const lack = birth.person && !birth.cancel ? need?.(birth.person) : undefined
-  return <BirthForm key={JSON.stringify(birth.person)} person={birth.person} need={lack} preview={preview} onSaved={birth.saved} onCancel={birth.cancel} onClear={birth.person ? birth.clear : undefined} />
+  return <BirthForm key={JSON.stringify(birth.person)} person={birth.person} need={lack} preview={preview} onSaved={birth.saved} onCancel={birth.cancel} onClear={birth.person ? birth.clear : undefined} clearFailed={birth.clearFailed} />
 }
 
 // #/birth：單獨打開填生日；存好就去命盤

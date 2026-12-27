@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 
-import { db } from './fakeDb'
+import { broken, db } from './fakeDb'
 import { choosePerson, clearPerson, loadPerson, mergeLegacy, mergePerson, natalBirthOf, personText, updatePerson, ziweiBirthOf } from '../birth'
+import { addEntry } from '../followup'
+import { WIPED, onWipe, renewMark } from '../wipe'
 
 const BIRTH = { solarDate: '1990-05-15', timeIndex: 4, gender: '女' }
 const NATAL = { date: '1990-05-15', time: '08:30', cityId: 'taipei' }
@@ -110,5 +112,45 @@ describe('讀寫（IndexedDB）', () => {
     await updatePerson({ date: BIRTH.solarDate, gender: '女' })
     await clearPerson()
     for (const k of ['ml-person', 'ml-birth', 'ml-natal']) expect(db.has(k)).toBe(false)
+  })
+  describe('刪除時寫不進去', () => {
+    const KEYS = ['ml-person', 'ml-birth', 'ml-natal', 'ml-bazi-ai:1990-05-15|女|4|x', 'ml-followup:1990-05-15|女|4']
+    const left = () => [...db.keys()].filter((k) => k !== WIPED)
+    beforeEach(() => { KEYS.forEach((k) => db.set(k, [])) })
+    afterEach(() => { broken.put = 0; broken.del = false })
+    const entry = { type: 'reading', q: '', layer: 'natal', date: '2026-06-01', reading: {} } as never
+    for (const old of [undefined, '舊記號']) {
+      it(`空間滿了（原本${old ? '有' : '沒有'}記號）→ 照樣全部刪掉，記號補寫，別的分頁寫不回來`, async () => {
+        if (old) db.set(WIPED, old)
+        const other = await renewMark()
+        broken.put = 1
+        expect(await clearPerson()).toBe(true)
+        expect(left()).toEqual([])
+        expect(db.get(WIPED)).toBeTruthy()
+        expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+        expect(left()).toEqual([])
+      })
+    }
+    it('記號怎麼樣都寫不進去 → 還是刪掉；舊記號也不留，拿著它的分頁寫不回來', async () => {
+      db.set(WIPED, '舊記號')
+      const other = await renewMark()
+      broken.put = 2
+      expect(await clearPerson()).toBe(true)
+      expect([...db.keys()]).toEqual([])
+      expect(await addEntry(KEYS[4], entry, other)).toBeNull()
+      expect([...db.keys()]).toEqual([])
+    })
+    it('連刪除都失敗 → 回報沒刪成功，不通知畫面清掉；好了再按就刪掉', async () => {
+      const told = vi.fn()
+      onWipe(told)
+      broken.del = true
+      expect(await clearPerson()).toBe(false)
+      expect(db.has('ml-person')).toBe(true)
+      expect(told).not.toHaveBeenCalled()
+      broken.del = false
+      expect(await clearPerson()).toBe(true)
+      expect(left()).toEqual([])
+      expect(told).toHaveBeenCalledTimes(1)
+    })
   })
 })

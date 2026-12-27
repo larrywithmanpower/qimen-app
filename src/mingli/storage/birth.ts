@@ -137,7 +137,7 @@ export async function choosePerson(pick: Person): Promise<PersonStore> {
   return { current: pick, others, undecided: false }
 }
 
-// 清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄、八字的 AI 解讀與追問
-export async function clearPerson(): Promise<void> {
-  await wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
+// 回傳有沒有刪成功。清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄、八字的 AI 解讀與追問
+export async function clearPerson(): Promise<boolean> {
+  return wipeSaved([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
 }

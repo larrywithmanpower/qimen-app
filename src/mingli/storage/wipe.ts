@@ -31,19 +31,32 @@ export const transact = (work: (s: IDBObjectStore) => void): Promise<void> =>
   })
 
 const PREFIXES = ['ml-bazi-ai:', 'ml-followup:']
-// 按「刪除生日」：八字的解讀與追問、紫微的對話全部清掉（包含改生日之前那幾份）。
+const newMark = (s: IDBObjectStore) => { s.put(`${Date.now()}-${Math.random()}`, WIPED) }
+// 按「刪除生日」：八字的解讀與追問、紫微的對話全部清掉（包含改生日之前那幾份），回傳有沒有刪成功。
 // births 是存生日的 key，要在同一個 transaction 刪：分兩步的話，中間打開的分頁會拿到新記號配舊生日，之後又寫得進去
-export async function wipeSaved(births: string[] = []): Promise<void> {
-  wipeListeners.forEach((fn) => fn())
-  mark = null
-  try {
-    await transact((s) => {
-      s.put(`${Date.now()}-${Math.random()}`, WIPED)
-      births.forEach((k) => s.delete(k))
-      const all = s.getAllKeys()
-      all.onsuccess = () => all.result.forEach((k) => { if (typeof k === 'string' && PREFIXES.some((p) => k.startsWith(p))) s.delete(k) })
-    })
-  } catch {
-    // 沒有可清的東西
+export async function wipeSaved(births: string[] = []): Promise<boolean> {
+  const remove = (s: IDBObjectStore) => {
+    births.forEach((k) => s.delete(k))
+    const all = s.getAllKeys()
+    all.onsuccess = () => all.result.forEach((k) => { if (typeof k === 'string' && PREFIXES.some((p) => k.startsWith(p))) s.delete(k) })
   }
+  try {
+    try {
+      await transact((s) => { newMark(s); remove(s) })
+    } catch {
+      // 空間滿了，記號寫不進去會連刪除一起取消：改成只刪（不需要空間）。舊記號也刪掉，拿著它的分頁就寫不回來；
+      // 補寫記號緊接著排隊，不等刪完才送，中間不留空檔給別的分頁
+      store = null // 連線壞掉的話用同一條會一直失敗，重開一條
+      const gone = transact((s) => { s.delete(WIPED); remove(s) })
+      const marked = transact(newMark).catch(() => {}) // 還是寫不進去也算刪成功
+      await gone
+      await marked
+    }
+  } catch {
+    return false
+  } finally {
+    mark = null
+  }
+  wipeListeners.forEach((fn) => fn())
+  return true
 }

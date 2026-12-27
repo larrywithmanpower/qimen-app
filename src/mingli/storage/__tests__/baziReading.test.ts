@@ -113,13 +113,13 @@ describe('八字解讀存在裝置上', () => {
     expect(await addFollowup(k, 2, fu('問'))).toBeNull()
     expect(db.has(k)).toBe(false)
   })
-  it('IndexedDB 不能用：讀到空的、存和清都不丟錯', async () => {
+  it('IndexedDB 不能用：讀到空的、存和清都不丟錯，刪除回報沒成功', async () => {
     broken.on = true
     expect(await loadReadings(birth)).toEqual({})
     await expect(saveReading(readingKey(of()), saved('甲'), await pageMark())).resolves.toBeUndefined()
     await expect(addFollowup(readingKey(of()), 1, fu('問'))).resolves.toBeNull()
     await expect(clearFollowups(readingKey(of()), 1)).resolves.toBeNull()
-    await expect(wipeSaved()).resolves.toBeUndefined()
+    await expect(wipeSaved()).resolves.toBe(false)
   })
 })
 

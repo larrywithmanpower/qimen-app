@@ -17,7 +17,7 @@ import Phrases from '../../ui/Phrases'
 import ChartTabs from '../../ui/ChartTabs'
 import { BirthGate } from '../../ui/BirthPage'
 import { BirthWho } from '../../ui/BirthHead'
-import { OtherBirths } from '../../ui/BirthKit'
+import { ClearFailed, OtherBirths } from '../../ui/BirthKit'
 import { bgOf, IMAGES } from '../../ui/images'
 import { ziweiBirthOf } from '../../storage/birth'
 import type { Birth, Person } from '../../storage/birth'
@@ -519,6 +519,7 @@ function BirthFoot({ state, onClear }: { state: BirthState; onClear: () => void 
   return (
     <div className="ml-zw-ft">
       <button type="button" className="ml-v-ol" data-testid="ml-clear-birth" onClick={onClear}>刪除生日</button>
+      <ClearFailed state={state} />
       <OtherBirths others={state.others} onPick={state.pick} />
       <p className="ml-v-mu" data-testid="ml-privacy-line">生日只存在這台裝置，不會上傳。問問題時只送出盤和你寫的字，不含生日。</p>
     </div>

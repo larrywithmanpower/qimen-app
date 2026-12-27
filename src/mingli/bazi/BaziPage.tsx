@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from 'react'
 import './bazi.css'
 import { prefersReduced, setRealm } from '../ui/fx'
 import { BirthGate } from '../ui/BirthPage'
-import { OtherBirths } from '../ui/BirthKit'
+import { ClearFailed, OtherBirths } from '../ui/BirthKit'
 import ChartTabs from '../ui/ChartTabs'
 import { IMAGES } from '../ui/images'
 import { TIMES } from '../storage/times'
@@ -283,8 +283,6 @@ function ChartView({ chart, person, state }: { chart: BaziChart; person: Person;
   // 剛才問 AI 的那一步還沒看到結果就離開過：回來停在那一步，看得到結果
   const [asked] = useState(() => pendingOf(birthKey(person)))
   const [sel, setSel] = useState(() => { const i = chart.luck.findIndex((s) => s.stem + s.branch === asked?.luck); return i < 0 ? start : i })
-  // 自己點過大運沒有：還沒起運或已經走完的人，停在的那一步是預設，點了才算是選的
-  const [touched, setTouched] = useState(!!asked?.luck)
   return (
     <section className="ml-v ml-bazi" data-testid="ml-bazi" data-phase="chart">
       <div className="ml-bz-top">
@@ -304,13 +302,14 @@ function ChartView({ chart, person, state }: { chart: BaziChart; person: Person;
         <PillarTable chart={chart} />
       </div>
       <Judge plain={plain} />
-      <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={(i) => { setSel(i); setTouched(true) }} />
+      <Luck chart={chart} plain={plain} now={now} sel={sel} setSel={setSel} />
       <Scene id="work" side="left" label="文昌，適合做什麼工作" img={IMAGES.baziWork} say={plain.work} />
       <Scene id="love" side="right" label="月老，感情與人際" img={IMAGES.baziLove} say={plain.love} />
-      {/* AI 看的是畫面上選中的那一步；還沒起運或已經走完、又沒點過時不送大運，免得被說成現在 */}
-      <BaziAi person={person} chart={chart} plain={plain} luck={at !== 'now' && !touched ? undefined : chart.luck[sel]} current={at === 'now' ? chart.luck[start] : undefined} year={yearAt(chart, now)} />
+      {/* AI 看的是畫面上選中的那一步；還沒起運或已經走完的人停在預設那步時不送大運，免得被說成現在；點走再點回來也一樣 */}
+      <BaziAi person={person} chart={chart} plain={plain} luck={at !== 'now' && sel === start ? undefined : chart.luck[sel]} current={at === 'now' ? chart.luck[start] : undefined} year={yearAt(chart, now)} />
       <div className="ml-bz-foot">
         <button type="button" className="ml-v-ol" data-testid="ml-bz-clear" onClick={() => { void state.clear() }}>刪除生日</button>
+        <ClearFailed state={state} />
         <OtherBirths others={state.others} onPick={state.pick} />
         <p className="ml-bz-note" data-testid="ml-bz-method">以出生地時鐘時間排盤，節氣時刻用台灣時間。</p>
         <p className="ml-bz-note" data-testid="ml-bz-privacy">生日只存在這台裝置，不會上傳。AI 解讀和追問也存在這台裝置，刪除生日會一起清掉。</p>
