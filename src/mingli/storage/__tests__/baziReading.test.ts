@@ -98,6 +98,19 @@ describe('八字解讀存在裝置上', () => {
     await saveReading(readingKey(of()), saved('甲'), await pageMark())
     expect(mine()).toHaveLength(1)
   })
+  it('新的寫好時，把畫面上那一份（近況不同）換掉；那份已經被別的分頁換過就留著；刪除過的一筆都不寫', async () => {
+    const a = readingKey(of({ context: '剛搬家' })), b = readingKey(of())
+    await saveReading(a, saved('舊的', 1), await pageMark())
+    await saveReading(b, saved('新的', 2), await pageMark(), { key: a, at: 1 })
+    expect(mine()).toEqual([b])
+    await saveReading(a, saved('別的分頁寫的', 3), await pageMark())
+    await saveReading(b, saved('再新的', 4), await pageMark(), { key: a, at: 1 })
+    expect(mine().sort()).toEqual([a, b].sort())
+    const before = await pageMark()
+    await clearPerson()
+    await saveReading(b, saved('晚到的', 5), before, { key: a, at: 3 })
+    expect(mine()).toEqual([])
+  })
   it('追問只寫進同一份解讀：重新解讀過或刪掉了就不寫', async () => {
     const k = readingKey(of()), q = [{ type: 'followup', q: '問', layer: 'natal', date: '', result: { action: 'refuse', text: 'x' } }] as unknown as ThreadEntry[]
     await saveReading(k, saved('舊的', 1), await pageMark())

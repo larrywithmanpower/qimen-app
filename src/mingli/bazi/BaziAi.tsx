@@ -24,8 +24,12 @@ const dayText = (ms: number) => {
 
 // luck：畫面上選中的大運；current：現在真的在走的那步
 export default function BaziAi({ person, chart, plain, luck, current, year }: { person: Person; chart: BaziChart; plain: Plain; luck: Gz | undefined; current: Gz | undefined; year: Gz }) {
-  const [topic, setTopic] = useState<Topic>(() => TOPICS.find((t) => t === pendingOf(birthKey(person))?.topic) ?? '個性')
-  const [context, setContext] = useState(session.context)
+  // 上次問的還沒看到結果就離開過：連近況一起還原，才找得到那一份
+  const [asked] = useState(() => pendingOf(birthKey(person)))
+  const [topic, setTopic] = useState<Topic>(() => TOPICS.find((t) => t === asked?.topic) ?? '個性')
+  // 在別頁改過的近況：先留著，看完上次的結果再讓使用者換過去
+  const [newer, setNewer] = useState(() => (asked && (asked.context ?? '') !== (clipContext(session.context) ?? '') ? session.context : null))
+  const [context, setContext] = useState(newer === null ? session.context : asked?.context ?? '')
   const clean = clipContext(context)
   const facts = baziFacts(chart, plain, topic, luck, year, current), tone = baziTone(facts), question = TOPIC_QUESTION[topic]
   const ai = useBaziReading({ birth: birthKey(person), topic, luck: luck ? luck.stem + luck.branch : '', year: year.stem + year.branch, context: clean })
@@ -48,7 +52,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
           <button key={t} type="button" data-testid={`ml-bz-topic-${t}`} aria-pressed={t === topic} disabled={loading} onClick={() => setTopic(t)}>{t}</button>
         ))}
       </div>
-      <ContextField value={context} canEdit={!loading} onChange={(v) => { setContext(v); updateSession({ context: v }) }} />
+      <ContextField key={newer === null ? 'now' : 'asked'} value={context} canEdit={!loading} onChange={(v) => { setContext(v); updateSession({ context: v }) }} />
       {loading && <AiLoading />}
       {!loading && refusal && <AiRefusalView refusal={refusal} />}
       {!loading && issue && !refusal && (
@@ -56,6 +60,12 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
           <p className="ml-bz-aifail" data-testid="ml-bz-ai-error" role="status">{'limited' in issue && issue.limited ? AI_LIMIT_TEXT : 'AI 暫時無法解讀，稍後再試。上面的說明不受影響'}{saved && '。下面是上次的解讀'}</p>
           <AiHelpLine />
         </>
+      )}
+      {!loading && newer !== null && (
+        <div className="ml-bz-again" data-testid="ml-bz-ai-newer">
+          <p className="ml-bz-note">這是你上次問的結果。你後來{newer.trim() ? `把近況改成「${newer.trim()}」` : '把近況清空了'}，要用新的再問，按這裡。</p>
+          <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-use-newer" onClick={() => { setContext(newer); updateSession({ context: newer }); setNewer(null) }}>改用新的近況</button>
+        </div>
       )}
       {!loading && saved && (
         <>
@@ -68,6 +78,7 @@ export default function BaziAi({ person, chart, plain, luck, current, year }: { 
           />
           <div className="ml-bz-again">
             <button type="button" className="ml-v-ol" data-testid="ml-bz-ai-again" disabled={followup.status === 'loading'} onClick={ask}>重新解讀</button>
+            {ai.hadContext && <p className="ml-bz-note" data-testid="ml-bz-ai-had-context">上次有寫補充近況，這次沒有；要一樣的話先填回去。</p>}
             <p className="ml-bz-note">會再用掉一次今天的 AI 次數，寫好後換掉這一份。</p>
           </div>
         </>

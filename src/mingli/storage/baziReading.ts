@@ -84,12 +84,21 @@ const transact = (work: (s: IDBObjectStore) => void): Promise<void> =>
     return promisifyRequest(s.transaction)
   })
 
-// 新的解讀。since：按下按鈕那時這個分頁的記號。存不進去就只在這次畫面使用
-export async function saveReading(key: string, value: SavedReading, since: Mark): Promise<void> {
+// 被換掉的那一份；at 用來確認還是畫面上看到的那份
+export interface Replaced { key: string; at: number }
+
+// 新的解讀。since：按下按鈕那時這個分頁的記號；old：畫面上顯示、要被換掉的那一份（近況不同時 key 不一樣）。存不進去就只在這次畫面使用
+export async function saveReading(key: string, value: SavedReading, since: Mark, old?: Replaced): Promise<void> {
   try {
     await transact((s) => {
       const now = s.get(WIPED)
-      now.onsuccess = () => { if (now.result === since) s.put({ ...value, followups: capThread(value.followups) }, key) }
+      now.onsuccess = () => {
+        if (now.result !== since) return
+        s.put({ ...value, followups: capThread(value.followups) }, key)
+        if (!old || old.key === key) return
+        const was = s.get(old.key)
+        was.onsuccess = () => { if (isSaved(was.result) && was.result.at === old.at) s.delete(old.key) }
+      }
     })
   } catch {
     // 存不進去就只在這次畫面使用

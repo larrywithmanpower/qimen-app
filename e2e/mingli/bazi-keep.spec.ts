@@ -320,6 +320,101 @@ for (const [mode, seen, words] of [['refuse', 'ml-ai-refusal', '1925'], ['limit'
   })
 }
 
+for (const [mode, seen, words] of [['refuse', 'ml-ai-refusal', '1925'], ['limit', 'ml-bz-ai-error', '今天的 AI 次數用完了'], ['fail', 'ml-bz-ai-error', 'AI 暫時無法解讀'], ['ok', 'ml-ai-reading', '第 1 份'], ['ok 前先回來', 'ml-ai-reading', '第 1 份']] as const) {
+  test.describe('等的時候到紫微改了近況', () => {
+    test.use({ consoleAllow: [/status of (429|502)/] })
+    test(`${mode}：回到八字看得到上次的結果，沒有再叫 AI；再用新的近況問`, async ({ page }) => {
+      const ai = await setup(page)
+      ai.mode = 'hold'
+      await topic(page, '工作')
+      await go(page).click()
+      await expect.poll(() => ai.held.length).toBe(1)
+      await page.getByTestId('ml-me-ziwei').click()
+      await page.getByTestId('ml-context-open').click()
+      await page.getByTestId('ml-context-input').fill('剛搬家')
+      if (mode === 'ok 前先回來') {
+        await page.getByTestId('ml-me-bazi').click()
+        await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+        await ai.held[0]('ok')
+      } else {
+        const back = page.waitForResponse((r) => r.url().includes(MOCK_URL) && r.request().method() === 'POST')
+        await ai.held[0](mode)
+        await back
+        await page.waitForTimeout(200)
+        await page.getByTestId('ml-me-bazi').click()
+      }
+      await expect(box(page).getByTestId(seen)).toContainText(words)
+      await expect(page.getByTestId('ml-bz-topic-工作')).toHaveAttribute('aria-pressed', 'true')
+      expect(ai.sent).toHaveLength(1)
+      expect((await storedKeys(page)).filter((k) => k.includes('搬家'))).toEqual([])
+      // 看過之後，換成在紫微打的近況再問：打的字還在
+      ai.mode = 'ok'
+      await expect(page.getByTestId('ml-bz-ai-newer')).toContainText('剛搬家')
+      await checkLayout(page)
+      await page.getByTestId('ml-bz-ai-use-newer').click()
+      await expect(page.getByTestId('ml-context-input')).toHaveValue('剛搬家')
+      await expect(page.getByTestId(seen)).toHaveCount(0)
+      await go(page).click()
+      await expect(reading(page)).toContainText('第 2 份')
+      expect(ai.sent.map((b) => b.context ?? '')).toEqual(['', '剛搬家'])
+    })
+  })
+}
+
+test('帶近況問過，重新整理後近況空白：看得到那份和提醒；重新解讀後只剩新的那一份，追問也換掉', async ({ page }) => {
+  const ai = await setup(page)
+  await page.getByTestId('ml-context-open').click()
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(page.getByTestId('ml-bz-ai-had-context')).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toContainText('第 1 份')
+  const note = page.getByTestId('ml-bz-ai-had-context')
+  await expect(note).toHaveText('上次有寫補充近況，這次沒有；要一樣的話先填回去。')
+  // 填回去就是同一份，不用提醒
+  await page.getByTestId('ml-context-open').click()
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(note).toHaveCount(0)
+  await page.getByTestId('ml-context-input').fill('')
+  await expect(note).toBeVisible()
+  const old = await aiKeys(page)
+  await page.clock.setFixedTime(new Date('2026-06-02T12:00:00+08:00'))
+  await again(page).click()
+  await expect(reading(page)).toContainText('第 2 份')
+  await expect(note).toHaveCount(0)
+  const now = await aiKeys(page)
+  expect(now).toHaveLength(1)
+  expect(now).not.toEqual(old)
+  // 畫面上也換掉了：填回舊的近況，不會冒出舊的那份
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await expect(go(page)).toBeVisible()
+  await page.reload()
+  await expect(reading(page)).toContainText('第 2 份')
+  expect(ai.sent).toHaveLength(2)
+})
+
+test('帶近況問過、重新整理後重新解讀，中途刪除生日：一份都不留', async ({ page }) => {
+  const ai = await setup(page)
+  await page.getByTestId('ml-context-open').click()
+  await page.getByTestId('ml-context-input').fill('剛搬家')
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  await page.reload()
+  await expect(page.getByTestId('ml-bz-ai-had-context')).toBeVisible()
+  ai.mode = 'hold'
+  await again(page).click()
+  await expect.poll(() => ai.held.length).toBe(1)
+  await page.getByTestId('ml-bz-clear').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  const back = page.waitForResponse((r) => r.url().includes(MOCK_URL) && r.request().method() === 'POST')
+  await ai.held[0]()
+  await back
+  await page.waitForTimeout(200)
+  expect(await aiKeys(page)).toEqual([])
+})
+
 test('等解讀時刪除生日、再填同一個生日：馬上可以按，只多叫 1 次，新的存得下來，舊的回答不會冒出來', async ({ page }) => {
   const ai = await setup(page)
   ai.mode = 'hold'

@@ -722,8 +722,8 @@
   "id": "BK2",
   "desc": "刪除生日後，晚到的回答又寫回來",
   "file": "src/mingli/storage/baziReading.ts",
-  "find": "if (now.result === since) s.put(",
-  "replace": "if (true) s.put(",
+  "find": "if (now.result !== since) return\n",
+  "replace": "",
   "test": "src/mingli/storage/__tests__/baziReading.test.ts"
  },
  {
@@ -755,7 +755,7 @@
   "id": "BK6",
   "desc": "解讀沒存進裝置（Playwright）",
   "file": "src/mingli/bazi/useBaziReading.ts",
-  "find": "  await saveReading(key, saved, since)\n",
+  "find": "  await saveReading(key, saved, since, old)\n",
   "replace": "",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
@@ -934,7 +934,7 @@
   "id": "BK27",
   "desc": "離開時才回來的婉拒、失敗不見了（Playwright）",
   "file": "src/mingli/bazi/useBaziReading.ts",
-  "find": "if (!('saved' in o)) unseen.set(key, { of, what: o })",
+  "find": "        unseen.set(key, { of, what: o })\n",
   "replace": "",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
@@ -952,7 +952,7 @@
   "id": "BK29",
   "desc": "回來時沒停在剛才問的主題（Playwright）",
   "file": "src/mingli/bazi/BaziAi.tsx",
-  "find": "TOPICS.find((t) => t === pendingOf(birthKey(person))?.topic) ?? '個性'",
+  "find": "TOPICS.find((t) => t === asked?.topic) ?? '個性'",
   "replace": "'個性'",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
@@ -972,6 +972,91 @@
   "file": "src/mingli/storage/baziReading.ts",
   "find": "(mark ??= readMark())",
   "replace": "(mark = readMark())",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK32",
+  "desc": "在別頁改了近況，回來找不到上次的結果（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "useState(newer === null ? session.context : asked?.context ?? '')",
+  "replace": "useState(session.context)",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK33",
+  "desc": "在別頁打的近況被丟掉（Playwright）",
+  "file": "src/mingli/bazi/BaziAi.tsx",
+  "find": "setContext(newer); updateSession({ context: newer }); setNewer(null)",
+  "replace": "setNewer(null)",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK34",
+  "desc": "兩種看法並列也被擋",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (low && bothViews(",
+  "replace": "if (false && bothViews(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK35",
+  "desc": "並列完又下結論也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "  return pair && !/",
+  "replace": "  return pair || !/",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK36",
+  "desc": "把握高的盤說兩種看法都有也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "if (low && bothViews(",
+  "replace": "if (bothViews(",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BK37",
+  "desc": "重新解讀後，近況不同的舊那份沒刪",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "was.result.at === old.at) s.delete(old.key)",
+  "replace": "was.result.at === old.at) s.get(old.key)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK38",
+  "desc": "把別的分頁剛換過的那份也刪了",
+  "file": "src/mingli/storage/baziReading.ts",
+  "find": "isSaved(was.result) && was.result.at === old.at",
+  "replace": "isSaved(was.result)",
+  "test": "src/mingli/storage/__tests__/baziReading.test.ts"
+ },
+ {
+  "id": "BK39",
+  "desc": "舊的那份還留在畫面的記憶裡（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "filter(([x]) => x !== o.drop)",
+  "replace": "filter(() => true)",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK40",
+  "desc": "沒提醒上次有寫近況（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "hadContext: !!found && found !== key",
+  "replace": "hadContext: false",
+  "test": "e2e/mingli/bazi-keep.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "BK41",
+  "desc": "成功但沒看過的，回來沒停在那一題（Playwright）",
+  "file": "src/mingli/bazi/useBaziReading.ts",
+  "find": "[...seen.filter((x) => 'saved' in x.what), ",
+  "replace": "[",
   "test": "e2e/mingli/bazi-keep.spec.ts",
   "runner": "playwright"
  }
