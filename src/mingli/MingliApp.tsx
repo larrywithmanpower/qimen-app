@@ -13,6 +13,7 @@ import TarotPage from './tarot/TarotPage'
 import DailyPage from './tarot/DailyPage'
 import MeihuaPage from './meihua/ui/MeihuaPage'
 import ZiweiPage from './ziwei/ui/ZiweiPage'
+import BaziPage from './bazi/BaziPage'
 import MePage from './ui/MePage'
 import RecordsPage from './ui/RecordsPage'
 import ComboPage from './ui/ComboPage'
@@ -28,13 +29,13 @@ const TABS = [
   { path: '/me', label: '我的', icon: 'M12 5a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4.5 20c1.5-4 4.3-5.5 7.5-5.5s6 1.5 7.5 5.5' },
 ] as const
 
-// 紫微頁跟「我的」是同一頁，亮「我的」（我的裡另有本命星盤）；合併解讀亮「紀錄」；塔羅、梅花亮首頁
+// 紫微頁跟「我的」是同一頁，亮「我的」（我的裡另有本命星盤）；合併解讀亮「紀錄」；塔羅、梅花、八字亮首頁
 const tabOf = (path: string) => (path === '/ziwei' ? '/me' : path === '/combo' ? '/records' : ['/records', '/accuracy', '/me'].includes(path) ? path : '/')
-// 塔羅、今日一牌、梅花右上角放回首頁鈕；紫微照設計稿放日期
-const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua', '/astro', '/horoscope'].includes(path)
+// 塔羅、今日一牌、梅花、八字右上角放回首頁鈕；紫微照設計稿放日期
+const isMethodPage = (path: string) => ['/tarot', '/daily', '/meihua', '/bazi', '/astro', '/horoscope'].includes(path)
 
 // 其他網址（含舊的 #/qimen）一律導回首頁
-const KNOWN_PATHS = ['/', '/tarot', '/daily', '/meihua', '/astro', '/horoscope', '/ziwei', '/records', '/combo', '/accuracy', '/me', '/privacy', '/terms']
+const KNOWN_PATHS = ['/', '/tarot', '/daily', '/meihua', '/astro', '/horoscope', '/ziwei', '/bazi', '/records', '/combo', '/accuracy', '/me', '/privacy', '/terms']
 
 // 頂部日期：「11 月 30 日・小雪」（節氣只留名稱，不寫第幾天）
 function today() {
@@ -74,6 +75,9 @@ export default function MingliApp() {
       break
     case '/ziwei':
       page = <ZiweiPage params={route.params} />
+      break
+    case '/bazi':
+      page = <BaziPage params={route.params} />
       break
     case '/astro':
       page = <AstroPage params={route.params} />
