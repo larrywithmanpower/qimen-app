@@ -398,9 +398,9 @@
  {
   "id": "A45",
   "desc": "追問：清除生辰沒清掉對話",
-  "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
-  "find": "if (birth) await clearThreadsOf(birth)",
-  "replace": "",
+  "file": "src/mingli/storage/wipe.ts",
+  "find": "const PREFIXES = ['ml-bazi-ai:', 'ml-followup:']",
+  "replace": "const PREFIXES = ['ml-bazi-ai:']",
   "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },

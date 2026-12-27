@@ -24,7 +24,7 @@ import type { Birth, Person } from '../../storage/birth'
 import { useBirth } from '../../storage/useBirth'
 import type { BirthState } from '../../storage/useBirth'
 import { TIMES } from '../../storage/times'
-import { clearThreadsOf, threadKey } from '../../storage/followup'
+import { threadKey } from '../../storage/followup'
 import { buildChart, candidates, horoscope, sortMinorStars } from '../engine'
 import type { Gender, HoroscopeFacts, HoroscopeLayer, ZiweiFacts, ZiweiPalace, ZiweiStar } from '../engine'
 import { BRANCHES, palaceByBranch, palaceReadout, periodReadout, periodWord } from './readout'
@@ -539,10 +539,6 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
   const picked = pick && pick.birth === birth ? pick.i : null
   const unknown = phase === 'chart' && birth?.timeIndex === null
   const cands = useMemo(() => (unknown && birth ? candidates(birth.solarDate, birth.gender) : []), [unknown, birth])
-  const clear = async () => {
-    if (birth) await clearThreadsOf(birth)
-    await state.clear()
-  }
 
   if (phase !== 'chart' || !person || !birth) return <div className="ml-zw-gate" data-testid={testid} data-phase={phase}><BirthGate birth={state} need={lack} /></div>
 
@@ -562,7 +558,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
             </button>
           ))}
         </div>
-        <BirthFoot state={state} onClear={clear} />
+        <BirthFoot state={state} onClear={state.clear} />
       </section>
     )
   }
@@ -571,7 +567,7 @@ export default function ZiweiPage({ params, testid = 'ml-ziwei' }: { params: URL
       <ZiweiChart
         key={`${birth.solarDate}|${timeIndex}|${birth.gender}`}
         person={person} birth={birth} timeIndex={timeIndex} assumed={birth.timeIndex === null ? timeIndex : undefined}
-        state={state} onBack={birth.timeIndex === null ? () => setPick(null) : undefined} onClear={clear}
+        state={state} onBack={birth.timeIndex === null ? () => setPick(null) : undefined} onClear={state.clear}
       />
     </section>
   )

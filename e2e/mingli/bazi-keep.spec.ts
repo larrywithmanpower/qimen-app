@@ -598,11 +598,18 @@ test('追問存檔的途中按清除：那一則不會又冒出來', async ({ pa
   await hold(true)
   await follow(page, '第二題')
   await expect.poll(held).toBe(1)
+  // 盯著畫面：閃一下也不行
+  await page.evaluate(() => {
+    const w = window as unknown as { __most: number }
+    w.__most = 0
+    new MutationObserver(() => { w.__most = Math.max(w.__most, document.querySelectorAll('[data-testid="ml-followup-item"]').length) }).observe(document.body, { childList: true, subtree: true })
+  })
   await page.getByTestId('ml-followup-clear').click()
   await hold(false)
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
   await page.waitForTimeout(200)
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __most: number }).__most)).toBeLessThan(2)
   await page.reload()
   await expect(reading(page)).toBeVisible()
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)

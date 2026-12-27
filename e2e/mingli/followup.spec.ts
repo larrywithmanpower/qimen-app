@@ -1,6 +1,6 @@
 import { pendingWhenGone, test, watchWrites, expect } from './checks'
 import type { Page, Route } from 'playwright/test'
-import { BASE, checkLayout, getStored, holdWrites, prepare, putStored } from './checks'
+import { BASE, checkLayout, fillBirth, getStored, holdWrites, prepare, putStored } from './checks'
 import { buildChart } from '../../src/mingli/ziwei/engine'
 
 // 紫微解讀完繼續追問。用 page.route 攔截代理網址，依 request body 的 mode 區分解讀與追問
@@ -426,6 +426,91 @@ test('「刪除生日」一起清掉這張盤的對話', async ({ page }) => {
   await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
   await expect(page.getByTestId('ml-followup-input')).toHaveCount(0)
   await expect(page.getByTestId('ml-ai-ziwei-btn')).toBeVisible()
+})
+
+// 下面用存在裝置裡的生日（虛構），不是網址帶的
+const PERSON = { date: '1990-05-15', clock: '08:30', timeIndex: 4, gender: '女', cityId: 'taipei' }
+const threads = (page: Page) => page.evaluate(() => new Promise<string[]>((done, fail) => {
+  const req = indexedDB.open('keyval-store')
+  req.onerror = () => fail(req.error)
+  req.onsuccess = () => {
+    const all = req.result.transaction('keyval').objectStore('keyval').getAllKeys()
+    all.onsuccess = () => { req.result.close(); done(all.result.map(String).filter((k) => k.startsWith('ml-followup:'))) }
+  }
+}))
+async function openSaved(page: Page) {
+  await page.goto(BASE)
+  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBeGreaterThan(0)
+  await putStored(page, { 'ml-person': { current: PERSON, others: [] } })
+  await page.goto(`${BASE}#/ziwei`)
+  await page.reload()
+  await page.getByTestId('ml-ai-ziwei-btn').click()
+  await expect(page.getByTestId('ml-ai-reading')).toBeVisible()
+}
+async function secondTab(page: Page) {
+  const tab = await page.context().newPage()
+  await setup(tab, [json(answer('乙分頁的回答'))])
+  await tab.goto(`${BASE}#/ziwei`)
+  await expect(tab.getByTestId('ml-ai-reading')).toBeVisible()
+  return tab
+}
+
+test('問過紫微、改成別的生日、再刪除生日：以前那個生日的對話也不留，重填也沒有', async ({ page }) => {
+  await setup(page, [json(answer('回答'))])
+  await openSaved(page)
+  await ask(page, '問')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  expect(await threads(page)).toHaveLength(1)
+  await page.getByTestId('ml-redo').click()
+  await fillBirth(page, { date: '1941-01-01', clock: '00:30' })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
+  await page.getByTestId('ml-clear-birth').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  expect(await threads(page)).toEqual([])
+  await fillBirth(page, { date: PERSON.date, clock: PERSON.clock, gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
+})
+
+test('兩個分頁同一張盤：一頁刪除生日後，另一頁追問、重新解讀都不會把生日寫回去', async ({ page }) => {
+  await setup(page, [json(answer('回答'))])
+  await openSaved(page)
+  const tab = await secondTab(page)
+  await page.getByTestId('ml-clear-birth').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  expect(await threads(page)).toEqual([])
+  await ask(tab, '另一頁的問題')
+  await expect(tab.getByTestId('ml-followup-item')).toHaveCount(1) // 額度用掉了，那一頁還是看得到
+  expect(await threads(page)).toEqual([])
+  await tab.getByTestId('ml-ai-ziwei-again').click()
+  await expect(tab.getByTestId('ml-ai-reading')).toHaveCount(2)
+  expect(await threads(page)).toEqual([])
+})
+
+test('兩個分頁同一張盤各問一題：重新整理後兩則都在；在一邊清除後，兩則都沒了', async ({ page }) => {
+  await setup(page, [json(answer('甲分頁的回答'))])
+  await openSaved(page)
+  const tab = await secondTab(page)
+  await ask(page, '甲分頁的問題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await ask(tab, '乙分頁的問題')
+  await expect(tab.getByTestId('ml-followup-item').filter({ hasText: '乙分頁的回答' })).toHaveCount(1)
+  for (const p of [page, tab]) {
+    await p.reload()
+    await expect(p.getByTestId('ml-followup-item')).toHaveCount(2)
+    await expect(p.getByTestId('ml-followup-item').nth(0)).toContainText('甲分頁的回答')
+    await expect(p.getByTestId('ml-followup-item').nth(1)).toContainText('乙分頁的回答')
+  }
+  await tab.getByTestId('ml-followup-clear').click()
+  await expect(tab.getByTestId('ml-followup-item')).toHaveCount(0)
+  await ask(page, '清掉以後的問題')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(3)
+  expect(await threads(page)).toEqual([]) // 另一頁清掉了，不會又寫回來
+  await page.reload()
+  await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
 })
 
 for (const [width, height] of [[390, 844], [820, 1180], [1440, 900]]) {

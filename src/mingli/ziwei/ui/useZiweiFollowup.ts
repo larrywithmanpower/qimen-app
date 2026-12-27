@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { buildHistory, fetchFollowup } from '../../ai'
 import type { AiFocus, AiRefusal, FollowupResult, ThreadEntry } from '../../ai'
-import { capThread, clearThread, loadThread, saveThread } from '../../storage/followup'
+import { addEntry, capThread, clearThread, loadThread } from '../../storage/followup'
+import { pageMark } from '../../storage/wipe'
 
 export type FollowupStatus = 'idle' | 'loading' | 'fail' | 'limited'
 
@@ -41,21 +42,26 @@ export function useZiweiFollowup(opts: Options) {
   const optsRef = useRef(opts)
   const keyRef = useRef(threadKey)
   const ctrlRef = useRef<AbortController | null>(null)
+  // 打開這張盤時的刪除記號：之後在別的分頁刪了生日，這一頁就不再寫
+  const markRef = useRef<ReturnType<typeof pageMark>>(Promise.resolve(undefined))
+  // 按過幾次清除：用來認出存檔途中被清掉的那一則
+  const clearsRef = useRef(0)
   // 每次渲染後同步最新值（放在其他 effect 之前）
   useEffect(() => {
     optsRef.current = opts
     keyRef.current = threadKey
   })
 
-  // 換盤：讀那張盤的紀錄；讀的期間新加的筆數接在後面
+  // 換盤：讀那張盤的紀錄；讀的期間已經加過的話，加的時候拿到的就是整串
   useEffect(() => {
     entriesRef.current = []
     ctrlRef.current?.abort()
     if (!threadKey) return
+    markRef.current = pageMark()
     let alive = true
     loadThread(threadKey).then((loaded) => {
       if (!alive) return
-      const next = capThread([...loaded, ...entriesRef.current])
+      const next = entriesRef.current.length > 0 ? entriesRef.current : loaded
       entriesRef.current = next
       patch(threadKey, { entries: next, loaded: true })
     })
@@ -72,11 +78,13 @@ export function useZiweiFollowup(opts: Options) {
 
   const add = useCallback(async (key: string, e: ThreadEntry) => {
     if (keyRef.current !== key) return
-    const next = capThread([...entriesRef.current, e])
-    entriesRef.current = next
+    const clears = clearsRef.current
     // 存好才顯示：看到就馬上重新整理也還在，不用再叫一次 AI
-    await saveThread(key, next)
-    if (keyRef.current === key) patch(key, { entries: entriesRef.current })
+    const stored = await addEntry(key, e, await markRef.current)
+    // 存檔的時候換了盤或按了清除：不放回畫面
+    if (keyRef.current !== key || clearsRef.current !== clears) return
+    entriesRef.current = stored ?? capThread([...entriesRef.current, e])
+    patch(key, { entries: entriesRef.current })
   }, [patch])
 
   // 解讀成功後加進串尾
@@ -86,6 +94,7 @@ export function useZiweiFollowup(opts: Options) {
 
   const clear = useCallback(async () => {
     ctrlRef.current?.abort()
+    clearsRef.current++
     entriesRef.current = []
     const key = keyRef.current
     // 先等存的刪完再清畫面：畫面上沒了才重新整理，對話就不會跑回來

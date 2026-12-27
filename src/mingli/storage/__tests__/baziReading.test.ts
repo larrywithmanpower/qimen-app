@@ -1,38 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => new Map<string, unknown>())
-const broken = vi.hoisted(() => ({ on: false }))
-vi.mock('idb-keyval', () => {
-  const guard = () => { if (broken.on) throw new Error('denied') }
-  // 只做到這裡用得到的部分：transaction 一筆一筆照順序做完，中間不會插進別人的
-  let queue: Promise<unknown> = Promise.resolve()
-  const createStore = () => (_mode: string, cb: (s: unknown) => unknown) => {
-    guard()
-    const job = queue.then(() => {
-      const todo: (() => void)[] = []
-      const ask = (read: () => unknown) => { const r: { result?: unknown; onsuccess?: () => void } = {}; todo.push(() => { r.result = read(); r.onsuccess?.() }); return r }
-      const s = { transaction: null, get: (k: string) => ask(() => structuredClone(db.get(k))), getAllKeys: () => ask(() => [...db.keys()]), put: (v: unknown, k: string) => { db.set(k, structuredClone(v)) }, delete: (k: string) => { db.delete(k) } }
-      cb(s)
-      while (todo.length) todo.shift()!()
-    })
-    queue = job.catch(() => {})
-    return job
-  }
-  return {
-    promisifyRequest: async () => {},
-    get: async (k: string) => { guard(); return structuredClone(db.get(k)) },
-    set: async (k: string, v: unknown) => { guard(); db.set(k, structuredClone(v)) },
-    del: async (k: string) => { guard(); db.delete(k) },
-    delMany: async (ks: string[]) => { guard(); ks.forEach((k) => db.delete(k)) },
-    getMany: async (ks: string[]) => { guard(); return ks.map((k) => structuredClone(db.get(k))) },
-    keys: async () => { guard(); return [...db.keys()] },
-    createStore,
-  }
-})
+vi.mock('idb-keyval', async () => (await import('./fakeDb')).fakeIdb())
 
 import type { AiReading, ThreadEntry } from '../../ai'
-import { addFollowup, birthKey, clearFollowups, clearReadings, findReading, loadReadings, pageMark, readingKey, renewMark, saveReading } from '../baziReading'
+import { addFollowup, birthKey, clearFollowups, findReading, loadReadings, readingKey, saveReading } from '../baziReading'
 import { clearPerson, updatePerson } from '../birth'
+import { addEntry, threadKey } from '../followup'
+import { pageMark, renewMark, wipeSaved } from '../wipe'
+import { broken, db } from './fakeDb'
 
 const PERSON = { date: '1990-05-15', clock: '08:30', timeIndex: 4, gender: '女', cityId: null } as const
 const birth = birthKey(PERSON)
@@ -142,6 +117,40 @@ describe('八字解讀存在裝置上', () => {
     await expect(saveReading(readingKey(of()), saved('甲'), await pageMark())).resolves.toBeUndefined()
     await expect(addFollowup(readingKey(of()), 1, fu('問'))).resolves.toBeNull()
     await expect(clearFollowups(readingKey(of()), 1)).resolves.toBeNull()
-    await expect(clearReadings()).resolves.toBeUndefined()
+    await expect(wipeSaved()).resolves.toBeUndefined()
+  })
+})
+
+describe('紫微的對話', () => {
+  const rd = (q: string) => ({ type: 'reading', q, layer: 'natal', date: '', reading: reading(q) }) as ThreadEntry
+  const fu = (q: string) => ({ type: 'followup', q, layer: 'natal', date: '', result: { action: 'refuse', text: 'x' } }) as ThreadEntry
+  const threads = () => [...db.keys()].filter((k) => k.startsWith('ml-followup:'))
+  it('刪除生日：改生日之前那幾串也一起清掉，別的資料不動', async () => {
+    const mark = await pageMark()
+    for (const d of ['1990-05-15', '1941-01-01']) for (const t of [0, 4]) await addEntry(threadKey(d, t, '女'), rd('甲'), mark)
+    db.set('ml-other', 1)
+    await updatePerson({ ...PERSON, date: '1941-01-01' })
+    expect(threads()).toHaveLength(4)
+    await clearPerson()
+    expect(threads()).toEqual([])
+    expect(db.get('ml-other')).toBe(1)
+  })
+  it('刪過生日之後，舊的分頁不能再寫；重新讀過生辰就可以', async () => {
+    const k = threadKey('1990-05-15', 4, '女'), old = await pageMark()
+    await addEntry(k, rd('甲'), old)
+    await clearPerson()
+    expect(await addEntry(k, rd('乙'), old)).toBeNull()
+    expect(threads()).toEqual([])
+    expect(await addEntry(k, rd('丙'), await renewMark())).toHaveLength(1)
+  })
+  it('兩個分頁各問各的都留著；整串在別的分頁清掉了，追問不寫、新的解讀照寫', async () => {
+    const k = threadKey('1990-05-15', 4, '女'), mark = await pageMark()
+    await addEntry(k, rd('甲'), mark)
+    await Promise.all([addEntry(k, fu('一'), mark), addEntry(k, fu('二'), mark)])
+    expect((db.get(k) as ThreadEntry[]).map((e) => e.q)).toEqual(['甲', '一', '二'])
+    db.delete(k)
+    expect(await addEntry(k, fu('三'), mark)).toBeNull()
+    expect(db.has(k)).toBe(false)
+    expect(await addEntry(k, rd('乙'), mark)).toHaveLength(1)
   })
 })

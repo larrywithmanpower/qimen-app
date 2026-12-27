@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchAiReading, isAiLimited, isAiRefusal } from '../ai'
 import type { AiRefusal, AiRequest, ThreadEntry } from '../ai'
-import { addFollowup, clearFollowups, findReading, loadReadings, onWipe, pageMark, readingKey, saveReading, type ReadingOf, type Replaced, type SavedReading, type SavedReadings } from '../storage/baziReading'
+import { addFollowup, clearFollowups, findReading, loadReadings, readingKey, saveReading, type ReadingOf, type Replaced, type SavedReading, type SavedReadings } from '../storage/baziReading'
+import { onWipe, pageMark } from '../storage/wipe'
 
 type Issue = { refusal: AiRefusal['refusal'] } | { limited: boolean }
 // drop：被這一份換掉的 key
