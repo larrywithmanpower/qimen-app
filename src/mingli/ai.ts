@@ -6,7 +6,7 @@ import { hexagramName } from './meihua/engine'
 import type { MeihuaResult, Trigram } from './meihua/engine'
 import { MAJOR_STAR_NAMES } from './ziwei/engine'
 import type { HoroscopeFacts, HoroscopeLayer, ZiweiFacts } from './ziwei/engine'
-import { chartProblems } from '../../functions/gemini-proxy/consistency.js'
+import { chartIssues, isSoftIssue } from '../../functions/gemini-proxy/consistency.js'
 
 // combo＝梅花＋塔羅合併解讀（facts 是 { meihua, tarot }；沒有追問）
 export type AiKind = 'tarot' | 'meihua' | 'ziwei' | 'bazi' | 'combo'
@@ -239,7 +239,7 @@ function nameSets(kind: AiKind, facts: Obj): { allowed: Set<string>; universe: r
       common: new Set(),
     }
   }
-  // 八字的名稱（十神、格局、干支）由盤面核對 chartProblems 管
+  // 八字的名稱（十神、格局、干支）由盤面核對 chartIssues 管
   if (kind === 'bazi') return { allowed: new Set(), universe: [], common: new Set() }
   const stars = asArr(facts.palaces).flatMap((p) => [...asArr(asObj(p).majorStars), ...asArr(asObj(p).minorStars)])
   // 運限裡的名字：facts.horoscope 內出現的字串（流年星、歲前、將前、各層四化的星）
@@ -346,7 +346,8 @@ function textAllowed(kind: AiKind, facts: Obj, raw: string): boolean {
   const mf = kind === 'meihua' ? facts : kind === 'combo' ? asObj(facts.meihua) : null
   const tf = kind === 'tarot' ? facts : kind === 'combo' ? asObj(facts.tarot) : null
   // 盤面核對：講到的位置（牌陣位置、本互變卦、星曜落宮、四化…）要跟盤一致，規則跟後端共用同一份
-  if (chartProblems(kind, facts, raw).length > 0) return false
+  // 只有強弱問題不丟掉：那是猜語意，後端已經請 AI 重寫過一次
+  if (chartIssues(kind, facts, raw).some((i) => !isSoftIssue(i))) return false
   // 梅花：只能提動爻那一爻
   if (mf && typeof mf.movingLine === 'number') {
     if (mentionedLines(text).some((n) => n !== mf.movingLine)) return false

@@ -1,6 +1,6 @@
 // 八字的後端：請求檢查、選卡、prompt、盤面核對。盤面用前端真的排盤與判斷程式組出來（虛構生辰）
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildBazi } from '../../src/mingli/bazi/engine';
 import { TOPICS, TOPIC_QUESTION, baziFacts, baziTone, godAmounts } from '../../src/mingli/bazi/aiFacts';
 import { plainOf } from '../../src/mingli/bazi/plain';
@@ -9,6 +9,7 @@ import { MAX_BAZI_CARDS, loadCards, selectCards as select } from './cards.js';
 import { parseCardsText } from './cards-text.js';
 import { chartIssues, chartProblems } from './consistency.js';
 import { FOLLOWUP_SCHEMA_SIMPLE, buildUserMessage, followupSchema, followupSystemPrompt } from './prompt.js';
+import { createHandler } from './handler.js';
 import { checkReading, validateRequest } from './validate.js';
 
 const db = loadCards();
@@ -271,16 +272,18 @@ describe('盤面核對：故意寫錯的全部抓到', () => {
     expect(BAD.length).toBeGreaterThanOrEqual(15);
     for (const k of ['柱位', '十神', '日主', '強弱', '格局', '大運']) expect(BAD.filter(([n]) => n.startsWith(k)).length).toBeGreaterThanOrEqual(2);
   });
-  it.each(BAD)('%s：%#', (_k, f, t) => {
+  it.each(BAD)('%s：%#', (k, f, t) => {
     expect(chartProblems('bazi', f, t).length, t).toBeGreaterThan(0);
     const cards = selectCards('bazi', f), ids = cards.map((c) => c.id);
     const raw = (text, c) => ({ verdict: '先看一件事', tone: baziTone(f), risk: 'none', paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: c }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
     // 後端：錯的退回、改成正確的收下；前端再擋一次，解讀和追問都一樣
     expect(checkReading(raw(t, [ids[0]]), baziTone(f), cards, 'bazi', f).problem).toBe('chart');
     const card = [{ id: ids[0], title: 'x', source: 'x' }];
-    expect(validateAiReading('bazi', f, baziTone(f), raw(t, card))).toBeNull();
+    // 強弱是猜語意，前端不因為它丟掉整份解讀；其他的照擋
+    const soft = k.startsWith('強弱');
+    expect(validateAiReading('bazi', f, baziTone(f), raw(t, card)) === null).toBe(!soft);
     expect(validateAiReading('bazi', f, baziTone(f), raw('慢慢來', card))).not.toBeNull();
-    expect(validateFollowup(f, { action: 'answer', text: t, basis: ['依據甲'], cards: card }, undefined, 'bazi')).toBeNull();
+    expect(validateFollowup(f, { action: 'answer', text: t, basis: ['依據甲'], cards: card }, undefined, 'bazi') === null).toBe(!soft);
   });
   it('沒有時辰的盤講到時柱、格局不確定時講某某格，都抓到', () => {
     const f = CHARTS.filter((c) => c[1] === null).map(([d, t, g]) => factsOf(d, t, g).facts)[0];
@@ -331,6 +334,11 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '身強和身弱都說得通'],
     [LOW, '你的身強身弱兩種說法都有人支持'],
     [LOW, '如果你偏強，就多承擔一點。'],
+    [LOW, '現在兩種看法都有：偏強看到天干有同伴；偏弱看到月份不幫忙。'],
+    [LOW, '這張盤有兩種看法，偏強看到天干有同伴，但月份不幫忙；偏弱看到地支沒有同類。'],
+    [HIGH.find((f) => f.strength.base === '強' && f.dayMaster.element !== '火'), '日主偏強，火比較弱'],
+    [HIGH.find((f) => f.strength.base === '弱' && f.dayMaster.element !== '火'), '日主偏弱，火比較強'],
+    [facts, '日主也許偏強，先當參考。'],
     [facts, '你在談判桌上的氣場很強，但也要留時間休息。'],
     [facts, '盤裡水的力量很強，日主要多靠火來暖身。'],
     [facts, '你的執行力強，適合先做出成果再談條件。'],
@@ -359,6 +367,8 @@ describe('盤面核對：問工作的常見寫法', () => {
     [LOW, '日主是強是弱，兩派的看法不一樣。'],
   ];
   const LEVEL_BAD = [
+    [facts, '日主偏強可能會讓你太衝'],
+    [facts, '先看日主，土比較強'], // 土就是這張盤的日主五行
     [LOW, '日主偏強、偏弱兩種看法都有，但我認為你偏強'],
     [LOW, '日主偏強、偏弱兩種看法都有，實際上偏強'],
     [facts, '你的八字身強，可以多攬一點責任。'],
@@ -393,9 +403,9 @@ describe('盤面核對：問工作的常見寫法', () => {
     expect(chartProblems('bazi', f, t), t).toEqual([]);
     expect(front(f, t), t).not.toBeNull();
   });
-  it.each(LEVEL_BAD)('強弱下錯結論，前後端都擋 %#', (f, t) => {
+  it.each(LEVEL_BAD)('強弱下錯結論，抓得到，但前端不丟掉解讀 %#', (f, t) => {
     expect(chartIssues('bazi', f, t).map((i) => i.type), t).toContain('強弱');
-    expect(front(f, t), t).toBeNull();
+    expect(front(f, t), t).not.toBeNull();
   });
   const BAD = [
     '日主己土偏強，工作上可以一個人扛。',
@@ -437,11 +447,11 @@ describe('盤面核對：問工作的常見寫法', () => {
     expect(BAD.length).toBeGreaterThanOrEqual(15);
   });
   it.each(GOOD)('講對不擋：%s', (t) => expect(chartProblems('bazi', facts, t)).toEqual([]));
-  it('日主強弱的說法：前端也一樣，講對的收、講錯的退', () => {
+  it('日主強弱的說法：前端都收（猜語意會猜錯，不丟掉解讀）', () => {
     const raw = (text) => ({ verdict: '先看一件事', tone: baziTone(facts), risk: 'none', paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: [{ id: 'x', title: 'x', source: 'x' }] }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
     const about = (list) => list.filter((t) => t.includes('強弱'));
     for (const t of about(GOOD)) expect(validateAiReading('bazi', facts, baziTone(facts), raw(t)), t).not.toBeNull();
-    for (const t of about(BAD)) expect(validateAiReading('bazi', facts, baziTone(facts), raw(t)), t).toBeNull();
+    for (const t of about(BAD)) expect(validateAiReading('bazi', facts, baziTone(facts), raw(t)), t).not.toBeNull();
   });
   it.each(BAD)('講錯要擋：%s', (t) => expect(chartProblems('bazi', facts, t).length).toBeGreaterThan(0));
   it('類別只會是固定的幾個名稱，寫日誌才不會帶到內容', () => {
@@ -460,5 +470,87 @@ describe('盤面核對：問工作的常見寫法', () => {
       for (const s of ok) expect(chartProblems('bazi', f, s), s).toEqual([]);
       for (const s of bad) expect(chartProblems('bazi', f, s).length, s).toBeGreaterThan(0);
     }
+  });
+});
+
+// 程式自己會寫的強弱文字：AI 照抄或改寫很正常，一句都不可以被擋。句子直接跟 plain.ts 拿，改文案會自己跟著測
+describe('plain.ts 會寫出的強弱文字，全部不擋', () => {
+  const seen = new Set(), failed = new Set();
+  let count = 0;
+  for (let n = 0; n < 2600; n++) {
+    const date = new Date(Date.UTC(1941, 0, 1) + n * 11 * 864e5).toISOString().slice(0, 10);
+    const { chart, facts: f } = factsOf(date, n % 8 === 7 ? null : `${String((n * 7) % 24).padStart(2, '0')}:30`, n % 2 ? '男' : '女');
+    const plain = plainOf(chart), row = plain.rows.find((r) => r.id === 'strength');
+    const { level, why } = plain.judgement.certainty.strength;
+    seen.add(chart.pillars.length < 4 ? '沒時辰' : `${f.strength.base}${level}`);
+    if (chart.pillars.length === 4) for (const w of why) seen.add(w);
+    const { value, text, basis } = row;
+    for (const t of [value, text, basis, f.strength.result, f.strength.views ?? '', `${value}，${text}`, `${value}：${text}`, `${text}${basis}`, `日主${f.dayMaster.stem}${f.dayMaster.element}，${value}。${text}`, ...plain.rows.map((r) => `${r.value}。${r.text}${r.basis}`)]) {
+      count++;
+      if (chartIssues('bazi', f, t).some((i) => i.type === '強弱')) failed.add(t);
+    }
+  }
+  it('每一種強弱、把握、會局、假從、沒時辰都有抽到', () => {
+    expect([...seen]).toEqual(expect.arrayContaining(['沒時辰', '強高', '弱高', '強低', '弱低', '中和低', '從強高', '從弱高', '從弱低', '會局結論不同', '假從']));
+    expect(count).toBeGreaterThan(20000);
+  });
+  it('一句都沒被擋', () => expect([...failed]).toEqual([]));
+});
+
+describe('重寫後還是沒過', () => {
+  const f = fourPillars('1941-01-01', '00:30', '女', '工作'); // 偏弱，把握高
+  const id = selectCards('bazi', f)[0].id;
+  const [SOFT, HARD] = ['日主偏強，工作上可以一個人扛', '月柱是正官坐偏財，適合守規矩的公司'];
+  const say = (text) => ({ risk: 'none', verdict: '先看一件事', tone: baziTone(f), paragraphs: [{ title: '說明', text, basis: ['依據甲'], cards: [id] }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2027-01-01' } });
+  const follow = (text) => ({ risk: 'none', action: 'answer', text, basis: ['依據甲'], cards: [id], targetFocus: 'none', targetDate: '' });
+  const run = async (replies, over = {}, clock = () => 0) => {
+    const logs = [];
+    const spies = ['log', 'warn', 'error'].map((m) => vi.spyOn(console, m).mockImplementation((...a) => logs.push(JSON.stringify(a))));
+    let n = 0;
+    const claude = vi.fn(async () => { const r = replies[n++]; if (r instanceof Error) throw r; return { reading: r, usage: {}, model: 'm' }; });
+    const cost = { record: vi.fn(async () => {}) };
+    const res = { code: 0, status(c) { this.code = c; return this; }, json(j) { this.body = j; return this; }, set() { return this; } };
+    await createHandler({ claude, usage: { consume: async () => true }, cost, env: { ALLOWED_ORIGINS: 'https://x', AI_ENABLED: 'true' }, now: () => clock(n) })(
+      { method: 'POST', body: request(f, over), get: () => 'https://x' }, res);
+    spies.forEach((s) => s.mockRestore());
+    return { claude, res, logs, kept: logs.filter((l) => l.includes('strength issues kept')), cost: cost.record.mock.calls[0][0] };
+  };
+  const F = { mode: 'followup', question: '那我該怎麼做？', history: [{ q: '我', a: '你' }] };
+
+  it.each([['解讀', say, {}], ['追問', follow, F]])('%s：兩次都有強弱問題 → 200，AI 叫 2 次，一筆日誌不含內容', async (_n, make, over) => {
+    const { claude, res, logs, kept, cost } = await run([make(SOFT), make(SOFT + '，放手做')], over);
+    expect(res.code).toBe(200);
+    expect(JSON.stringify(res.body)).toContain('放手做'); // 給的是重寫後的那份
+    expect(claude).toHaveBeenCalledTimes(2);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toContain('"count":1');
+    expect(kept[0]).toContain('"attempts":2');
+    for (const w of ['偏強', '一個人扛', '盤上是', '日主']) expect(logs.join()).not.toContain(w);
+    expect(cost.status).toBe('ok');
+  });
+  it.each([['解讀', say, {}], ['追問', follow, F]])('%s：兩次都有十神問題 → 照舊 502', async (_n, make, over) => {
+    for (const t of [HARD, `${SOFT}。${HARD}`]) {
+      const { claude, res, kept } = await run([make(t), make(t)], over);
+      expect(res.code).toBe(502);
+      expect(claude).toHaveBeenCalledTimes(2);
+      expect(kept).toHaveLength(0);
+    }
+  });
+  it('重寫後全過就用重寫的，不記那筆日誌', async () => {
+    const { res, kept } = await run([say(SOFT), say('先挑一件事做完')]);
+    expect(res.body.paragraphs[0].text).toBe('先挑一件事做完');
+    expect(kept).toHaveLength(0);
+  });
+  it('第一次只有強弱問題，重寫卻失敗、寫錯或沒時間重寫：給第一次的', async () => {
+    for (const [second, clock] of [[new Error('x')], [say(HARD)], [say('用不到'), (n) => n * 50_000]]) {
+      const { res, kept } = await run([say(SOFT), second], {}, clock);
+      expect(res.code).toBe(200);
+      expect(res.body.paragraphs[0].text).toBe(SOFT);
+      expect(kept).toHaveLength(1);
+    }
+  });
+  it('重寫時判斷要先照顧人：照舊婉拒，不給解讀', async () => {
+    const { res } = await run([say(SOFT), { ...say(SOFT), risk: 'selfharm' }]);
+    expect(res.body.refusal.kind).toBe('selfharm');
   });
 });

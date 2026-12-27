@@ -100,6 +100,7 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
     let effort; // 平常用模型預設；上一次寫到被截斷才調低
     let status = 'bad_format';
     let result = null;
+    let spare = null; // 只有強弱問題的那一份：重寫後還是沒有全過，就給使用者這份
     try {
       // 格式不過重叫一次，再不過回 502；每一次呼叫（含重叫）都記 usage
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -120,6 +121,7 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
         const checked = isFollowup ? checkFollowup(out?.reading, selected, kind, facts) : checkReading(out?.reading, tone, selected, kind, facts);
         const reading = isFollowup ? checked.followup : checked.reading;
         const { problem, issues } = checked;
+        if (checked.spare) spare = { reading: checked.spare, count: issues.length };
         if (reading) {
           status = 'ok';
           result = isFollowup ? { followup: reading } : reading;
@@ -144,6 +146,13 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
       status = 'api_error';
       // 只記 Claude 回的錯誤說明，不含問題與盤面
       console.error('claude error', { kind, name: error?.name, status: error?.status, type: error?.error?.error?.type, message: error?.error?.error?.message?.slice(0, 300) });
+    }
+
+    if (spare && !result) {
+      status = 'ok';
+      result = isFollowup ? { followup: spare.reading } : spare.reading;
+      // 只記類別與次數，不記內容
+      console.warn('strength issues kept', { kind, chart: ['強弱'], count: spare.count, attempts });
     }
 
     // 成本紀錄失敗只記日誌，不影響使用者

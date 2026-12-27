@@ -172,31 +172,42 @@ const OTHER_WORDS = /強(?:調|項|化|迫|求|處|制|烈|撐|硬|壯|韌|忍|�
 const LEVEL = '(?:[偏太很較極]?(?:強旺|衰弱|強|弱)|從[強弱]|中和)';
 const NOT_LEVEL = new RegExp(`(?:而)?(?:並不是|不是|並非|而非|不算|不屬於)身?${LEVEL}`, 'g');
 // 轉述、假設、解釋名詞：不是在下結論
-const UNSURE = /看法|說法|算法|角度|有人|說得通|講得通|有道理|可能|接近|是否|不一定|未必|也許|或許|所謂|是指|意思/;
+const UNSURE = /看法|說法|算法|角度|有人|說得通|講得通|有道理|接近|是否|不一定|未必|所謂|是指|意思/;
+const MAYBE = /可能|也許|或許/; // 只有在結論前面才算保留：「日主偏強可能讓你太衝」還是下了結論
+const VIEWS = /兩種(?:看法|說法)/;
+const TURN = /但|不過|可是|然而|其實|實際上|事實上|整體來說/; // 講完兩種看法，又轉回來選一邊
 const SUPPOSE = /如果|要是|假如|假設|若|不管|無論|不論/;
 // 主詞與結論中間、句子開頭可以夾的字
-const FILL = `(?:[${STEMS}]?[木火土金水]|的?(?:〔〕|判斷|判定|程度|結論|結果|狀態|情況|力量)|但|不過|可是|然而|反而|而|最後|判|相當|所以|因此|我|認為|覺得|其實|實際上|事實上|本身|自己|整體|應該|大致|來說|來看|看起來|看來|就是|還是|仍然?|又|也|確實|明顯|比較|更|傾向|屬於?|算是?|是|為|身|\\s|，|：|:)*`;
+const FILL = `(?:的?(?:〔〕|判斷|判定|程度|結論|結果|狀態|情況|力量)|但|不過|可是|然而|反而|而|最後|判|相當|所以|因此|我|認為|覺得|其實|實際上|事實上|本身|自己|整體|應該|大致|來說|來看|看起來|看來|就是|還是|仍然?|又|也|確實|明顯|比較|更|傾向|屬於?|算是?|是|為|身|\\s|，|：|:)*`;
 const CHART = '日主|命格|命盤|命局|八字|這張盤|整體力量|〔〕|(?<![本自單全])身(?![體邊上心分])';
 const TAIL = '(?!的(?!盤|命|$))'; // 後面接「的＋名詞」是在形容別的東西；「偏強的盤、偏強的命」還是在說命盤
-const SAID = new RegExp(`(?:${CHART}|你)${FILL}(${LEVEL})${TAIL}`);
-const CARRIED = new RegExp(`^${FILL}(${LEVEL})${TAIL}`);
 
 // 回傳每個下了結論的小句 { text, level }；level 是強、弱、中和、從強、從弱，「both」是說強弱兩邊都對
-function levelClaims(text) {
+// day：日主的天干、五行。火、水單獨出現是另一個主詞，跟日主同一個五行才算在講日主
+function levelClaims(text, day) {
   const out = [];
+  const el = str(day?.element), own = el ? `(?:[${STEMS}]?${el})?` : '';
+  const said = new RegExp(`(?:日主(?:[${STEMS}][木火土金水])?|${CHART}|你)${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
+  const carried = new RegExp(`^${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
   for (const sentence of text.split(/[。！？\n]/)) {
     const found = [];
     let supposed = false; // 「如果身強…，身弱…」整句都是假設
+    const views = VIEWS.test(sentence); // 整句在講兩種看法：後面用「但、其實」選了一邊才算結論
+    let told = false, turned = false;
     let subject = false; // 前面的小句講過命盤的主詞，後面「但其實偏強」才接得上
     for (const raw of sentence.split(/[，,；]/)) {
       const c = raw.replace(/[「」『』]/g, '').replace(OTHER_WORDS, '□').replace(/強弱(?!□)|弱強/g, '〔〕');
       const eitherOr = /不是.*就是/.test(c), rest = eitherOr ? c : c.replace(NOT_LEVEL, '');
       const both = /強/.test(rest) && /弱/.test(rest);
       if (SUPPOSE.test(c) && /強|弱/.test(c)) supposed = true;
-      const m = both || supposed || UNSURE.test(rest) ? null : rest.match(SAID) ?? (subject ? rest.match(CARRIED) : null);
+      const turn = told && TURN.test(rest);
+      turned ||= turn;
+      const m = both || supposed || UNSURE.test(rest) ? null : (!views || turned ? rest.match(said) : null) ?? ((views ? turn : subject) ? rest.match(carried) : null);
+      if (m && MAYBE.test(rest.slice(0, m.index + m[0].length))) continue;
       if (m && !(m[1] === '中和' && !rest.endsWith('中和'))) found.push({ text: raw, level: /^從|中和/.test(m[1]) ? m[1] : m[1].includes('強') ? '強' : '弱' });
-      else if (both && /說得通|兩種(?:看法|說法)都/.test(rest)) found.push({ text: raw, level: 'both' });
-      if (new RegExp(`${CHART}|兩種(?:看法|說法)`).test(c) || new RegExp(`你${FILL}${LEVEL}`).test(c)) subject = true;
+      else if (both && !views && /說得通/.test(rest)) found.push({ text: raw, level: 'both' });
+      told ||= VIEWS.test(c);
+      if (new RegExp(CHART).test(c) || new RegExp(`你${FILL}${LEVEL}`).test(c)) subject = true;
     }
     // 前後小句各講一邊（從月份看弱，從天干看強）：也是兩種看法並列
     if (['強', '弱'].every((l) => found.some((f) => f.level === l))) out.push({ text: sentence, level: 'both' });
@@ -252,7 +263,7 @@ function baziProblems(facts, text) {
   type = '強弱';
   // 3. 強弱：把握低時不可以下結論；把握高時結論要跟盤上一樣，也不可以說兩邊都對
   const base = str(facts.strength?.base), low = facts.strength?.certainty === '低';
-  if (base) for (const { text: said, level } of levelClaims(text)) {
+  if (base) for (const { text: said, level } of levelClaims(text, facts.dayMaster)) {
     if (low) { if (level !== 'both' && !(level === '中和' && base === '中和')) say(said, '把握低，兩種看法都有'); }
     else if (level !== base && base !== `從${level}`) say(said, base);
   }
@@ -297,5 +308,8 @@ export function chartIssues(kind, facts, text) {
   if (kind === 'combo') return [...run(meihuaProblems, isObj(f.meihua) ? f.meihua : {}, '卦象'), ...run(tarotProblems, isObj(f.tarot) ? f.tarot : {}, '牌位')];
   return [];
 }
+
+// 強弱是用文字規則猜語意，會猜錯：後端照樣請 AI 重寫一次，但不能因為它丟掉整份解讀。其他類別錯了就擋
+export const isSoftIssue = (issue) => issue.type === '強弱';
 
 export const chartProblems = (kind, facts, text) => chartIssues(kind, facts, text).map((p) => p.message);
