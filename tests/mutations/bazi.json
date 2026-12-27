@@ -673,8 +673,8 @@
   "id": "BT4",
   "desc": "核對：「日主己土偏強」漏抓",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "(?:日主(?:[${STEMS}][木火土金水])?|",
-  "replace": "(?:日主|",
+  "find": "const el = str(day?.element), own",
+  "replace": "const el = '', own",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {

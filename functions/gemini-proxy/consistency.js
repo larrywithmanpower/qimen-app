@@ -187,7 +187,7 @@ const TAIL = '(?!的(?!盤|命|$))'; // 後面接「的＋名詞」是在形容�
 function levelClaims(text, day) {
   const out = [];
   const el = str(day?.element), own = el ? `(?:[${STEMS}]?${el})?` : '';
-  const said = new RegExp(`(?:日主(?:[${STEMS}][木火土金水])?|${CHART}|你)${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
+  const said = new RegExp(`(?:${CHART}|你)${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
   const carried = new RegExp(`^${FILL}${own}${FILL}(${LEVEL})${TAIL}`);
   for (const sentence of text.split(/[。！？\n]/)) {
     const found = [];
