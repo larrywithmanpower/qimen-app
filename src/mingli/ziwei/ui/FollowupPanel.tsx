@@ -35,7 +35,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
   refusal: AiRefusal['refusal'] | null
   canAsk: boolean
   onSend: (q: string) => Promise<boolean>
-  onClear: () => void
+  onClear: () => void | Promise<void>
   placeholder?: string
   inline?: boolean
   suggestions?: string[]
@@ -86,7 +86,7 @@ export default function FollowupPanel({ entries, status, refusal, canAsk, onSend
         </>
       )}
       {(!inline || asked) && (
-        <button type="button" className="ml-followup-clear" data-testid="ml-followup-clear" onClick={onClear}>清除對話</button>
+        <button type="button" className="ml-followup-clear" data-testid="ml-followup-clear" onClick={() => void onClear()}>清除對話</button>
       )}
       {hasReading && canAsk && !asked && !loading && suggestions.length > 0 && (
         <div className="ml-v-chips ml-followup-sugs" role="group" aria-label="建議問題">

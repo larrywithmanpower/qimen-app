@@ -83,11 +83,13 @@ export function useZiweiFollowup(opts: Options) {
     if (keyRef.current) add(keyRef.current, e)
   }, [add])
 
-  const clear = useCallback(() => {
+  const clear = useCallback(async () => {
     ctrlRef.current?.abort()
     entriesRef.current = []
-    patch(keyRef.current, { entries: [], refusal: null, status: 'idle' })
-    if (keyRef.current) void clearThread(keyRef.current)
+    const key = keyRef.current
+    // 先等存的刪完再清畫面：畫面上沒了才重新整理，對話就不會跑回來
+    if (key) await clearThread(key)
+    if (keyRef.current === key) patch(key, { entries: entriesRef.current, refusal: null, status: 'idle' })
   }, [patch])
 
   // 送出追問；成功（含 recompute、拒答）回 true，失敗或被婉拒回 false
