@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { fetchAiReading, fetchSiteStatus, findAbsolute, isAiLimited, isAiRefusal, meihuaFacts, tarotFacts, validateAiReading, ziweiFacts } from '../ai'
+import { describe, it, expect, vi } from 'vitest'
+import { AI_TIMEOUT_MS, fetchAiReading, fetchFollowup, fetchSiteStatus, findAbsolute, isAiLimited, isAiRefusal, meihuaFacts, tarotFacts, validateAiReading, ziweiFacts } from '../ai'
 import type { AiReading, AiRequest } from '../ai'
 import { drawThree, templateReading } from '../tarot/engine'
 import { castByNumbers } from '../meihua/engine'
@@ -234,6 +234,31 @@ describe('fetchAiReading 失敗一律回 null（畫面退回範本）', () => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
     })) as typeof fetch
     expect(await fetchAiReading(req, { url: 'http://x', fetchImpl: hang, timeoutMs: 30 })).toBeNull()
+  })
+  it('後端 50 秒才回照樣收下；一直不回，到上限就停（解讀、追問都是）', async () => {
+    vi.useFakeTimers()
+    try {
+      // ms 是 null 代表一直不回；被取消就丟錯，跟真的 fetch 一樣
+      const after = (ms: number | null, body: unknown) => ((_u: unknown, init: RequestInit) => new Promise((ok, no) => {
+        if (ms !== null) setTimeout(() => ok({ status: 200, json: async () => body }), ms)
+        init.signal?.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError')))
+      })) as unknown as typeof fetch
+      const followReq = { kind: 'tarot' as const, question: '那我呢', facts: tarot.facts, history: [{ q: '我', a: '你' }] }
+      const answer = { followup: { action: 'answer', text: '慢慢來', basis: ['依據'], cards: [CARD] } }
+      const slow = Promise.all([fetchAiReading(req, { url: 'http://x', fetchImpl: after(50_000, make({ tone: tarot.tone })) }), fetchFollowup(followReq, { url: 'http://x', fetchImpl: after(50_000, answer) })])
+      await vi.advanceTimersByTimeAsync(50_000)
+      expect(await slow).toEqual([expect.objectContaining({ verdict: '先穩住' }), expect.objectContaining({ text: '慢慢來' })])
+
+      let done = 0
+      const never = [fetchAiReading(req, { url: 'http://x', fetchImpl: after(null, null) }), fetchFollowup(followReq, { url: 'http://x', fetchImpl: after(null, null) })]
+      never.forEach((p) => p.then(() => { done++ }))
+      await vi.advanceTimersByTimeAsync(AI_TIMEOUT_MS - 1)
+      expect(done).toBe(0)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await Promise.all(never)).toEqual([null, null])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

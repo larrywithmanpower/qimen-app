@@ -69,7 +69,10 @@ export const isAiLimited = (r: object): r is AiLimited => 'limited' in r
 export const AI_LIMIT_TEXT = '今天的 AI 次數用完了，台灣時間午夜重置'
 
 // 超過這麼久沒回就退回範本
-export const AI_TIMEOUT_MS = 30_000
+// 後端叫 AI 最多兩次、合計 55 秒，函式本身 60 秒會被切斷；前端再多 10 秒給網路和函式剛啟動
+export const AI_TIMEOUT_MS = 70_000
+// 等超過這麼久就多一句話，讓人知道還在寫
+export const AI_SLOW_MS = 20_000
 export const MAX_QUESTION = 200
 
 // 代理網址：正式讀 VITE_GEMINI_PROXY_URL。

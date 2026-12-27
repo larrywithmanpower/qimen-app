@@ -644,5 +644,70 @@
   "replace": "<ChartTabs now=\"ziwei\" />",
   "test": "e2e/mingli/bazi-read.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "BT1",
+  "desc": "核對：「今年在庚辰大運裡」被當成流年寫錯",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "${LINK}${gz}(?!的?(?:這步|這個|這一步)?${RUN})`",
+  "replace": "${LINK}${gz}`",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT2",
+  "desc": "核對：「這十年走到丙午年」被當成大運寫錯",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "${LINK}${gz}(?!流?年)`",
+  "replace": "${LINK}${gz}`",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT3",
+  "desc": "核對：「正印格外有幫助」被當成正印格",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "格(?!外)",
+  "replace": "格",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT4",
+  "desc": "核對：「日主己土偏強」漏抓",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "日主(?:[甲乙丙丁戊己庚辛壬癸][木火土金水])?|身",
+  "replace": "日主|身",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT5",
+  "desc": "核對：兩柱一起講時，十神對錯柱也放行",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "const inOrder = spots.length === gods.length && (each || link !== '有');",
+  "replace": "const inOrder = false;",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT6",
+  "desc": "核對：流年支被當成年柱",
+  "file": "functions/gemini-proxy/consistency.js",
+  "find": "((?<!流|今)年|[月日時])",
+  "replace": "(年|[月日時])",
+  "test": "functions/gemini-proxy/bazi.test.js"
+ },
+ {
+  "id": "BT7",
+  "desc": "格局旁邊沒有「參考」",
+  "file": "src/mingli/bazi/plain.ts",
+  "find": "label: '格局', ref: true, ",
+  "replace": "label: '格局', ",
+  "test": "src/mingli/bazi/__tests__/plain.test.ts"
+ },
+ {
+  "id": "BT8",
+  "desc": "等超過 20 秒沒有多一句話",
+  "file": "src/mingli/ai.ts",
+  "find": "AI_SLOW_MS = 20_000",
+  "replace": "AI_SLOW_MS = 200_000",
+  "test": "e2e/mingli/bazi-read.spec.ts",
+  "runner": "playwright"
  }
 ]

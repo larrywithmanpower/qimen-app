@@ -5,17 +5,18 @@ import { MAX_TOKENS, MODEL, READING_TOOL } from './prompt.js';
 let client;
 
 // schema 預設是解讀用的；追問傳 FOLLOWUP_SCHEMA
-export async function callClaude(system, user, schema = READING_TOOL.input_schema) {
+// timeoutMs：這次最多等多久，套件自己重連的時間也算在內（連線馬上斷、對方忙線時會重連一次）
+export async function callClaude(system, user, schema = READING_TOOL.input_schema, { timeoutMs = 55_000 } = {}) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not configured');
-  client ??= new Anthropic({ apiKey, timeout: 25_000, maxRetries: 1 });
+  client ??= new Anthropic({ apiKey, maxRetries: 1 });
   const msg = await client.messages.create({
     model: MODEL,
     max_tokens: MAX_TOKENS,
     system,
     messages: [{ role: 'user', content: user }],
     output_config: { format: { type: 'json_schema', schema } },
-  });
+  }, { timeout: timeoutMs, signal: AbortSignal.timeout(timeoutMs) });
   const text = msg.content.find((b) => b.type === 'text')?.text;
   // usage 原樣取 API 回應；沒有的快取欄位算 0
   const u = msg.usage ?? {};

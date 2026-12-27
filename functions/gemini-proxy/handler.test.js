@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createHandler, taiwanDate } from './handler.js';
+import { AI_BUDGET_MS, MIN_RETRY_MS, createHandler, taiwanDate } from './handler.js';
 import { READING_TOOL } from './prompt.js';
+import { readFileSync } from 'node:fs';
+import { AI_TIMEOUT_MS } from '../../src/mingli/ai';
 
 const ORIGIN = 'https://mingli-yuxuan.web.app';
 const SECRET_Q = '我老闆的秘密問題XYZ';
@@ -62,7 +64,7 @@ const USAGE = { input_tokens: 1000, output_tokens: 200, cache_creation_input_tok
 const MODEL = 'claude-sonnet-5-5';
 
 // claudeImpl 只回 reading（或丟錯）；這裡包成 claude.js 的回傳形狀 { reading, usage, model }
-function setup({ env = {}, claudeImpl, consume, recordImpl } = {}) {
+function setup({ env = {}, claudeImpl, consume, recordImpl, now } = {}) {
   // 預設回傳：引用 prompt <cards> 裡的第一張卡（紫微、梅花也合法）
   const impl = claudeImpl ?? (async (_system, user) => {
     const id = /<cards>\n([^｜\n]+)｜/.exec(user)?.[1];
@@ -78,7 +80,7 @@ function setup({ env = {}, claudeImpl, consume, recordImpl } = {}) {
     cost,
     cards: CARD_DB,
     env: { ALLOWED_ORIGINS: `${ORIGIN},http://localhost:5180`, AI_ENABLED: 'true', ...env },
-    now: () => Date.UTC(2026, 9, 21, 20, 0, 0), // UTC 20:00 = 台灣隔天 04:00
+    now: now ?? (() => Date.UTC(2026, 9, 21, 20, 0, 0)), // UTC 20:00 = 台灣隔天 04:00
   });
   const call = async (req) => { const res = fakeRes(); await handler(req, res); return res; };
   return { claude, usage, cost, call };
@@ -559,5 +561,72 @@ describe('GET 狀態端點', () => {
     const { call } = setup();
     expect((await call(fakeReq({ method: 'GET', origin: undefined }))).code).toBe(403);
     expect((await call(fakeReq({ method: 'GET', origin: 'https://evil.example' }))).code).toBe(403);
+  });
+});
+
+describe('重寫時告訴 AI 哪裡跟盤面不合', () => {
+  // 盤上「現在」是愚者、「過去」是魔術師；第一次把牌放錯位置
+  const facts = { cards: [{ name: '魔術師', orientation: '正位', position: '過去' }, { name: '愚者', orientation: '正位', position: '現在' }] };
+  const say = (text) => ({ ...goodReading(), paragraphs: [{ title: '工作', text, basis: ['愚者正位'], cards: ['tarot-fool-up'] }] });
+  const WRONG = '過去是愚者，私密內容ABC';
+  const run = async (first, second = say('慢慢來')) => {
+    let n = 0;
+    const s = setup({ claudeImpl: async () => (n++ === 0 ? first : second) });
+    return { ...s, res: await s.call(fakeReq({ data: body({ facts }) })) };
+  };
+
+  it('第二次的訊息＝第一次的全部＋哪裡不合、盤上是什麼', async () => {
+    const { claude, res } = await run(say(WRONG));
+    expect(res.code).toBe(200);
+    const [a, b] = claude.mock.calls.map((c) => c[1]);
+    expect(a).not.toContain('<retry>');
+    expect(b.startsWith(a)).toBe(true);
+    expect(b.slice(a.length)).toContain('過去寫成「愚者」，盤上是「魔術師」');
+    expect(b).not.toContain('私密內容ABC');
+  });
+  it('日誌只有類別名稱，沒有問題、盤面、回答內容', async () => {
+    await run(say(WRONG), say(WRONG));
+    const all = logs.join('\n');
+    expect(all).toContain('"chart":["牌位"]');
+    for (const w of [SECRET_Q, '愚者', '魔術師', '過去', '私密內容', '盤上是']) expect(all).not.toContain(w);
+  });
+  it('不是盤面問題（格式不過）就照原樣再叫一次', async () => {
+    const { claude } = await run({ verdict: '' });
+    expect(claude.mock.calls[1][1]).toBe(claude.mock.calls[0][1]);
+    expect(logs.join()).not.toContain('"chart":[');
+  });
+  it('追問也一樣', async () => {
+    let n = 0;
+    const answer = (text) => ({ risk: 'none', action: 'answer', text, basis: ['愚者正位'], cards: ['tarot-fool-up'], targetFocus: 'none', targetDate: '' });
+    const { claude, call } = setup({ claudeImpl: async () => answer(n++ === 0 ? WRONG : '慢慢來') });
+    const res = await call(fakeReq({ data: body({ facts, mode: 'followup', history: [{ q: '我', a: '你' }] }) }));
+    expect(res.code).toBe(200);
+    expect(claude.mock.calls[1][1]).toContain('盤上是「魔術師」');
+  });
+});
+
+describe('時間上限', () => {
+  // 每叫一次 AI 就過 ms 毫秒；第一次格式不過
+  const timed = async (...ms) => {
+    let t = Date.UTC(2026, 9, 21), n = 0;
+    const s = setup({ now: () => t, claudeImpl: async () => { t += ms[n]; return n++ === 0 ? { verdict: '' } : goodReading(); } });
+    return { ...s, res: await s.call(fakeReq()) };
+  };
+  it('兩次合計不超過 55 秒：第二次只拿得到剩下的時間', async () => {
+    const { claude, res } = await timed(22_000, 20_000);
+    expect(res.code).toBe(200);
+    expect(claude.mock.calls.map((c) => c[3].timeoutMs)).toEqual([AI_BUDGET_MS, AI_BUDGET_MS - 22_000]);
+  });
+  it('剩不到 15 秒就不重寫，直接回失敗，成本只記一次', async () => {
+    const { claude, cost, res } = await timed(AI_BUDGET_MS - MIN_RETRY_MS + 1);
+    expect(res.code).toBe(502);
+    expect(claude).toHaveBeenCalledTimes(1);
+    expect(cost.record.mock.calls[0][0].attempts).toBe(1);
+    expect((await timed(AI_BUDGET_MS - MIN_RETRY_MS, 1000)).res.code).toBe(200);
+  });
+  it('後端 55 秒 < 函式 60 秒 < 前端上限；60 秒跟部署指令一致', () => {
+    const limit = Number(/--timeout=(\d+)s/.exec(readFileSync(new URL('../../CLAUDE.md', import.meta.url), 'utf8'))[1]) * 1000;
+    expect(AI_BUDGET_MS).toBeLessThan(limit);
+    expect(AI_TIMEOUT_MS).toBeGreaterThan(limit);
   });
 });

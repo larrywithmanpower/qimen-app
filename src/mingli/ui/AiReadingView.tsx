@@ -1,13 +1,20 @@
 import './ai.css'
-import { AI_LIMIT_TEXT, AI_NOTICE_TEXT } from '../ai'
+import { useEffect, useState } from 'react'
+import { AI_LIMIT_TEXT, AI_NOTICE_TEXT, AI_SLOW_MS } from '../ai'
 import type { AiCardRef, AiReading, AiRefusal } from '../ai'
 
-// 讀取中
+// 讀取中；等久了多一句話
 export function AiLoading() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), AI_SLOW_MS)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <div className="ml-ai-loading" data-testid="ml-ai-loading" role="status">
       <span className="ml-ai-dot" aria-hidden="true" />
       AI 解讀中…
+      {slow && <p className="ml-ai-slow" data-testid="ml-ai-slow">還在寫，這次要久一點，最多一分鐘左右。先不要離開這一頁。</p>}
     </div>
   )
 }

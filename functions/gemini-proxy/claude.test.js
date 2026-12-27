@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // 假的 SDK：不碰網路，只回固定的 API 回應
 let apiResponse;
 let lastArgs;
+let lastOpts;
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
-    messages = { create: async (args) => { lastArgs = args; return apiResponse; } };
+    messages = { create: async (args, opts) => { lastArgs = args; lastOpts = opts; return apiResponse; } };
   },
 }));
 
@@ -42,6 +43,14 @@ describe('callClaude 回傳 { reading, usage, model }', () => {
     const out = await callClaude('s', 'u');
     expect(out.reading).toBeUndefined();
     expect(out.usage.input_tokens).toBe(9);
+  });
+  it('時間到就整個取消，連套件自己重連的時間也算在內', async () => {
+    apiResponse = { model: 'm', content: [{ type: 'text', text: '{}' }], usage: {} };
+    await callClaude('s', 'u', undefined, { timeoutMs: 20 });
+    expect(lastOpts.timeout).toBe(20);
+    expect(lastOpts.signal.aborted).toBe(false);
+    await new Promise((r) => setTimeout(r, 40));
+    expect(lastOpts.signal.aborted).toBe(true);
   });
   it('沒傳 schema 用解讀的；傳了就換成傳入的', async () => {
     apiResponse = { model: 'm', content: [{ type: 'text', text: '{}' }], usage: {} };
