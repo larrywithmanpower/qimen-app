@@ -61,6 +61,17 @@ test('紀錄 400 筆（一般 100、有預測 300、已對過 90）＋生日：�
   const shown = await page.getByTestId('ml-rec-q').allTextContents()
   for (const r of RECORDS) expect(shown.some((t) => t.includes(r.question)), r.question).toBe(true)
   expect(JSON.stringify(await getStored(page, 'ml-records'))).toBe(JSON.stringify(RECORDS))
+
+  // 對一次答案會整份重寫：還是 400 筆，其他 399 筆內容不變
+  await page.getByTestId('ml-rc-tab-due').click()
+  const due = page.getByTestId('ml-acc-due').first()
+  const id = await due.getAttribute('data-id')
+  await due.getByRole('button', { name: '說中了' }).click()
+  await expect.poll(async () => (await getStored(page, 'ml-records') as { id: string; outcome?: { result: string } }[]).find((r) => r.id === id)?.outcome?.result).toBe('hit')
+  const after = await getStored(page, 'ml-records') as { id: string }[]
+  expect(after).toHaveLength(400)
+  const byId = new Map(after.map((r) => [r.id, r]))
+  for (const r of RECORDS) if (r.id !== id) expect(byId.get(r.id)).toEqual(r)
 })
 
 test('更舊的 ml-birth、ml-natal（同一天）：合成一份，紫微與星盤直接出盤，原本兩筆原樣留著', async ({ page }) => {

@@ -133,7 +133,8 @@
   "file": "src/mingli/storage/records.ts",
   "find": "export const TRACKED_MAX = 300",
   "replace": "export const TRACKED_MAX = 100",
-  "test": "src/mingli/__tests__/records.test.ts"
+  "test": "e2e/mingli/upgrade.spec.ts",
+  "runner": "playwright"
  },
  {
   "id": "U17",
