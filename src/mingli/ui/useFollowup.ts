@@ -1,4 +1,4 @@
-// 塔羅、梅花追問：對話只放記憶體（換牌、換卦就清掉），沒有換時間重排
+// 塔羅、梅花、八字追問，沒有換時間重排。塔羅、梅花的對話只放記憶體（換牌、換卦就清掉）；八字給 saved、onChange，存在這台裝置
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { buildHistory, fetchFollowup } from '../ai'
 import type { AiKind, AiReading, AiRefusal, AiTone, FollowupResult, ThreadEntry } from '../ai'
@@ -14,6 +14,10 @@ interface Options {
   context?: string
   // AI 解讀成功的那份；有了才可以追問
   reading: AiReading | null
+  // 這個 key 存過的追問
+  saved?: ThreadEntry[]
+  // 追問多一則或清除時先呼叫，等它存好才更新畫面
+  onChange?: (entries: ThreadEntry[]) => Promise<void>
 }
 
 interface View {
@@ -23,10 +27,10 @@ interface View {
   refusal: AiRefusal['refusal'] | null
 }
 
-const EMPTY = (key: string | null): View => ({ key, entries: [], status: 'idle', refusal: null })
+const EMPTY = (key: string | null, entries: ThreadEntry[] = []): View => ({ key, entries, status: 'idle', refusal: null })
 
 export function useFollowup(opts: Options) {
-  const { key, reading, question } = opts
+  const { key, reading, question, saved } = opts
   const [view, setView] = useState<View>(EMPTY(null))
   const optsRef = useRef(opts)
   // 最新的追問紀錄，async 流程裡用 ref 讀，不吃舊 closure
@@ -48,11 +52,11 @@ export function useFollowup(opts: Options) {
 
   // 對話串第一筆是解讀（給後端當上下文，畫面上解讀另外顯示）；layer、date 只有紫微用得到
   const readingEntry: ThreadEntry | null = reading ? { type: 'reading', q: question, layer: 'natal', date: '', reading } : null
-  const cur = view.key === key ? view : EMPTY(key)
+  const cur = view.key === key ? view : EMPTY(key, saved)
   const entries = readingEntry ? [readingEntry, ...cur.entries] : []
 
   const patch = useCallback((k: string | null, p: Partial<View>) => {
-    setView((v) => ({ ...(v.key === k ? v : EMPTY(k)), ...p }))
+    setView((v) => ({ ...(v.key === k ? v : EMPTY(k, optsRef.current.saved)), ...p }))
   }, [])
 
   // 送出追問；成功（含拒答）回 true，失敗或被婉拒回 false
@@ -64,10 +68,14 @@ export function useFollowup(opts: Options) {
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
     patch(k, { status: 'loading', refusal: null })
-    const prior = viewRef.current.key === k ? viewRef.current.entries : []
+    const prior = viewRef.current.key === k ? viewRef.current.entries : o.saved ?? []
     const history = buildHistory([{ type: 'reading', q: o.question, layer: 'natal', date: '', reading: o.reading }, ...prior])
     const res = await fetchFollowup({ kind: o.kind, question: q, facts: o.facts, tone: o.tone, history, context: o.context }, { signal: ctrl.signal })
-    if (ctrl.signal.aborted || optsRef.current.key !== k) return false
+    if (ctrl.signal.aborted || optsRef.current.key !== k) {
+      // 等到一半切走：那一份回到可以再問的狀態，不然切回來會永遠停在解讀中
+      if (ctrlRef.current === ctrl) setView((v) => (v.key === k && v.status === 'loading' ? { ...v, status: 'idle' } : v))
+      return false
+    }
     if (!res) {
       patch(k, { status: 'fail' })
       return false
@@ -81,17 +89,19 @@ export function useFollowup(opts: Options) {
       return false
     }
     const result: FollowupResult = res
-    setView((v) => {
-      const base = v.key === k ? v : EMPTY(k)
-      return { ...base, status: 'idle', entries: [...base.entries, { type: 'followup', q, layer: 'natal', date: '', result }] }
-    })
+    const next: ThreadEntry[] = [...prior, { type: 'followup', q, layer: 'natal', date: '', result }]
+    await optsRef.current.onChange?.(next)
+    setView((v) => (v.key === k ? { ...v, status: 'idle', entries: next } : v))
     return true
   }, [patch])
 
   // 清除追問（解讀本身留著）
-  const clear = useCallback(() => {
+  const clear = useCallback(async () => {
     ctrlRef.current?.abort()
-    patch(optsRef.current.key, { entries: [], refusal: null, status: 'idle' })
+    const { key: k, onChange } = optsRef.current
+    // 先刪掉存的再清畫面：畫面上沒了，重新整理就不會再跑回來
+    await onChange?.([])
+    if (optsRef.current.key === k) patch(k, { entries: [], refusal: null, status: 'idle' })
   }, [patch])
 
   return { entries, status: cur.status, refusal: cur.refusal, send, clear }

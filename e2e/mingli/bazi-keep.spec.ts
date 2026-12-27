@@ -1,0 +1,417 @@
+import type { Page, Route } from 'playwright/test'
+import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, prepare, putStored, test } from './checks'
+
+// 八字的 AI 解讀存在這台裝置：重新整理、切分頁都看得到同一份，只有按按鈕才叫 AI（虛構生辰；AI 用 page.route 假的回應）
+const MOCK_URL = '/__mock-ai'
+const PERSON = { date: '1990-05-15', clock: '08:30', timeIndex: 4, gender: '女', cityId: 'taipei' }
+const OTHER = { date: '1941-01-01', clock: '00:30', timeIndex: 0, gender: '女', cityId: 'taipei' }
+const card = [{ id: 'B題-工作', title: '看工作先看什麼', source: '本站整理' }]
+type Body = { mode?: string; tone: string; context?: string; facts: { topic: string; luck?: { ganzhi: string }; year: { level: string } } }
+type Mode = 'ok' | 'fail' | 'limit' | 'refuse' | 'hold'
+
+// 第 n 次叫 AI 就寫「第 n 份」，看得出有沒有重寫
+async function setup(page: Page, person: object | null = PERSON) {
+  const ai = { mode: 'ok' as Mode, sent: [] as Body[], held: [] as (() => Promise<void>)[] }
+  await page.clock.setFixedTime(new Date('2026-06-01T12:00:00+08:00'))
+  await page.addInitScript((u) => { (window as unknown as { __MINGLI_AI_URL__: string }).__MINGLI_AI_URL__ = u }, MOCK_URL)
+  await page.route(`**${MOCK_URL}`, async (route: Route) => {
+    const json = (status: number, body: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (route.request().method() === 'GET') return json(200, { ai: true, maintenance: false })
+    const b = route.request().postDataJSON() as Body
+    ai.sent.push(b)
+    const n = ai.sent.length
+    const ok = () => json(200, b.mode === 'followup'
+      ? { followup: { action: 'answer', text: `第 ${n} 次回答，先把手上的事做完`, basis: ['日主'], cards: card } }
+      : { verdict: `第 ${n} 份：先挑一件事做完`, tone: b.tone, paragraphs: [{ title: b.facts.topic, text: `這是${b.facts.topic}的第 ${n} 份解讀。`, basis: ['日主'], cards: card }], prediction: { claim: '一個月內可以回頭看看', dueDate: '2099-01-01' } })
+    if (ai.mode === 'fail') return json(502, { error: 'x' })
+    if (ai.mode === 'limit') return json(429, { error: 'x' })
+    if (ai.mode === 'refuse') return json(200, { refusal: { kind: 'selfharm', message: '先照顧自己，安心專線 1925 隨時有人在。' } })
+    if (ai.mode === 'hold') { ai.held.push(ok); return }
+    return ok()
+  })
+  await page.goto(BASE)
+  // 等首頁把資料庫建好再放資料進去
+  if (person) await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBeGreaterThan(0)
+  if (person) await putStored(page, { 'ml-person': { current: person, others: [] } })
+  await page.goto(`${BASE}#/bazi`)
+  await page.reload()
+  return ai
+}
+const box = (page: Page) => page.getByTestId('ml-bz-ai')
+const ready = (page: Page) => expect(box(page)).toHaveAttribute('data-loaded', 'true')
+const reading = (page: Page) => box(page).getByTestId('ml-ai-reading')
+const go = (page: Page) => page.getByTestId('ml-bz-ai-go')
+const again = (page: Page) => page.getByTestId('ml-bz-ai-again')
+const topic = (page: Page, t: string) => page.getByTestId(`ml-bz-topic-${t}`).click()
+const follow = async (page: Page, q: string) => {
+  await page.getByTestId('ml-followup-input').fill(q)
+  await page.getByTestId('ml-followup-send').click()
+}
+const storedKeys = (page: Page) => page.evaluate(() => new Promise<string[]>((done, fail) => {
+  const req = indexedDB.open('keyval-store')
+  req.onerror = () => fail(req.error)
+  req.onsuccess = () => {
+    const all = req.result.transaction('keyval').objectStore('keyval').getAllKeys()
+    all.onsuccess = () => { req.result.close(); done(all.result.map(String)) }
+  }
+}))
+const aiKeys = async (page: Page) => (await storedKeys(page)).filter((k) => k.startsWith('ml-bazi-ai:'))
+
+test.use({ viewport: { width: 390, height: 844 } })
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await prepare(page)
+})
+
+test('重新整理、切到紫微星盤再回來、關掉分頁再開：解讀和追問一字不差，AI 只叫過一次解讀', async ({ page, context }) => {
+  const ai = await setup(page)
+  await topic(page, '工作')
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  const text = await reading(page).innerText()
+  await expect(page.getByTestId('ml-bz-ai-date')).toHaveText('上次解讀：2026 年 6 月 1 日')
+  const same = async () => {
+    await ready(page)
+    await topic(page, '工作')
+    await expect(reading(page)).toBeVisible()
+    expect(await reading(page).innerText()).toBe(text)
+  }
+  await page.reload(); await same()
+  for (const id of ['ziwei', 'astro']) {
+    await page.getByTestId(`ml-me-${id}`).click()
+    await expect(box(page)).toHaveCount(0)
+    await page.getByTestId('ml-me-bazi').click()
+    await same()
+  }
+  expect(ai.sent).toHaveLength(1)
+  await follow(page, '那我該怎麼做')
+  await expect(page.getByTestId('ml-followup-item')).toContainText('第 2 次回答')
+  await page.reload(); await same()
+  await expect(page.getByTestId('ml-followup-item')).toContainText('第 2 次回答')
+  // 追問接著問：帶得到上次的解讀與對話
+  await follow(page, '再說細一點')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(2)
+  expect((ai.sent[2] as unknown as { history: { q: string }[] }).history.map((h) => h.q)).toEqual(['我適合什麼樣的工作方式？', '那我該怎麼做'])
+  const tab = await context.newPage()
+  await page.close()
+  await tab.goto(`${BASE}#/bazi`)
+  expect((await aiKeys(tab)).length).toBe(1)
+  expect(ai.sent).toHaveLength(3)
+})
+
+test('按「重新解讀」才會再叫 AI：成功才換掉舊的、追問從頭開始', async ({ page }) => {
+  const ai = await setup(page)
+  await go(page).click()
+  await follow(page, '那我該怎麼做')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await page.clock.setFixedTime(new Date('2026-06-02T12:00:00+08:00'))
+  await again(page).click()
+  await expect(reading(page)).toContainText('第 3 份')
+  await expect(page.getByTestId('ml-bz-ai-date')).toHaveText('上次解讀：2026 年 6 月 2 日')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toContainText('第 3 份')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  expect(ai.sent).toHaveLength(3)
+  expect(await aiKeys(page)).toHaveLength(1)
+})
+
+test.describe('重新解讀沒成功', () => {
+  test.use({ consoleAllow: [/status of (429|502)/] })
+  for (const [mode, seen] of [['fail', 'ml-bz-ai-error'], ['limit', 'ml-bz-ai-error'], ['refuse', 'ml-ai-refusal']] as const) {
+    test(`${mode}：舊的解讀還在，重新整理後也還在`, async ({ page }) => {
+      const ai = await setup(page)
+      await go(page).click()
+      await expect(reading(page)).toContainText('第 1 份')
+      ai.mode = mode
+      await again(page).click()
+      await expect(page.getByTestId(seen)).toBeVisible()
+      await expect(reading(page)).toContainText('第 1 份')
+      await page.reload()
+      await expect(reading(page)).toContainText('第 1 份')
+      await expect(page.getByTestId(seen)).toHaveCount(0)
+      expect(ai.sent).toHaveLength(2)
+    })
+    test(`第一次就${mode}：不存，重新整理後回到按鈕，不自己重送`, async ({ page }) => {
+      const ai = await setup(page)
+      ai.mode = mode
+      await go(page).click()
+      await expect(page.getByTestId(seen)).toBeVisible()
+      expect(await aiKeys(page)).toEqual([])
+      await topic(page, '錢'); await topic(page, '個性')
+      await page.reload()
+      await expect(go(page)).toBeVisible()
+      expect(ai.sent).toHaveLength(1)
+    })
+  }
+})
+
+test('五個主題各存各的；別步大運也各存各的', async ({ page }) => {
+  const ai = await setup(page)
+  const topics = ['個性', '工作', '錢', '感情', '人際']
+  for (const [i, t] of topics.entries()) {
+    await topic(page, t)
+    await expect(reading(page)).toHaveCount(0)
+    await go(page).click()
+    await expect(reading(page)).toContainText(`這是${t}的第 ${i + 1} 份解讀`)
+  }
+  await page.reload()
+  await ready(page)
+  for (const [i, t] of topics.entries()) {
+    await topic(page, t)
+    await expect(reading(page)).toContainText(`這是${t}的第 ${i + 1} 份解讀`)
+  }
+  await page.getByTestId('ml-bz-step').nth(4).click()
+  await expect(reading(page)).toHaveCount(0)
+  await expect(go(page)).toBeVisible()
+  expect(ai.sent).toHaveLength(5)
+})
+
+test('補充近況：只存雜湊不存原文；重新打開（近況空白）找得到最近一次；改近況才回到按鈕', async ({ page }) => {
+  const ai = await setup(page)
+  await page.getByTestId('ml-context-open').click()
+  const input = page.getByTestId('ml-context-input')
+  await input.fill('剛換工作，還在適應')
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  const keys = await aiKeys(page)
+  expect(JSON.stringify([keys, await getStored(page, keys[0])])).not.toContain('剛換工作')
+  await input.fill('準備搬家')
+  await expect(go(page)).toBeVisible()
+  await input.fill('剛換工作，還在適應')
+  await expect(reading(page)).toContainText('第 1 份')
+  await input.fill('準備搬家')
+  await page.clock.setFixedTime(new Date('2026-06-03T12:00:00+08:00'))
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 2 份')
+  await page.reload()
+  await expect(reading(page)).toContainText('第 2 份')
+  await expect(page.getByTestId('ml-bz-ai-date')).toHaveText('上次解讀：2026 年 6 月 3 日')
+  expect(ai.sent.map((b) => b.context)).toEqual(['剛換工作，還在適應', '準備搬家'])
+})
+
+test('換流年（過了立春）：不自動重叫，回到按鈕由使用者按', async ({ page }) => {
+  const ai = await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00+08:00'))
+  await page.reload()
+  await expect(reading(page)).toContainText('第 1 份') // 還沒立春，同一個流年
+  await page.clock.setFixedTime(new Date('2027-03-01T12:00:00+08:00'))
+  await page.reload()
+  await expect(go(page)).toBeVisible()
+  await expect(reading(page)).toHaveCount(0)
+  expect(ai.sent).toHaveLength(1)
+})
+
+test('換生辰只看得到自己的；刪除生日後解讀與追問都查不到，等到一半的回答也不會寫回來', async ({ page }) => {
+  const ai = await setup(page)
+  await go(page).click()
+  await follow(page, '那我該怎麼做')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await page.getByTestId('ml-bz-redo').click()
+  await fillBirth(page, { date: OTHER.date, clock: OTHER.clock })
+  await page.getByTestId('ml-make-chart').click()
+  await ready(page)
+  await expect(go(page)).toBeVisible()
+  await expect(reading(page)).toHaveCount(0)
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 3 份')
+  await page.getByTestId('ml-bz-redo').click()
+  await fillBirth(page, { date: PERSON.date, clock: PERSON.clock })
+  await page.getByTestId('ml-make-chart').click()
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  expect(await aiKeys(page)).toHaveLength(2)
+  // 正在等另一個主題的回答時刪除
+  ai.mode = 'hold'
+  await topic(page, '錢')
+  await go(page).click()
+  await expect.poll(() => ai.held.length).toBe(1)
+  await page.getByTestId('ml-bz-clear').click()
+  await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+  expect(await aiKeys(page)).toEqual([])
+  await ai.held[0]()
+  await page.waitForTimeout(300)
+  expect(await aiKeys(page)).toEqual([])
+  expect((await storedKeys(page)).filter((k) => /1990|1941/.test(k))).toEqual([])
+})
+
+test('切主題、切大運、切分頁來回 10 次，沒按按鈕就不叫 AI（失敗過的、寫好的、沒寫過的都一樣）', async ({ page }) => {
+  const ai = await setup(page)
+  await topic(page, '工作')
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  await topic(page, '錢')
+  await page.route(`**${MOCK_URL}`, (route) => { if (route.request().method() === 'GET') return route.fallback(); ai.sent.push(route.request().postDataJSON() as Body); return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) })
+  await go(page).click()
+  await expect(page.getByTestId('ml-bz-ai-error')).toBeVisible()
+  expect(ai.sent).toHaveLength(2)
+  for (let i = 0; i < 10; i++) {
+    for (const t of ['工作', '錢', '感情']) await topic(page, t)
+    await topic(page, '錢')
+    await page.getByTestId('ml-bz-step').nth(4).click()
+    await page.getByTestId('ml-bz-step').nth(3).click()
+    await page.getByTestId('ml-bz-step').nth(0).click()
+    await page.locator('[data-testid=ml-bz-step][data-now]').click()
+    await page.getByTestId(i % 2 ? 'ml-me-ziwei' : 'ml-me-astro').click()
+    await expect(box(page)).toHaveCount(0)
+    await page.getByTestId('ml-me-bazi').click()
+    await ready(page)
+  }
+  await topic(page, '工作')
+  await expect(reading(page)).toContainText('第 1 份')
+  expect(ai.sent).toHaveLength(2)
+})
+
+test('等解讀時切到別的分頁：不重叫，回來接著等，寫好就存起來', async ({ page }) => {
+  const ai = await setup(page)
+  ai.mode = 'hold'
+  await go(page).click()
+  await expect.poll(() => ai.held.length).toBe(1)
+  await page.getByTestId('ml-me-ziwei').click()
+  await expect(box(page)).toHaveCount(0)
+  await page.getByTestId('ml-me-bazi').click()
+  await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
+  await expect(go(page)).toHaveCount(0)
+  await ai.held[0]()
+  await expect(reading(page)).toContainText('第 1 份')
+  await page.reload()
+  await expect(reading(page)).toContainText('第 1 份')
+  expect(ai.sent).toHaveLength(1)
+})
+
+test('等追問時切走再切回：可以再問，不會停在解讀中', async ({ page }) => {
+  const ai = await setup(page)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  ai.mode = 'hold'
+  await follow(page, '那我該怎麼做')
+  await expect.poll(() => ai.held.length).toBe(1)
+  await topic(page, '錢')
+  await topic(page, '個性')
+  await expect(page.getByTestId('ml-ai-loading')).toHaveCount(0)
+  ai.mode = 'ok'
+  await follow(page, '再問一次')
+  await expect(page.getByTestId('ml-followup-item')).toContainText('先把手上的事做完')
+})
+
+test('「清除對話」後馬上重新整理：追問不會跑回來，解讀還在', async ({ page }) => {
+  await setup(page)
+  await go(page).click()
+  await follow(page, '那我該怎麼做')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  await page.reload()
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+})
+
+test('IndexedDB 不能用（無痕模式）：照樣能解讀、追問、切主題，不報錯', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { value: { open: () => { throw new DOMException('denied', 'SecurityError') } } }) })
+  const ai = await setup(page, null)
+  await fillBirth(page, { date: PERSON.date, clock: PERSON.clock, gender: '女' })
+  await page.getByTestId('ml-make-chart').click()
+  await go(page).click()
+  await expect(reading(page)).toContainText('第 1 份')
+  await follow(page, '那我該怎麼做')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await topic(page, '錢'); await topic(page, '個性')
+  await expect(reading(page)).toContainText('第 1 份')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  expect(ai.sent).toHaveLength(2)
+})
+
+test('點別步大運：送出去的今年運勢不變，只有大運換成選的那步', async ({ page }) => {
+  const ai = await setup(page, OTHER)
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  for (let i = 0; i < 9; i++) {
+    await page.getByTestId('ml-bz-step').nth(i).click()
+    if (await go(page).count()) { await go(page).click(); await expect(reading(page)).toBeVisible() }
+  }
+  expect(ai.sent).toHaveLength(9)
+  expect(new Set(ai.sent.map((b) => JSON.stringify(b.facts.year))).size).toBe(1)
+  expect(new Set(ai.sent.map((b) => b.facts.luck?.ganzhi)).size).toBe(9)
+})
+
+test('大運九步都走完的人：停在最後一步並說明，沒有「現在這一步」；還沒起運的停在第一步', async ({ page }) => {
+  const ai = await setup(page, { ...PERSON, date: '1901-03-10' })
+  const steps = page.getByTestId('ml-bz-step')
+  await expect(page.getByTestId('ml-bz-no-step')).toContainText('都已經走完了')
+  await expect(steps.nth(8)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-testid=ml-bz-step][data-now]')).toHaveCount(0)
+  await expect(page.getByTestId('ml-bz-say-step')).not.toContainText('這十年')
+  await go(page).click()
+  await expect(reading(page)).toBeVisible()
+  expect(ai.sent[0].facts.luck).toBeUndefined()
+  await putStored(page, { 'ml-person': { current: { ...PERSON, date: '2026-04-20' }, others: [] } })
+  await page.reload()
+  await expect(page.getByTestId('ml-bz-no-step')).toContainText('還沒開始走大運')
+  await expect(steps.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-testid=ml-bz-step][data-now]')).toHaveCount(0)
+  await putStored(page, { 'ml-person': { current: PERSON, others: [] } })
+  await page.reload()
+  await expect(page.locator('[data-testid=ml-bz-step][data-now]')).toHaveCount(1)
+  await expect(page.getByTestId('ml-bz-no-step')).toHaveCount(0)
+})
+
+test('隱私說法如實：AI 區塊與隱私權頁都說會送出命盤的判斷資料，也說存在自己的裝置', async ({ page }) => {
+  await setup(page)
+  await expect(page.getByTestId('ml-bz-ai-note')).toContainText('不送生日和時間，但會送出命盤的判斷資料')
+  await page.goto(`${BASE}#/privacy`)
+  const p = page.getByTestId('ml-privacy')
+  await expect(p).toContainText('八字不送生日和時間，但會送出命盤的判斷資料')
+  await expect(p).toContainText('八字的 AI 解讀和你接著問的對話，存在你自己的裝置')
+  await expect(p).toContainText('按「刪除生日」會一起清掉')
+})
+
+// ───────── 填生日：全部填好才出現八字表 ─────────
+const preview = (page: Page) => page.getByTestId('ml-birth-preview')
+for (const [where, shown] of [['birth', true], ['bazi', true], ['ziwei', false], ['astro', false]] as const) {
+  test(`填生日（#/${where}）：沒填、只有日期、缺性別都沒有八字表${shown ? '，填好才出現' : '，填好也沒有'}`, async ({ page }) => {
+    await setup(page, null)
+    await page.goto(`${BASE}#/${where}`)
+    await expect(page.getByTestId('ml-birth-form')).toBeVisible()
+    const none = async () => {
+      await expect(preview(page)).toHaveCount(0)
+      await expect(page.getByTestId('ml-birth-form')).not.toContainText('八字就會排在這裡')
+    }
+    await none()
+    await fillBirth(page, { date: PERSON.date }); await none()
+    await fillBirth(page, { clock: '08:3' }); await none()
+    await fillBirth(page, { clock: '08:30' }); await none()
+    await expect(page.getByTestId('ml-make-chart')).toBeDisabled()
+    // 手機：選性別的當下，剛按的按鈕和上面的欄位、下面的送出鈕都不移動
+    const tops = () => page.evaluate(() => ['ml-birth-y', 'ml-birth-clock', 'ml-gender-女', 'ml-birth-city', 'ml-make-chart'].map((id) => Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top + scrollY)))
+    const before = await tops()
+    await fillBirth(page, { gender: '女' })
+    await expect(page.getByTestId('ml-make-chart')).toBeEnabled()
+    if (shown) await expect(page.getByTestId('ml-birth-pillar')).toHaveCount(4)
+    else await none()
+    expect(await tops()).toEqual(before)
+    await fillBirth(page, { unknown: true })
+    if (shown) await expect(preview(page)).toContainText('不知道時辰，先排三柱')
+    else await none()
+    await page.getByTestId('ml-birth-mode-hour').click(); await none()
+  })
+}
+
+for (const size of SIZES) {
+  test(`版面：${size.name} ${size.width} 寬，填好生日與保留的解讀不破版、對比夠`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height })
+    await setup(page, null)
+    await fillBirth(page, { date: PERSON.date, clock: PERSON.clock, gender: '女' })
+    await expect(preview(page)).toBeVisible()
+    expect(await checkLayout(page)).toEqual([])
+    expect(await checkContrast(page, '.ml-bi')).toEqual([])
+    await page.getByTestId('ml-make-chart').click()
+    await go(page).click()
+    await expect(again(page)).toBeVisible()
+    expect(await checkLayout(page)).toEqual([])
+    expect(await checkContrast(page, '.ml-bz-ai')).toEqual([])
+  })
+}

@@ -2,6 +2,7 @@
 // 舊版紫微（ml-birth）、星盤（ml-natal）各存各的：讀不到新的共用資料時從這兩筆合併，舊的兩筆原樣留著，按「清除」才一起刪
 import { delMany, get, set } from 'idb-keyval'
 import type { Gender } from '../ziwei/engine'
+import { clearReadings } from './baziReading'
 import { clearThreadsOf } from './followup'
 import { TIMES, timeIndexOf } from './times'
 
@@ -136,9 +137,10 @@ export async function choosePerson(pick: Person): Promise<PersonStore> {
   return { current: pick, others, undecided: false }
 }
 
-// 清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄
+// 清掉這台裝置上全部的生辰：共用的、另一份、舊版兩筆，還有這些生辰的紫微追問紀錄、八字的 AI 解讀與追問
 export async function clearPerson(): Promise<void> {
   const s = await loadPerson()
+  await clearReadings()
   for (const p of [s.current, ...s.others]) if (p?.gender) await clearThreadsOf({ solarDate: p.date, gender: p.gender })
   try {
     await delMany([PERSON_KEY, BIRTH_KEY, NATAL_KEY])
