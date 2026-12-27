@@ -170,5 +170,32 @@
   "replace": "void e",
   "test": "e2e/mingli/ui-v3.spec.ts",
   "runner": "playwright"
+ },
+ {
+  "id": "U21",
+  "desc": "星盤的行星符號只推開 6 度，會疊在一起",
+  "file": "src/mingli/astro/wheel.ts",
+  "find": "export const MIN_GAP = 10",
+  "replace": "export const MIN_GAP = 6",
+  "test": "e2e/mingli/astro.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U22",
+  "desc": "問一件事的塔羅牌固定用水墨版，不跟使用者選的牌面",
+  "file": "src/mingli/ui/AskPage.tsx",
+  "find": "const deck = useDeck()",
+  "replace": "const deck = 'ink' as const; void useDeck",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
+ },
+ {
+  "id": "U23",
+  "desc": "紀錄頁的孟婆換回小圖",
+  "file": "src/mingli/ui/images.ts",
+  "find": "mengpo-full.webp",
+  "replace": "mengpo.webp",
+  "test": "e2e/mingli/ui-v3.spec.ts",
+  "runner": "playwright"
  }
 ]

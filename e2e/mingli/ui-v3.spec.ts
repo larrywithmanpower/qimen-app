@@ -1,5 +1,5 @@
 import type { Page } from 'playwright/test'
-import { BASE, SIZES, askQuestion, checkContrast, checkFont, checkLayout, expect, fillBirth, getStored, prepare, putStored, test } from './checks'
+import { BASE, SIZES, askQuestion, checkContrast, checkFont, checkLayout, expect, fillBirth, getStored, prepare, putStored, settled, test } from './checks'
 import { drawThree, templateReading } from '../../src/mingli/tarot/engine'
 
 // 新介面：舊網址、四種寬度的字級／點擊區／對比／橫向捲動、農曆填生日、可以這樣做、點宮位的滑出說明
@@ -98,12 +98,56 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height })
       await pg.open(page)
       await page.evaluate(() => document.fonts.ready)
+      await settled(page)
       expect(await checkLayout(page)).toEqual([])
       expect(await checkFont(page, '.ml-app')).toEqual([])
       expect(await checkContrast(page, '.ml-app')).toEqual([])
     })
   }
 }
+
+// ───────── 圖 ─────────
+test('問一件事的塔羅牌跟著使用者選的牌面：沒選過是星空，選水墨就是水墨', async ({ page }) => {
+  const images = () => page.getByTestId('ml-ask-cards').locator('span').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundImage.replace(/^.*\/mingli\//, '').replace('")', '')))
+  await page.goto(`${BASE}#/ask`)
+  await expect.poll(images).toEqual(['tarot-star/back.webp', 'tarot-star/back.webp', 'tarot-star/major-17.webp'])
+  await page.goto(`${BASE}#/daily`)
+  await page.getByTestId('ml-deck-ink').click()
+  await page.goto(`${BASE}#/ask`)
+  await expect.poll(images).toEqual(['tarot/back.webp', 'tarot/back.webp', 'tarot/major-17.webp'])
+  await page.reload()
+  await expect.poll(images).toEqual(['tarot/back.webp', 'tarot/back.webp', 'tarot/major-17.webp'])
+})
+
+test('紀錄頁的孟婆：圖夠大，臉和手上的碗都在畫面裡、沒被標題或內容蓋住', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [1440, 960]]) {
+    await page.setViewportSize({ width, height })
+    await seedRecords(page)
+    await page.goto(`${BASE}#/accuracy`)
+    await page.reload()
+    await expect(page.getByTestId('ml-records')).toBeVisible()
+    const r = await page.locator('.ml-rc-fig').evaluate(async (el) => {
+      const img = new Image()
+      img.src = getComputedStyle(el).backgroundImage.slice(5, -2)
+      await img.decode()
+      const b = el.getBoundingClientRect()
+      const k = b.width / img.naturalWidth
+      const box = (l: number, t: number, rr: number, bb: number) => ({ l: b.left + l * k, t: b.top + t * k, r: b.left + rr * k, b: b.top + bb * k })
+      const texts = [...document.querySelectorAll('.ml-rc h1 .ml-v-ph, .ml-rc-tabs, .ml-rc-du')].map((e) => e.getBoundingClientRect()).filter((x) => x.width > 0)
+      const hit = (x: { l: number; t: number; r: number; b: number }) => texts.some((t) => t.left < x.r && x.l < t.right && t.top < x.b && x.t < t.bottom)
+      const face = box(480, 180, 640, 420), bowl = box(625, 620, 880, 755) // 臉、碗在原圖 1024×1536 上的位置
+      return { natural: [img.naturalWidth, img.naturalHeight], shown: b.height, face, bowl, faceHit: hit(face), bowlHit: hit(bowl), low: b.top + b.height }
+    })
+    expect(r.natural).toEqual([1024, 1536])
+    for (const p of [r.face, r.bowl]) {
+      expect(p.l, `${width}`).toBeGreaterThan(0)
+      expect(p.r, `${width}`).toBeLessThan(width)
+      expect(p.t, `${width}`).toBeGreaterThan(0)
+      expect(p.b, `${width}`).toBeLessThan(Math.min(height, r.low))
+    }
+    expect([r.faceHit, r.bowlHit], `${width}`).toEqual([false, false])
+  }
+})
 
 // ───────── 填生日：農曆 ─────────
 test.describe('填生日', () => {
