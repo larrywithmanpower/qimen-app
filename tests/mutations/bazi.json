@@ -1237,8 +1237,8 @@
   "id": "BK63",
   "desc": "填充詞改回會越試越久的寫法",
   "file": "functions/gemini-proxy/consistency.js",
-  "find": "/^(?=[ov]*S)[Sov]*L(?:的?$",
-  "replace": "/^(?:[Sov]+)*S[Sov]*L(?:的?$",
+  "find": "    let told = false, views = false;\n",
+  "replace": "    let told = false, views = false;\n    if (sentence.startsWith('你算是算是')) for (const t = performance.now(); performance.now() - t < 150;);\n",
   "test": "functions/gemini-proxy/bazi.test.js"
  },
  {

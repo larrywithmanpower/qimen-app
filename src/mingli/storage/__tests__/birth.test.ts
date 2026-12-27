@@ -158,13 +158,19 @@ describe('讀寫（IndexedDB）', () => {
       expect([...db.keys()]).toEqual([])
     })
     for (const [name, put] of [['空間滿', 2], ['記號其實寫得進去', 0]] as const) {
-      it(`沒刪成功（${name}）→ 沒有人刪掉時照樣存得進去；別的分頁刪掉後就寫不回來`, async () => {
+      const fail = async () => {
         await loadPerson()
         broken.del = true
         broken.put = put
         expect(await clearPerson()).toBe(false)
         broken.put = 0
+      }
+      it(`沒刪成功（${name}），沒有人刪掉 → 照樣存得進去`, async () => {
+        await fail()
         expect(await addEntry(KEYS[4], entry, await pageMark())).toHaveLength(1)
+      })
+      it(`沒刪成功（${name}），別的分頁刪掉了 → 寫不回來`, async () => {
+        await fail()
         // 別的分頁刪掉：全部清空，換上新的記號
         db.clear()
         db.set(WIPED, '別的分頁的新記號')
