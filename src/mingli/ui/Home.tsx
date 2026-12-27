@@ -338,7 +338,7 @@ export default function Home() {
                   <a className="ml-hm-mcard ml-hm-mcard-row" href="#/bazi" data-testid={tid('ink', 'ml-go-bazi')}>
                     <span className="ml-hm-mimg" aria-hidden="true"><img src="/mingli/east/bazi.webp" alt="" loading="lazy" /></span>
                     <b>四柱八字</b>
-                    <span>排出四柱、十神和大運流年</span>
+                    <span>排出四柱和大運，用白話說給你聽</span>
                   </a>
                 </div>
               </section>
