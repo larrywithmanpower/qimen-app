@@ -352,3 +352,34 @@ export const getStored = (page: Page, key: string) => page.evaluate((k) => new P
     get.onerror = () => { db.close(); fail(get.error); };
   };
 }), key);
+
+/** 看「畫面拿掉某個東西」的那一刻，寫進資料庫的動作是不是都做完了（沒做完就重新整理，清掉的東西會跑回來）。在 goto 之前呼叫 */
+export async function watchWrites(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pending: number; __early: number | null; __watchGone: (id: string) => void }
+    w.__pending = 0
+    const open = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...a: Parameters<typeof open>) {
+      const tx = open.apply(this, a)
+      if (a[1] === 'readwrite') { w.__pending++; tx.addEventListener('complete', () => { w.__pending-- }) }
+      return tx
+    }
+    w.__watchGone = (id) => {
+      w.__early = null
+      const o = new MutationObserver(() => {
+        if (document.querySelector(`[data-testid="${id}"]`)) return
+        w.__early = w.__pending
+        o.disconnect()
+      })
+      o.observe(document.body, { childList: true, subtree: true })
+    }
+  })
+}
+/** 按下去之前先盯著 testId，按完回傳它消失那一刻還沒寫完的筆數（應該是 0） */
+export async function pendingWhenGone(page: Page, testId: string, act: () => Promise<unknown>) {
+  await page.evaluate((id) => (window as unknown as { __watchGone: (id: string) => void }).__watchGone(id), testId)
+  await act()
+  const read = () => page.evaluate(() => (window as unknown as { __early: number | null }).__early)
+  await expect.poll(read).not.toBeNull()
+  return read()
+}

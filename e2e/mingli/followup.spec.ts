@@ -1,4 +1,4 @@
-import { test, expect } from './checks'
+import { pendingWhenGone, test, watchWrites, expect } from './checks'
 import type { Page, Route } from 'playwright/test'
 import { BASE, checkLayout, prepare } from './checks'
 import { buildChart } from '../../src/mingli/ziwei/engine'
@@ -251,6 +251,15 @@ test('「清除對話」清掉整串，重新整理也不會回來', async ({ pa
   await expect(page.locator('[data-followup-loaded="true"]')).toHaveCount(1)
   await expect(page.getByTestId('ml-followup-thread')).toHaveCount(0)
   await expect(page.getByTestId('ml-followup-input')).toHaveCount(0)
+})
+
+test('「清除對話」：畫面清掉的時候，存的已經刪完', async ({ page }) => {
+  await watchWrites(page)
+  await setup(page, [json(answer('回答'))])
+  await openWithReading(page)
+  await ask(page, '問')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
+  expect(await pendingWhenGone(page, 'ml-followup-item', () => page.getByTestId('ml-followup-clear').click())).toBe(0)
 })
 
 test('「刪除生日」一起清掉這張盤的對話', async ({ page }) => {

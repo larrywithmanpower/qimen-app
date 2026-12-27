@@ -1,5 +1,5 @@
 import type { Page, Route } from 'playwright/test'
-import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, prepare, putStored, test } from './checks'
+import { BASE, SIZES, checkContrast, checkLayout, expect, fillBirth, getStored, pendingWhenGone, prepare, putStored, test, watchWrites } from './checks'
 
 // 八字的 AI 解讀存在這台裝置：重新整理、切分頁都看得到同一份，只有按按鈕才叫 AI（虛構生辰；AI 用 page.route 假的回應）
 const MOCK_URL = '/__mock-ai'
@@ -297,12 +297,12 @@ test('等追問時切走再切回：可以再問，不會停在解讀中', async
 })
 
 test('「清除對話」後馬上重新整理：追問不會跑回來，解讀還在', async ({ page }) => {
+  await watchWrites(page)
   await setup(page)
   await go(page).click()
   await follow(page, '那我該怎麼做')
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
-  await page.getByTestId('ml-followup-clear').click()
-  await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
+  expect(await pendingWhenGone(page, 'ml-followup-item', () => page.getByTestId('ml-followup-clear').click())).toBe(0)
   await page.reload()
   await expect(reading(page)).toContainText('第 1 份')
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(0)
