@@ -18,7 +18,12 @@ function factsOf(date, time, gender, topic = '個性', step) {
   const chart = buildBazi({ date, time, timeIndex: null, gender });
   const now = chart.luck.findIndex((s) => s.year <= 2026 && 2026 < s.year + 10);
   const i = step ?? now;
-  return { chart, facts: baziFacts(chart, plainOf(chart), topic, i < 0 ? undefined : chart.luck[i], YEAR) };
+  return { chart, facts: baziFacts(chart, plainOf(chart), topic, i < 0 ? undefined : chart.luck[i], YEAR, chart.luck[now]) };
+}
+// 盤面核對仍要認得四柱都有的資料：還開著舊版頁面的人送的是四柱
+function fourPillars(...args) {
+  const { chart, facts } = factsOf(...args);
+  return { ...facts, pillars: chart.pillars.map((p) => ({ pillar: p.key, stemGod: p.god, branchGod: p.hidden[0].god })) };
 }
 // 1941～2004 平均抽，每 9 張有一張不知道時辰
 const CHARTS = Array.from({ length: 200 }, (_, n) => {
@@ -46,7 +51,22 @@ describe('送出去的資料', () => {
       const body = JSON.stringify(rest);
       for (const p of chart.pillars) expect(body).not.toContain(p.stem + p.branch);
       expect(facts.pillars.every((p) => Object.keys(p).join() === 'pillar,stemGod,branchGod')).toBe(true);
+      // 逐柱十神只送用得到的月柱、日柱；年柱、時柱不送，免得拼得回四柱、推回生日
+      expect(facts.pillars.map((p) => p.pillar)).toEqual(['月', '日']);
     }
+  });
+  it('點別步大運：今年還是用現在走的那一步算，選的那步只放在 luck', () => {
+    let differ = 0;
+    for (const [d, t, g] of CHARTS.slice(0, 60)) {
+      const now = factsOf(d, t, g).facts;
+      for (let i = 0; i < 9; i++) {
+        const { chart, facts } = factsOf(d, t, g, '個性', i);
+        expect(facts.year).toEqual(now.year);
+        expect(facts.luck.ganzhi).toBe(chart.luck[i].stem + chart.luck[i].branch);
+        if (facts.luck.level !== now.luck?.level) differ++;
+      }
+    }
+    expect(differ).toBeGreaterThan(20); // 真的有大運好壞不同的情況，不是剛好一樣
   });
   it('語氣只有吉、平，不送凶', () => {
     expect(new Set(CHARTS.map(([d, t, g]) => baziTone(factsOf(d, t, g).facts)))).toEqual(new Set(['吉', '平']));
@@ -116,7 +136,22 @@ describe('知識卡', () => {
       const { facts } = factsOf(d, `${String((n * 7) % 24).padStart(2, '0')}:30`, n % 2 ? '男' : '女', TOPICS[n % 5], n % 9);
       for (const c of selectCards('bazi', facts)) got.add(c.id);
     }
-    expect(db.bazi.map((c) => c.id).filter((id) => !got.has(id))).toEqual([]);
+    // 「中和」的把握一律是低，只給「把握＝低」那張，所以這張肯定語氣的卡現在用不到
+    expect(db.bazi.map((c) => c.id).filter((id) => !got.has(id))).toEqual(['B強弱-中和']);
+  });
+  it('強弱把握低、或少了時辰：不給「日主偏強／偏弱／中和」的卡，只給「把握＝低」那張', () => {
+    let low = 0, high = 0;
+    for (const [d, t, g] of CHARTS) {
+      const { facts: f } = factsOf(d, t, g);
+      const cards = selectCards('bazi', f), base = cards.filter((c) => c.when.strength), sure = f.strength.certainty === '高' && !f.noHour;
+      if (sure) { high++; expect(base.map((c) => c.when.strength)).toEqual([f.strength.base]); continue; }
+      low++;
+      expect(base).toEqual([]);
+      expect(cards.map((c) => c.id)).toContain('B握-低');
+    }
+    expect(Math.min(low, high)).toBeGreaterThan(20);
+    const { facts } = factsOf('1941-01-01', '00:30', '女');
+    expect(selectCards('bazi', { ...facts, noHour: true }).filter((c) => c.when.strength)).toEqual([]);
   });
   it('標示可以同時好幾個，每個都選得到；把握低才給把握卡', () => {
     const { facts } = factsOf('1990-05-15', '08:30', '女');
@@ -153,8 +188,8 @@ describe('prompt', () => {
 
 // ───────── 盤面核對 ─────────
 // 高：1984-02-10 之類由程式挑出的盤；低：設計稿範例（庚辰日、強弱把握低、七殺格、丁丑大運）
-const LOW = factsOf('1990-05-15', '08:30', '女').facts;
-const HIGH = CHARTS.map(([d, t, g]) => factsOf(d, t, g).facts).filter((f) => f.strength.certainty === '高' && f.luck && f.pattern.name && ['強', '弱'].includes(f.strength.base) && f.pillars.length === 4);
+const LOW = fourPillars('1990-05-15', '08:30', '女');
+const HIGH = CHARTS.map(([d, t, g]) => fourPillars(d, t, g)).filter((f) => f.strength.certainty === '高' && f.luck && f.pattern.name && ['強', '弱'].includes(f.strength.base) && f.pillars.length === 4);
 const at = (f, k) => f.pillars.find((p) => p.pillar === k);
 const other = (list, not) => list.find((x) => !not.includes(x));
 const GODS = ['比肩', '劫財', '食神', '傷官', '偏財', '正財', '七殺', '正官', '偏印', '正印'];
@@ -228,7 +263,7 @@ describe('盤面核對：故意寫錯的全部抓到', () => {
 // 線上這張虛構盤（1941-01-01 00:30 女）問工作兩次都失敗：第一次的回答沒過盤面核對。
 // 這裡放問工作時常見的寫法：講對的不可以擋、講錯的要擋。偏弱（把握高）、偏財格、庚辰大運、丙午流年
 describe('盤面核對：問工作的常見寫法', () => {
-  const { facts } = factsOf('1941-01-01', '00:30', '女', '工作');
+  const facts = fourPillars('1941-01-01', '00:30', '女', '工作');
   const GOOD = [
     '日主己土偏弱，工作上先找對夥伴，再把事情分批接。',
     '月柱是劫財坐偏財，取偏財格，適合看市場、談合作。',
@@ -252,10 +287,17 @@ describe('盤面核對：問工作的常見寫法', () => {
     '這是偏財格，不是正財格，收入多半跟機會有關。',
     '火可以幫你中和冬天的寒氣，午休出去走一走。',
     '你是己土，身弱不代表能力差，只是要多找支援。',
+    '日主強弱要看整張盤，這裡只當參考。',
+    '日主己土強弱判斷是偏弱，工作上多找幫手。',
+    '命格的強弱只是起點，先看手上有什麼資源。',
+    '先弄清楚自己的力量強弱，再決定接多少案子。',
+    '身弱強調的是找支援，不是能力差。',
   ];
   const BAD = [
     '日主己土偏強，工作上可以一個人扛。',
     '你身強，撐得住大案子。',
+    '日主強弱分明，日主偏強，可以一個人扛。',
+    '身強弱點就少，放手去做。',
     '你的力量偏強，先做再說。',
     '你很強的，撐得住。',
     '你偏強的盤，適合單打獨鬥。',
@@ -294,7 +336,7 @@ describe('盤面核對：問工作的常見寫法', () => {
   // 放寬的句型換到 200 張盤再測：對的不擋；把十神、干支、強弱換成別的就要擋
   it('200 張盤：同樣的句型，講對的都過、換錯的都擋', () => {
     for (const [d, t, g] of CHARTS) {
-      const { facts: f } = factsOf(d, t, g, '工作');
+      const f = fourPillars(d, t, g, '工作');
       const [y, m] = [at(f, '年'), at(f, '月')], yr = f.year, lk = f.luck;
       const ok = [`年干、年支是${y.stemGod}、${y.branchGod}`, `年柱和月柱有${y.branchGod}、${m.stemGod}、${m.branchGod}`, `流年支是${yr.branchGod}`, `今年${yr.ganzhi}運勢`, ...(lk ? [`今年在${lk.ganzhi}大運裡`, `這十年走到${yr.ganzhi}年`] : [])];
       const out = other(GODS, [y.stemGod, y.branchGod, m.stemGod, m.branchGod]);

@@ -22,12 +22,14 @@ function baziMatcher(f) {
   const run = isObj(f.luck) ? f.luck : isObj(f.year) ? f.year : {}; // 沒有大運（還沒起運）才看流年
   const gods = isObj(f.gods) ? f.gods : {};
   const of = (o, k) => (isObj(o) && o[k] ? [o[k]] : []);
+  // 把握低、或少了時辰還不能確定：不給肯定的強弱卡，只留「把握＝低」那張
+  const unsure = f.noHour === true || (isObj(f.strength) && f.strength.certainty === '低');
   const have = {
     dayStem: of(f.dayMaster, 'stem'),
     pattern: of(f.pattern, 'name'),
     patternStatus: of(f.pattern, 'status'),
-    strength: of(f.strength, 'base'),
-    strengthCertainty: of(f.strength, 'certainty'),
+    strength: unsure ? [] : of(f.strength, 'base'),
+    strengthCertainty: unsure ? ['低'] : of(f.strength, 'certainty'),
     tiaohou: of(f, 'climate'),
     likeElement: of(f.liking, 'use'),
     luckGod: [...of(run, 'stemGod'), ...of(run, 'branchGod')],

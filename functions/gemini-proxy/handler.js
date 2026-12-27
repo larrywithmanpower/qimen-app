@@ -1,5 +1,5 @@
 // 請求處理：Claude 與用量計數都由外面注入，測試時換成假的
-import { SYSTEM_PROMPT, buildFollowupMessage, buildUserMessage, followupSchema, followupSystemPrompt, retryNote } from './prompt.js';
+import { SYSTEM_PROMPT, buildFollowupMessage, buildUserMessage, followupSchema, followupSystemPrompt, retryNote, SHORTER_NOTE } from './prompt.js';
 import { sumUsage } from './cost.js';
 import { loadCards, selectCards } from './cards.js';
 import { checkFollowup, checkReading, validateRequest } from './validate.js';
@@ -15,7 +15,7 @@ export function taiwanDate(nowMs) {
   return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-// deps: { claude(system, user, schema, { timeoutMs }) => { reading, usage, model }, usage.consume(dateKey, limit) => boolean,
+// deps: { claude(system, user, schema, { timeoutMs, effort }) => { reading, usage, model, stopReason, thinkingTokens }, usage.consume(dateKey, limit) => boolean,
 //        cost.record(紀錄) => 寫成本（可省略；失敗只記日誌）, cards（知識卡 db，測試注入；預設啟動時讀檔）, env, now() }
 export function createHandler({ claude, usage, cost, cards, env = process.env, now = Date.now }) {
   const cardDb = cards ?? loadCards();
@@ -97,6 +97,7 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
     const usages = [];
     let model = 'unknown';
     let attempts = 0;
+    let effort; // 平常用模型預設；上一次寫到被截斷才調低
     let status = 'bad_format';
     let result = null;
     try {
@@ -106,7 +107,7 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
         if (attempt > 0 && timeoutMs < MIN_RETRY_MS) break;
         attempts++;
         const [system, schema] = isFollowup ? [followupSystemPrompt(kind), followupSchema(kind)] : [SYSTEM_PROMPT];
-        const out = await claude(system, user, schema, { timeoutMs });
+        const out = await claude(system, user, schema, { timeoutMs, ...(effort && { effort }) });
         if (out?.usage) usages.push(out.usage);
         if (out?.model) model = out.model;
         // 第二道內容安全：關鍵字沒抓到的隱晦說法，由 Claude 判斷整句意思
@@ -131,8 +132,13 @@ export function createHandler({ claude, usage, cost, cards, env = process.env, n
           : (Array.isArray(out?.reading?.paragraphs) ? out.reading.paragraphs : []).flatMap((p) => (Array.isArray(p?.cards) ? p.cards : []));
         const unknownCards = cited
           .filter((id) => !allowedIds.has(id)).slice(0, 10);
-        console.warn('reading format rejected', { kind, attempt, problem, ...(issues && { chart: [...new Set(issues.map((i) => i.type))] }), unknownCards, stopReason: out?.stopReason });
+        console.warn('reading format rejected', { kind, attempt, problem, ...(issues && { chart: [...new Set(issues.map((i) => i.type))] }), unknownCards, stopReason: out?.stopReason, outputTokens: out?.usage?.output_tokens, thinkingTokens: out?.thinkingTokens });
         if (issues) user += retryNote(issues);
+        // 被截斷：同樣的問法再寫一次多半又會太長，所以少想一點、寫短一點
+        if (out?.stopReason === 'max_tokens') {
+          user += SHORTER_NOTE;
+          effort = 'low';
+        }
       }
     } catch (error) {
       status = 'api_error';
