@@ -128,7 +128,7 @@ for (const kind of ['tarot', 'meihua'] as const) {
     await open(page, kind, '  剛換工作三個月  ')
     expect(readings[0].context).toBe('剛換工作三個月')
     await expect(page.getByTestId('ml-context-input')).toHaveCount(0)
-    await expect(page.getByTestId('ml-context-view')).toHaveText('你的近況：剛換工作三個月')
+    await expect(page.getByTestId('ml-res-context')).toHaveText('你的近況：剛換工作三個月')
     await ask(page, '那我該怎麼做')
     await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
     // 重新抽／重新起卦：追問清掉
@@ -205,37 +205,54 @@ test('紫微：近況送進解讀與追問；改近況回到按鈕狀態', async
   await expect(page.getByTestId('ml-ai-ziwei-btn')).toBeVisible()
 })
 
-test('對話樣式：建議問題點了直接送、問過就收起；解讀各段收合可再展開；輸入列黏在分頁列上方', async ({ page }) => {
+test('建議問題點了直接送、問過就收起；清除對話後建議回來', async ({ page }) => {
   const { fups } = await setup(page, 'tarot', [json(answer('回答一'))])
   await open(page, 'tarot')
   const sugs = page.getByTestId('ml-followup-sug')
   await expect(sugs).toHaveText(['現在那張再講細一點', '那我該怎麼做？', '要注意什麼？'])
-  // 各段一開始是展開的；捲到第一段中間時輸入列仍在畫面內、在分頁列上方
-  const paras = page.locator('.ml-ai-para')
-  await expect(paras).toHaveCount(1)
-  await expect(paras.first()).toHaveAttribute('open', '')
-  await paras.first().locator('.ml-ai-text').scrollIntoViewIfNeeded()
-  // 測試解讀很短，畫面放得下；另外確認是黏底定位，長解讀時才會跟著畫面
-  expect(await page.locator('.ml-followup-dock').evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
-  const dock = await page.locator('.ml-followup-dock').boundingBox()
-  const bar = await page.locator('.ml-tabbar').boundingBox()
-  expect(dock && bar && dock.y + dock.height <= bar.y && dock.y > 0).toBe(true)
   // 點建議問題：直接送出、泡泡出現，建議消失
   await sugs.nth(1).click()
   await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
   expect(fups[0].question).toBe('那我該怎麼做？')
   await expect(page.locator('.ml-chat-q').first()).toHaveText('那我該怎麼做？')
   await expect(sugs).toHaveCount(0)
+  await expect(page.getByTestId('ml-ai-verdict')).toBeVisible()
+  await page.getByTestId('ml-followup-clear').click()
+  await expect(sugs).toHaveCount(3)
+  expect(await checkLayout(page)).toEqual([])
+})
+
+test('紫微對話樣式：問過之後解讀各段收合、可再展開；輸入列黏在分頁列上方', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await prepare(page)
+  await page.addInitScript((url) => {
+    (window as unknown as { __MINGLI_AI_URL__: string }).__MINGLI_AI_URL__ = url
+  }, MOCK_URL)
+  await page.route(`**${MOCK_URL}`, async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ai":true,"maintenance":false}' })
+    const body = route.request().postDataJSON() as Body
+    return json(body.mode === 'followup' ? answer('回答') : { ...reading('tarot'), tone: '平' })(route)
+  })
+  await page.goto(`${BASE}#/ziwei?d=1990-07-05&t=4&g=${encodeURIComponent('男')}`)
+  await page.getByTestId('ml-ai-ziwei-btn').click()
+  await expect(page.getByTestId('ml-ai-reading')).toBeVisible()
+  // 各段一開始是展開的；捲到第一段中間時輸入列仍在畫面內、在分頁列上方
+  const paras = page.locator('.ml-ai-para')
+  await expect(paras).toHaveCount(1)
+  await expect(paras.first()).toHaveAttribute('open', '')
+  await paras.first().locator('.ml-ai-text').scrollIntoViewIfNeeded()
+  expect(await page.locator('.ml-followup-dock').evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
+  const dock = await page.locator('.ml-followup-dock').boundingBox()
+  const bar = await page.locator('.ml-tabbar').boundingBox()
+  expect(dock && bar && dock.y + dock.height <= bar.y && dock.y > 0).toBe(true)
+  await ask(page, '那我該怎麼做？')
+  await expect(page.getByTestId('ml-followup-item')).toHaveCount(1)
   // 問過之後解讀各段收起（一句話留著），點標題可展開
   await expect(paras.first()).not.toHaveAttribute('open', '')
   await expect(page.getByTestId('ml-ai-verdict')).toBeVisible()
   await expect(paras.first().locator('.ml-ai-text')).toBeHidden()
   await paras.first().locator('summary').click()
   await expect(paras.first().locator('.ml-ai-text')).toBeVisible()
-  // 清除對話：建議問題回來、各段展開
-  await page.getByTestId('ml-followup-clear').click()
-  await expect(sugs).toHaveCount(3)
-  await expect(paras.first()).toHaveAttribute('open', '')
   expect(await checkLayout(page)).toEqual([])
 })
 

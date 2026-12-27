@@ -72,6 +72,8 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
     const visible = (el: Element) => {
       const s = getComputedStyle(el);
       if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false;
+      // 收合的 <details> 裡面看不到，但新版 Chrome 仍量得到外框，要另外排除
+      if (!el.checkVisibility()) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     };
@@ -79,6 +81,17 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
     if (document.documentElement.scrollWidth > vw) {
       issues.push({ kind: '橫向捲動', detail: `scrollWidth ${document.documentElement.scrollWidth} > ${vw}` });
     }
+
+    const inScroller = (el: Element) => {
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const o = getComputedStyle(n).overflowX;
+        if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth) {
+          const b = n.getBoundingClientRect();
+          return b.left >= -1 && b.right <= vw + 1;
+        }
+      }
+      return false;
+    };
 
     const pinned = (el: Element) => {
       for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
@@ -89,7 +102,7 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
     };
 
     // 內容文字：直接含文字節點的元素
-    const texts: { el: Element; r: DOMRect; pin: boolean }[] = [];
+    const texts: { el: Element; r: DOMRect; lines: { l: number; t: number; r: number; b: number }[]; pin: boolean }[] = [];
     document.querySelectorAll('body *').forEach(el => {
       if (decorative(el) || !visible(el)) return;
       if (el.closest('svg')) return; // 牌面與卦象圖形內的字由圖形自己排
@@ -105,9 +118,16 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
         Math.max(...rects.map(x => x.right)) - Math.min(...rects.map(x => x.left)),
         Math.max(...rects.map(x => x.bottom)) - Math.min(...rects.map(x => x.top)),
       );
-      texts.push({ el, r, pin: pinned(el) });
-      // 跑馬燈字卡本來就會從畫面兩側進出，不算超出
-      if ((r.left < -1 || r.right > vw + 1) && !el.closest('[data-ml-marquee]')) issues.push({ kind: '文字超出畫面', detail: label(el) });
+      // 比重疊用一行一行的框：同一段裡「標籤＋內文」換行時整塊外框會包住標籤，字其實沒疊
+      // 字型外框比看得到的字高（思源宋體約 1.45 倍），上下各縮到一個字高
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      const lines = rects.map(x => {
+        const pad = Math.max(0, (x.height - px) / 2);
+        return { l: x.left, t: x.top + pad, r: x.right, b: x.bottom - pad };
+      });
+      texts.push({ el, r, lines, pin: pinned(el) });
+      // 跑馬燈字卡本來就會從畫面兩側進出，不算超出；左右滑動區塊（overflow-x: auto）裡的字也滑得到
+      if (!inScroller(el) && (r.left < -1 || r.right > vw + 1) && !el.closest('[data-ml-marquee]')) issues.push({ kind: '文字超出畫面', detail: label(el) });
     });
     for (let i = 0; i < texts.length; i++) {
       for (let j = i + 1; j < texts.length; j++) {
@@ -115,9 +135,11 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
         // 固定列底下本來就會有內容捲過，不算重疊；捲到底的遮擋另外檢查
         if (a.pin !== b.pin) continue;
-        const ix = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
-        const iy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-        if (ix > 2 && iy > 2) issues.push({ kind: '文字重疊', detail: `${label(a.el)} ↔ ${label(b.el)}` });
+        // 滑出面板、日期選擇器蓋在內容上面，不算重疊；各自裡面的字還是互相比
+        const layer = (x: Element) => x.closest('dialog, [data-testid="ml-dp-panel"]');
+        if (layer(a.el) !== layer(b.el)) continue;
+        const hit = a.lines.some(p => b.lines.some(q => Math.min(p.r, q.r) - Math.max(p.l, q.l) > 2 && Math.min(p.b, q.b) - Math.max(p.t, q.t) > 2));
+        if (hit) issues.push({ kind: '文字重疊', detail: `${label(a.el)} ↔ ${label(b.el)}` });
       }
     }
 
@@ -179,8 +201,33 @@ export async function checkLayout(page: Page): Promise<LayoutIssue[]> {
   }, SAFE_BOTTOM);
 }
 
+export type BirthInput = { date?: string; clock?: string; hour?: number; unknown?: boolean; gender?: '男' | '女'; city?: string; lunar?: { y: number; m: number; d: number; leap?: boolean } };
+
+/** 填生日頁：只填有給的欄位，不按送出 */
+export async function fillBirth(page: Page, b: BirthInput) {
+  if (b.lunar) await page.getByTestId('ml-birth-cal-lunar').click();
+  const [y, m, d] = b.lunar ? [b.lunar.y, b.lunar.m, b.lunar.d] : b.date ? b.date.split('-').map(Number) : [];
+  if (y) {
+    await page.getByTestId('ml-birth-y').selectOption(String(y));
+    await page.getByTestId('ml-birth-m').selectOption(String(m));
+    if (b.lunar?.leap) await page.getByTestId('ml-birth-leap').check();
+    await page.getByTestId('ml-birth-d').selectOption(String(d));
+  }
+  if (b.clock) {
+    await page.getByTestId('ml-birth-mode-clock').click();
+    await page.getByTestId('ml-birth-clock').fill(b.clock);
+  }
+  if (b.hour !== undefined) {
+    await page.getByTestId('ml-birth-mode-hour').click();
+    await page.getByTestId(`ml-time-${b.hour}`).click();
+  }
+  if (b.unknown) await page.getByTestId('ml-birth-mode-unknown').click();
+  if (b.gender) await page.getByTestId(`ml-gender-${b.gender}`).click();
+  if (b.city) await page.getByTestId('ml-birth-city').selectOption(b.city);
+}
+
 /** 用日期選擇器的 UI 點出 YYYY-MM-DD（欄位 → 年 → 月 → 日） */
-export async function pickDate(page: Page, iso: string, fieldTestId = 'ml-birth-date') {
+export async function pickDate(page: Page, iso: string, fieldTestId = 'ml-query-date') {
   const [y, m, d] = iso.split('-').map(Number);
   await page.getByTestId(fieldTestId).click();
   const panel = page.getByTestId('ml-dp-panel');
@@ -248,3 +295,45 @@ export async function checkContrast(page: Page, roots: string): Promise<string[]
     return bad
   }, roots)
 }
+
+/** 字級：roots 裡看得到的字都要 ≥ min px（圖形裡的字與裝飾層不算；輸入框的字也要算） */
+export async function checkFont(page: Page, roots: string, min = 15): Promise<string[]> {
+  return page.evaluate(([roots, min]) => {
+    const bad = new Set<string>()
+    document.querySelectorAll(roots as string).forEach((root) => {
+      [root, ...root.querySelectorAll('*')].forEach((el) => {
+        if (el.closest('[aria-hidden="true"], svg, option') || !el.checkVisibility()) return
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || '').trim())
+        if (!own && !el.matches('input:not([type=checkbox]):not([type=radio]), select, textarea')) return
+        const px = parseFloat(getComputedStyle(el).fontSize)
+        if (px < (min as number) - 0.01) bad.add(`${(el.textContent || el.tagName).trim().slice(0, 16)}（${typeof el.className === 'string' ? el.className : ''}）${px}px`)
+      })
+    })
+    return [...bad]
+  }, [roots, min] as const)
+}
+
+/** 直接把資料寫進網站的 IndexedDB（idb-keyval 預設資料庫）；要先開過首頁，資料庫才存在 */
+export async function putStored(page: Page, data: Record<string, unknown>) {
+  await page.evaluate((entries) => new Promise<void>((done, fail) => {
+    const req = indexedDB.open('keyval-store');
+    req.onerror = () => fail(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('keyval', 'readwrite');
+      for (const [k, v] of Object.entries(entries)) tx.objectStore('keyval').put(v, k);
+      tx.oncomplete = () => { db.close(); done(); };
+      tx.onerror = () => { db.close(); fail(tx.error); };
+    };
+  }), data);
+}
+export const getStored = (page: Page, key: string) => page.evaluate((k) => new Promise<unknown>((done, fail) => {
+  const req = indexedDB.open('keyval-store');
+  req.onerror = () => fail(req.error);
+  req.onsuccess = () => {
+    const db = req.result;
+    const get = db.transaction('keyval').objectStore('keyval').get(k);
+    get.onsuccess = () => { db.close(); done(get.result ?? null); };
+    get.onerror = () => { db.close(); fail(get.error); };
+  };
+}), key);

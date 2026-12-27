@@ -120,7 +120,7 @@ test('減少動態：起卦後 300ms 內六爻畫完、印章可見', async ({ p
   await expect(page.locator('[data-testid="ml-gua-row"][data-on="true"]')).toHaveCount(6, { timeout: 300 })
 })
 
-test('解讀頁：依據標籤對應本卦、體用、變卦；版面檢查沒有問題', async ({ page }) => {
+test('解讀頁：依據標籤對應本卦、互卦、體用、變卦；版面檢查沒有問題', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, TIME_URL)
   await page.waitForTimeout(1200)
@@ -135,11 +135,13 @@ test('解讀頁：依據標籤對應本卦、體用、變卦；版面檢查沒�
   await expect(page.getByTestId('ml-reading')).toBeVisible()
   await expect(page.getByTestId('ml-reading')).toContainText('範例解讀，正式版由 AI 依卦義規則卡撰寫')
   const basis = await page.getByTestId('ml-basis').allTextContents()
-  expect(basis).toHaveLength(3)
-  expect(basis[0]).toContain(`本卦 ${res.name}`)
-  expect(basis[1]).toContain('體用')
-  expect(basis[2]).toContain(`變卦 ${res.changed.name}`)
-  basis.forEach((t) => expect(t).not.toContain('互卦'))
+  expect(basis).toHaveLength(4)
+  expect(basis[0]).toContain(`本卦${res.name}`)
+  expect(basis[1]).toContain(`互卦${res.mutual.name}`)
+  expect(basis[2]).toMatch(/用卦.+體卦/)
+  expect(basis[3]).toContain(`變卦${res.changed.name}`)
+  // 體用的「剋」在畫面上改白話
+  expect(await page.getByTestId('ml-reading').textContent()).not.toContain('剋')
   await page.waitForTimeout(1200)
   expect(await checkLayout(page)).toEqual([])
 

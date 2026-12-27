@@ -117,9 +117,9 @@ for (const kind of ['tarot', 'meihua', 'ziwei'] as const) {
   test(`${kind}：AI 成功 → 顯示 ml-ai-reading（一句話＋各段＋依據），不顯示範本`, async ({ page }) => {
     const bodies = await setup(page, ok(reading(kind), 400))
     await spec.open(page)
-    // 解讀中的讀取狀態先出現（紫微：按鈕停用）
+    // 解讀中的讀取狀態先出現（紫微：按鈕收起來，不能連按）
     await expect(page.getByTestId('ml-ai-loading')).toBeVisible()
-    if (kind === 'ziwei') await expect(page.getByTestId('ml-ai-ziwei-btn')).toBeDisabled()
+    if (kind === 'ziwei') await expect(page.getByTestId('ml-ai-ziwei-btn')).toHaveCount(0)
     const ai = page.getByTestId('ml-ai-reading')
     await expect(ai).toBeVisible()
     await expect(page.getByTestId('ml-ai-loading')).toHaveCount(0)

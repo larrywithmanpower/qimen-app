@@ -30,6 +30,7 @@ test('塔羅：直接開網址是輸入框＋提示，牌扇不能點；輸入�
   await expect(input).toHaveAttribute('placeholder', /這週提的企劃會不會過/)
   await expect(input).toHaveAttribute('maxlength', '200')
   await expect(page.getByTestId('ml-question-need')).toHaveText(NEED)
+  await expect(page.getByText(NEED)).toHaveCount(1) // 同一個提示不在畫面上重複
   await expect(page.getByTestId('ml-fan-card').first()).toBeDisabled()
   await expect(page.getByTestId('ml-shuffle')).toBeDisabled()
   await tap(page, 3)
@@ -100,12 +101,12 @@ test('梅花：直接開網址是輸入框＋提示，起卦鈕停用；輸入�
   await expect(page.getByTestId('ml-question-input')).toBeVisible()
   await expect(page.getByTestId('ml-question-need')).toHaveText(NEED)
   await expect(page.getByTestId('ml-cast')).toBeDisabled()
-  await expect(page.getByTestId('ml-cast-need')).toHaveText(NEED)
+  await expect(page.getByText(NEED)).toHaveCount(1) // 同一個提示不在畫面上重複
   await noHScroll(page)
 
   await askQuestion(page, '這段感情會有結果嗎？')
   await expect(page.getByTestId('ml-cast')).toBeEnabled()
-  await expect(page.getByTestId('ml-cast-need')).toHaveCount(0)
+  await expect(page.getByText(NEED)).toHaveCount(0)
   // 起卦前可改、可取消
   await page.getByTestId('ml-edit-question').click()
   await page.getByTestId('ml-question-input').fill('改過的問題')
@@ -143,7 +144,7 @@ test('梅花：起卦 → 重新起卦回到起卦前 → 改問題 → 用新�
   await expect(page.getByTestId('ml-to-reading')).toBeVisible()
   await page.getByTestId('ml-to-reading').click()
   await expect(page.getByTestId('ml-reading')).toBeVisible()
-  await expect(page.locator('.ml-read-q')).toHaveText('新問題')
+  await expect(page.getByTestId('ml-res-q')).toHaveText('新問題')
   await noHScroll(page)
 })
 
