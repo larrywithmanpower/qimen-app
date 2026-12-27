@@ -9,7 +9,7 @@ import type { HoroscopeFacts, HoroscopeLayer, ZiweiFacts } from './ziwei/engine'
 import { chartProblems } from '../../functions/gemini-proxy/consistency.js'
 
 // combo＝梅花＋塔羅合併解讀（facts 是 { meihua, tarot }；沒有追問）
-export type AiKind = 'tarot' | 'meihua' | 'ziwei' | 'combo'
+export type AiKind = 'tarot' | 'meihua' | 'ziwei' | 'bazi' | 'combo'
 export type AiTone = '吉' | '平' | '凶'
 export type AiFocus = 'natal' | 'decadal' | 'yearly' | 'monthly' | 'daily'
 
@@ -236,6 +236,8 @@ function nameSets(kind: AiKind, facts: Obj): { allowed: Set<string>; universe: r
       common: new Set(),
     }
   }
+  // 八字的名稱（十神、格局、干支）由盤面核對 chartProblems 管
+  if (kind === 'bazi') return { allowed: new Set(), universe: [], common: new Set() }
   const stars = asArr(facts.palaces).flatMap((p) => [...asArr(asObj(p).majorStars), ...asArr(asObj(p).minorStars)])
   // 運限裡的名字：facts.horoscope 內出現的字串（流年星、歲前、將前、各層四化的星）
   const horo = asObj(facts.horoscope)

@@ -13,6 +13,7 @@
     "test:ui": "playwright test -c playwright.mingli.config.ts",
     "test:mutation": "node tests/mutation.mjs",
     "ai-cost": "node scripts/ai-cost.mjs",
+    "bazi-sample": "vitest run --silent=false -c vitest.sample.config.ts --reporter=default",
     "ai-eval": "vitest run -c vitest.eval.config.ts",
     "test": "npm run test:unit && npm run test:ui",
     "dev:mingli": "vite --port 5180 --strictPort"

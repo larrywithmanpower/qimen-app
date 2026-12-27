@@ -267,7 +267,7 @@ for (const size of SIZES) {
         .map((e) => `${e.textContent} ${getComputedStyle(e).fontSize}`))
       expect(small, what).toEqual([])
       // 標題離上方選單有留白，不貼著
-      const gap = await page.evaluate(() => document.querySelector('.ml-bazi .ml-z-sub, .ml-bi h1')!.getBoundingClientRect().top - document.querySelector('.ml-header')!.getBoundingClientRect().bottom)
+      const gap = await page.evaluate(() => document.querySelector('.ml-bazi .ml-bh-who, .ml-bi h1')!.getBoundingClientRect().top - document.querySelector('.ml-header')!.getBoundingClientRect().bottom)
       expect(gap, what).toBeGreaterThanOrEqual(what.startsWith('表單') ? 12 : 24) // 填生日頁照稿比較靠上
     }
     await visit(page, '#/bazi')

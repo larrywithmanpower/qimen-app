@@ -3,6 +3,7 @@
 // 塔羅：過去／現在／接下來是哪張牌
 // 梅花：本卦／互卦／變卦是哪一卦、體卦用卦是哪個八卦與五行、體用生剋
 // 紫微：哪顆星在哪一宮、宮位對哪個地支、誰化祿權科忌
+// 八字：十神在哪一柱、日主五行、強弱（把握低時不可寫死）、格局、大運流年干支
 // 只抓寫法明確的句子；拿不準的句型一律不判，寧可漏抓也不誤報
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -154,6 +155,81 @@ function ziweiProblems(facts, text) {
   return out;
 }
 
+// ───────── 八字 ─────────
+const STEMS = '甲乙丙丁戊己庚辛壬癸';
+const GODS = ['比肩', '劫財', '食神', '傷官', '偏財', '正財', '七殺', '正官', '偏印', '正印'];
+const PATTERNS = [...GODS.slice(2), '建祿', '月劫', '陽刃', '從財', '從殺', '從兒', '從勢', '從旺', '從強'];
+const ELEMENT_OF = Object.fromEntries([...STEMS].map((s, i) => [s, '木火土金水'[i >> 1]]));
+const YEAR_WORDS = '今年|流年|這一年';
+const LINK = '(?:\\s|的|是|為|走|到|在|逢|「|：|:)*';
+
+function baziProblems(facts, text) {
+  const out = [];
+  const say = (got, want) => out.push(`寫了「${got}」，盤上是${want}`);
+
+  // 1. 十神在哪一柱：月柱是七殺、月支坐七殺、日支主氣是偏印、年柱天干是比肩
+  const at = new Map(arr(facts.pillars).filter(isObj).map((p) => [str(p.pillar), p]));
+  if (at.size > 0) {
+    const re = new RegExp(`([年月日時])(柱|支|干)(?:的|裡|上)*(天干|地支)?(?:的|裡)*(?:主氣|本氣)?(?:的十神)?(?:是|為|坐著?|有|透出|透|：|:)+(?:一個|了)?「?(${alt(GODS)})`, 'g');
+    for (const m of text.matchAll(re)) {
+      const p = at.get(m[1]);
+      if (!p) { say(m[0], `沒有${m[1]}柱`); continue; }
+      const part = m[2] === '干' || m[3] === '天干' ? 'stem' : m[2] === '支' || m[3] === '地支' ? 'branch' : 'both';
+      const want = part === 'stem' ? [str(p.stemGod)] : part === 'branch' ? [str(p.branchGod)] : [str(p.stemGod), str(p.branchGod)];
+      if (!want.includes(m[4])) say(m[0], want.join('、'));
+    }
+    // 七殺在月柱、偏印落在日支
+    for (const m of text.matchAll(new RegExp(`(${alt(GODS)})」?(?:也|都|就|剛好|正好)?(?:在|落在|坐在|位於)([年月日時])(柱|支|干)`, 'g'))) {
+      const p = at.get(m[2]);
+      const want = !p ? [] : m[3] === '干' ? [str(p.stemGod)] : m[3] === '支' ? [str(p.branchGod)] : [str(p.stemGod), str(p.branchGod)];
+      if (!want.includes(m[1])) say(m[0], want.join('、') || `沒有${m[2]}柱`);
+    }
+  }
+
+  // 2. 日主：日主是乙木、丙火日主、日主屬火
+  const day = str(facts.dayMaster?.stem), el = str(facts.dayMaster?.element);
+  if (day) {
+    for (const m of text.matchAll(new RegExp(`日主(?:的五行)?(?:\\s|是|為|屬於?|：|:)*「?([${STEMS}])([木火土金水])?`, 'g'))) if (m[1] !== day || (m[2] && m[2] !== el)) say(m[0], `${day}${el}`);
+    for (const m of text.matchAll(/日主(?:的五行)?(?:\s|是|為|屬於?|：|:)+「?([木火土金水])/g)) if (m[1] !== el) say(m[0], el);
+    for (const m of text.matchAll(new RegExp(`([${STEMS}])([木火土金水])(?:的)?日主`, 'g'))) if (m[1] !== day || m[2] !== el) say(m[0], `${day}${el}`);
+    for (const m of text.matchAll(new RegExp(`(?:你是|你屬於?)([${STEMS}])([木火土金水])`, 'g'))) if (m[1] !== day || ELEMENT_OF[m[1]] !== m[2]) say(m[0], `${day}${el}`);
+  }
+
+  // 3. 強弱：先拿掉「兩種看法」裡的「偏強的看法、有人認為偏弱」這類說明，剩下的才算下結論
+  const base = str(facts.strength?.base);
+  if (base) {
+    const low = facts.strength?.certainty === '低';
+    const re = /(?:日主|身|命格|整體力量|自己的力量|你)(?:其實|本身|自己)?(?:就是|是|屬於|算是|算|比較|明顯)*(?:身)?(偏強|偏弱|太強|太弱|很強|很弱|強旺|衰弱|從強|從弱|強|弱|中和)(?!項|點|勢|調|迫|求|處|制|烈)/g;
+    for (const m of text.matchAll(re)) {
+      const got = m[1].startsWith('從') || m[1] === '中和' ? m[1] : m[1].includes('強') ? '強' : '弱';
+      const clause = text.slice(Math.max(0, m.index - 14), m.index), tail = text.slice(m.index + m[0].length, m.index + m[0].length + 8);
+      const quoted = /(看法|算法|角度|一種|另一|有人|如果|要是|假如|不算|不是|不代表|無論|不管|或|還是)[^。；！？]*$/.test(clause) || /^(的看法|的算法|的角度|或|還是|與否|來看)/.test(tail);
+      if (quoted) continue;
+      if (low) { if (!(got === '中和' && base === '中和')) say(m[0], '把握低，兩種看法都有'); }
+      else if (got !== base && !(base === '從強' && got === '強') && !(base === '從弱' && got === '弱')) say(m[0], base);
+    }
+  }
+
+  // 4. 格局：文字裡出現的「某某格」要是盤上那一格；名字還不能確定時不可以寫任何一格
+  if (isObj(facts.pattern)) {
+    const name = str(facts.pattern.name);
+    for (const m of text.matchAll(new RegExp(`(${alt(PATTERNS)})格`, 'g'))) if (m[1] !== name) say(m[0], name ? `${name}格` : '格局還不能確定');
+  }
+
+  // 5. 大運、流年的干支與十神
+  const luck = isObj(facts.luck) ? facts.luck : null, year = isObj(facts.year) ? facts.year : null;
+  const gz = `([${STEMS}][${BRANCHES}])`;
+  const check = (re, run, what) => { for (const m of text.matchAll(re)) if (m[1] !== str(run?.ganzhi)) say(m[0], run ? `${what}${run.ganzhi}` : `沒有${what}`); };
+  check(new RegExp(`${gz}(?:這步|這個|這一步)?(?:大運|運)`, 'g'), luck, '大運');
+  check(new RegExp(`(?:大運|這十年)${LINK}${gz}`, 'g'), luck, '大運');
+  check(new RegExp(`${gz}(?:流年|年)`, 'g'), year, '流年');
+  check(new RegExp(`(?:${YEAR_WORDS})${LINK}${gz}`, 'g'), year, '流年');
+  const gods = (re, run) => { if (run) for (const m of text.matchAll(re)) if (![run.stemGod, run.branchGod].includes(m[1])) say(m[0], `${run.stemGod}、${run.branchGod}`); };
+  gods(new RegExp(`(?:大運|這十年)(?:是|走|走的是|走到|逢)+「?(${alt(GODS)})`, 'g'), luck);
+  gods(new RegExp(`(?:${YEAR_WORDS})(?:是|走|走的是|走到|逢)+「?(${alt(GODS)})`, 'g'), year);
+  return out;
+}
+
 // 回傳發現的不一致（白話說明），空陣列表示沒問題；text 可以是多段用換行接起來
 export function chartProblems(kind, facts, text) {
   const f = isObj(facts) ? facts : {};
@@ -163,6 +239,7 @@ export function chartProblems(kind, facts, text) {
   if (kind === 'tarot') return run(tarotProblems, f);
   if (kind === 'meihua') return run(meihuaProblems, f);
   if (kind === 'ziwei') return run(ziweiProblems, f);
+  if (kind === 'bazi') return run(baziProblems, f);
   if (kind === 'combo') return [...run(meihuaProblems, isObj(f.meihua) ? f.meihua : {}), ...run(tarotProblems, isObj(f.tarot) ? f.tarot : {})];
   return [];
 }

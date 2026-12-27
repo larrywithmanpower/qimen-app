@@ -1,4 +1,4 @@
-// 八字排盤（只排盤，不解讀）：純函式。四柱與節氣時刻用 lunar-javascript，其餘照口訣查表
+// 八字排盤（只排盤；判斷在 judge.ts、flow.ts）：純函式。四柱與節氣時刻用 lunar-javascript，其餘照口訣查表
 // 流派設定寫死：
 //   換年以立春、換月以「節」，都比到分鐘
 //   23:00 起日柱算隔天（EightChar.setSect(1)）
@@ -102,9 +102,9 @@ function starsOf(key: PillarKey, stem: string, branch: string, dayStem: string, 
 }
 
 // ───────── 地支刑沖合害 ─────────
-const CLASH = ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥']
-const COMBINE = ['子丑', '寅亥', '卯戌', '辰酉', '巳申', '午未']
-const TRINE = ['申子辰', '亥卯未', '寅午戌', '巳酉丑']
+export const CLASH = ['子午', '丑未', '寅申', '卯酉', '辰戌', '巳亥']
+export const COMBINE = ['子丑', '寅亥', '卯戌', '辰酉', '巳申', '午未']
+export const TRINE = ['申子辰', '亥卯未', '寅午戌', '巳酉丑']
 const HARM = ['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌']
 // 相刑：子卯互刑；寅巳申、丑戌未三支到齊寫「三刑」，只到兩支寫那一對；辰午酉亥重複是自刑
 const PUNISH_PAIR = ['子卯']
@@ -131,7 +131,7 @@ export function branchRelations(branches: string[]): [string, string][] {
 
 // ───────── 十神、十二長生 ─────────
 export const tenGod = (dayStem: string, stem: string): string => trad(LunarUtil.SHI_SHEN[dayStem + stem])
-const hiddenStems = (branch: string): string[] => LunarUtil.ZHI_HIDE_GAN[branch]
+export const hiddenStems = (branch: string): string[] => LunarUtil.ZHI_HIDE_GAN[branch]
 
 const STAGES = ['長生', '沐浴', '冠帶', '臨官', '帝旺', '衰', '病', '死', '墓', '絕', '胎', '養']
 // 長生起點（陽干順數、陰干逆數）：甲亥、丙戊寅、庚巳、壬申；乙午、丁己酉、辛子、癸卯

@@ -7,6 +7,9 @@ export const IMAGES = {
   birthBg: '/mingli/east/ziwei.webp',
   // 紫微頁的背景
   ziweiBg: '/mingli/east/ziwei.webp',
+  // 八字頁：工作配文昌、感情配月老
+  baziWork: '/mingli/east/wenchang-full.webp',
+  baziLove: '/mingli/home/yuelao.webp',
   // 問一件事：梅花那半邊（塔羅的牌跟著使用者選的牌面，在 tarot/cardArt.ts）
   meihuaBg: '/mingli/east/meihua.webp',
 } as const

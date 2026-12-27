@@ -29,7 +29,7 @@ export function costUsd(rec) {
   );
 }
 
-// 報表的「項目」：塔羅、梅花、梅花＋塔羅合併、紫微各層
+// 報表的「項目」：塔羅、梅花、梅花＋塔羅合併、紫微各層、八字
 export const ITEMS = [
   ['tarot', '塔羅'],
   ['meihua', '梅花'],
@@ -39,6 +39,7 @@ export const ITEMS = [
   ['ziwei:yearly', '紫微・今年'],
   ['ziwei:monthly', '紫微・這個月'],
   ['ziwei:daily', '紫微・今天'],
+  ['bazi', '八字'],
 ];
 
 export function itemKey(rec) {

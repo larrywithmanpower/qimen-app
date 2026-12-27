@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { parseCardsText } from './cards-text.js';
 
-const FILES = { tarot: 'tarot.txt', meihua: 'meihua.txt', ziwei: 'ziwei.txt' };
+const FILES = { tarot: 'tarot.txt', meihua: 'meihua.txt', ziwei: 'ziwei.txt', bazi: 'bazi.txt' };
 
-// 回傳 { tarot: 卡[], meihua: 卡[], ziwei: 卡[] }
+// 回傳 { tarot: 卡[], meihua: 卡[], ziwei: 卡[], bazi: 卡[] }
 export function loadCards() {
   const db = {};
   for (const [kind, file] of Object.entries(FILES)) {
@@ -17,9 +17,35 @@ export function loadCards() {
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : []);
 
+// 八字：盤面算出每個條件的值（標示、運十神可能同時有好幾個），一張卡寫的條件要全部符合
+function baziMatcher(f) {
+  const run = isObj(f.luck) ? f.luck : isObj(f.year) ? f.year : {}; // 沒有大運（還沒起運）才看流年
+  const gods = isObj(f.gods) ? f.gods : {};
+  const of = (o, k) => (isObj(o) && o[k] ? [o[k]] : []);
+  const have = {
+    dayStem: of(f.dayMaster, 'stem'),
+    pattern: of(f.pattern, 'name'),
+    patternStatus: of(f.pattern, 'status'),
+    strength: of(f.strength, 'base'),
+    strengthCertainty: of(f.strength, 'certainty'),
+    tiaohou: of(f, 'climate'),
+    likeElement: of(f.liking, 'use'),
+    luckGod: [...of(run, 'stemGod'), ...of(run, 'branchGod')],
+    luckLevel: of(run, 'level'),
+    topic: of(f, 'topic'),
+    leadGroup: of(f, 'leadGroup'),
+    flag: arr(f.flags),
+  };
+  // 十神和量要看同一個十神，合起來比
+  return (w) => isObj(w) && Object.entries(w).every(([k, v]) => (k === 'god' ? gods[v] === w.amount : k === 'amount' ? w.god !== undefined : (have[k] ?? []).includes(v)));
+}
+// 八字一次最多給幾張；超過先拿掉十神「少」的卡
+export const MAX_BAZI_CARDS = 16;
+
 // 依 facts 算出這次要用的卡條件，回傳判斷函式 (when) => boolean
 function buildMatcher(kind, facts, focus) {
   const f = isObj(facts) ? facts : {};
+  if (kind === 'bazi') return baziMatcher(f);
   const tests = [];
   if (kind === 'tarot') {
     const pairs = new Set(arr(f.cards).filter(isObj).map((c) => `${c.name}|${c.orientation}`));
@@ -75,6 +101,9 @@ export function selectCards(kind, facts, focus, db) {
     if (!isObj(card) || seen.has(card.id) || !match(card.when)) continue;
     seen.add(card.id);
     out.push(card);
+  }
+  if (kind === 'bazi') {
+    for (let i = out.length - 1; i >= 0 && out.length > MAX_BAZI_CARDS; i--) if (out[i].when.amount === '少') out.splice(i, 1);
   }
   return out;
 }
