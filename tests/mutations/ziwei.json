@@ -166,11 +166,11 @@
  },
  {
   "id": "Z-Q3",
-  "desc": "紫微問題欄：問題改了不清掉已顯示的解讀（key 不含問題，Playwright）",
+  "desc": "紫微問題欄：改了問題後，婉拒還擋著不能再問（key 不含問題，Playwright）",
   "file": "src/mingli/ziwei/ui/ZiweiPage.tsx",
   "find": "JSON.stringify([q.trim(), clipContext(context) ?? '', f])",
   "replace": "JSON.stringify([clipContext(context) ?? '', f])",
-  "test": "e2e/mingli/ziwei.spec.ts",
+  "test": "e2e/mingli/followup.spec.ts",
   "runner": "playwright"
  },
  {
